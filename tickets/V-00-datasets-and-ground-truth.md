@@ -25,6 +25,7 @@ Get real vectors onto disk in a format our code can read directly, and get the e
 - 2026-11-09: Provenance cross-check: fetched the first 1 MB of the texmex tarball; the first 6,602 base rows are byte-identical to our converted base.
 - 2026-11-09: My stray ranged-download loops (spinning after I removed their directory) pushed load average to ~240 and contaminated the first 10K runs; killed them, deleted those outputs, reran. The machine stays loaded anyway: **Low Power Mode on, on battery (16%)**, ~50% CPU busy with other apps, 8 GB swap used. The 8 gt threads together got ~1 core (16 CPU-s in 19 s wall at 100K). All timings below are under those conditions.
 - 2026-11-09: Ladder: 10K (5 runs) → checked RSS 11 MiB → 100K (5 runs) → checked RSS 70 MiB, projected ~700 MiB for 1M against ~1.2 GB free swap → 1M. The first 1M run (176.7 s wall, 666 MiB peak RSS, recall vs provided as below) showed 5 top-1 differences, so I strengthened the check to compare distances position by position and reran 1M once (99.5 s). Only one saved 1M run because of the battery; it is a one-off build step, not a benchmark.
+- 2026-11-09 (review fixes): `ground_truth` is now single-threaded (`queries → topk`), so there is no `threads` param; `n == 0` or `k == 0` returns empty, with a test. `recall_at_k` is now tie-aware (distinct ids within the k-th true distance, 1e-5 relative slack), with tests for ties and repeated ids. `gt check` compares the saved 1M file with the provided ground truth without recomputing it, and the redundant tie loop is gone. The reader checks every row header directly. Removed the `debug = 1` profile. The result files now record the commands that produced them, and machine state is in one file. Regenerated 10K/100K: byte-identical to the threaded output (`gt_sha256_identity.txt`). The 1M file is still the one from the threaded version (commit 604c177), which used the same (distance, id) tie-break. Battery 12%, Low Power Mode on, so 1M was not rerun.
 
 ## Review
 
@@ -38,16 +39,20 @@ train (1000000, 128) float32 compression None
 ```
 The full texmex tarball's sha256 is **NOT VERIFIED (FTP download stalled)**. The "provided" ground truth is ann-benchmarks' `neighbors`; whether it equals texmex's `sift_groundtruth.ivecs` is **NOT VERIFIED**.
 
-**Correctness gate (1M, first 1,000 queries, top-100).** `results/V-00/gt_1000000_run1.txt`:
+**Correctness gate (1M, first 1,000 queries, top-100).** Tie-aware recall (`src/bench.rs`), from `results/V-00/gt_check_1m.txt`:
 ```
-vs_provided k=1 mean_recall=0.995000 min_recall=0.00 identical_lists=995/1000
-vs_provided k=10 mean_recall=0.999100 min_recall=0.90 identical_lists=937/1000
-vs_provided k=100 mean_recall=0.999890 min_recall=0.99 identical_lists=426/1000
-positions_with_different_distance=0/100000 missing_ids_tied_at_kth=11 missing_ids_not_tied=0
+ours=data/sift/gt_1000000.ivecs vs provided, tie-aware: recall@1=1.000000 recall@10=1.000000 recall@100=1.000000
+positions_with_different_distance=0/100000
 ```
-At every one of the 100,000 (query, rank) positions, our distance equals the distance of the provided id. Every id difference is therefore a tie: SIFT has duplicate base vectors, so the order inside a tie (including 5 tied top-1s) and which tied ids make the cut at rank 100 (11 ids) differ. We break ties by lower id. The distances are exact: all SIFT coordinates are integers ≤ 218, so every partial sum is an integer below 2^24 (`results/V-00/integer_check.txt`).
+At all 100,000 (query, rank) positions, our distance equals the distance of the provided id. Every id difference is an equal-distance tie, and the distances are exact: all SIFT coordinates are integers ≤ 218, so every partial sum is an integer below 2^24 (`results/V-00/integer_check.txt`). Some ties are duplicate vectors and some are distinct vectors at the same distance (`results/V-00/tie_kinds.txt`):
+```
+positions with different ids (of 100000): 1975 {'same_vector': 1537, 'distinct_vector': 438, 'unequal_distance': 0}
+rank-1 differences: {'same_vector': 5, 'distinct_vector': 0}
+provided ids missing from our top-100: 11 {'duplicates_a_vector_in_ours': 4, 'distinct_from_all_ours': 7, 'not_tied_with_our_100th': 0}
+```
+We break ties by lower id; the provided file orders them differently. Under the earlier id-only recall these ties showed up as recall@1 = 0.995 and recall@100 = 0.99989 (`gt_1000000_run1.txt`). That is why recall is now tie-aware.
 
-**Cost per rung** (8 threads, Low Power Mode, battery, loaded machine; `results/V-00/summary.txt`, raw `gt_<n>_run<i>.txt`, state in `machine_state.txt`):
+**Cost per rung: NOT REPRESENTATIVE** (on battery, Low Power Mode on, machine heavily loaded; threaded version, 8 threads, commit 604c177; `results/V-00/summary.txt`, raw `gt_<n>_run<i>.txt`, state in `machine_state.txt`):
 
 | rung | runs | wall s, median (min-max) | peak RSS |
 |---|---|---|---|
@@ -55,6 +60,6 @@ At every one of the 100,000 (query, rank) positions, our distance equals the dis
 | 100K | 5 | 19.44 (17.22-22.32) | 70 MiB |
 | 1M | 1 | 99.5 (an earlier run with the weaker check: 176.7) | 712 MiB |
 
-Peak RSS is about the base vectors (n × 512 B) plus one n-entry (distance, id) buffer per thread. Disk: `data/` is 502 MiB (base 516 MB, query 5 MB, provided GT 4 MB, our three GT files 404 KB each); the 525 MB HDF5 was deleted after conversion. Wall times mainly reflect how little CPU the machine gave us; they aren't a property of the code.
+Peak RSS is about the base vectors (n × 512 B) plus one n-entry (distance, id) buffer per thread (one buffer now that the code is single-threaded). The single-threaded version regenerated 100K with compute_s=10.8 in one run (`gt_sha256_identity.txt`), faster than the threaded median, which shows how starved the threads were. That is also NOT REPRESENTATIVE. Disk: `data/` is 502 MiB (base 516 MB, query 5 MB, provided GT 4 MB, our three GT files 404 KB each); the 525 MB HDF5 was deleted after conversion. Wall times mainly reflect how little CPU the machine gave us; they aren't a property of the code.
 
-Tests (`cargo test --release`): `topk_on_hand_made_points` (hand-made 1-d set with a tie; also checks `ground_truth` across 2 threads), `ivecs_roundtrip_and_rejects_truncation`, `recall_counts_overlap_ignoring_order`.
+Tests (`cargo test --release`, 5 pass): `topk_on_hand_made_points` (hand-made 1-d set with a tie), `empty_base_or_zero_k_gives_empty_results`, `ivecs_roundtrip_and_rejects_truncation`, `recall_counts_results_within_kth_true_distance`, `recall_accepts_ties_and_ignores_repeated_ids`.

@@ -1,3 +1,4 @@
+# Before 100K/1M runs (date; pmset -g | grep -i lowpower; pmset -g batt | tail -1; top -l 1 -n 0 | grep -E 'Load|CPU usage|PhysMem'; sysctl vm.swapusage; df -h . | tail -1)
 Mon Nov  9 14:17:45 EST 2026
  lowpowermode         1
  -InternalBattery-0 (id=REDACTED)	16%; discharging; 0:49 remaining present: true
@@ -6,3 +7,14 @@ CPU usage: 29.95% user, 20.3% sys, 50.0% idle
 PhysMem: 15G used (3563M wired, 7093M compressor), 69M unused.
 vm.swapusage: total = 9216.00M  used = 7970.81M  free = 1245.19M  (encrypted)
 /dev/disk3s5   460Gi   399Gi    26Gi    94%    4.1M  274M    1%   /System/Volumes/Data
+
+# Before 10K runs (top -l 1 -n 0 | grep -E 'Load|CPU usage|PhysMem'; sysctl vm.swapusage)
+Load Avg: 54.78, 47.59, 47.65 
+CPU usage: 30.21% user, 19.77% sys, 50.1% idle 
+PhysMem: 15G used (3487M wired, 7108M compressor), 121M unused.
+vm.swapusage: total = 9216.00M  used = 8010.81M  free = 1205.19M  (encrypted)
+
+# Review fixes, Mon Nov  9 14:29:40 EST 2026 (pmset -g batt; pmset -g | grep lowpowermode)
+Now drawing from 'Battery Power'
+ -InternalBattery-0 (id=REDACTED)	12%; discharging; 0:52 remaining present: true
+ lowpowermode         1

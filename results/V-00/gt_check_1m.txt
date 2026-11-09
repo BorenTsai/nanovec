@@ -1,0 +1,5 @@
+$ /usr/bin/time -l target/release/gt check 2>&1 | grep -E "ours=|positions|real|maximum resident"   # reads existing data/sift/gt_1000000.ivecs (threaded version, commit 604c177), no recompute
+ours=data/sift/gt_1000000.ivecs vs provided, tie-aware: recall@1=1.000000 recall@10=1.000000 recall@100=1.000000
+positions_with_different_distance=0/100000
+        0.33 real         0.18 user         0.13 sys
+           517062656  maximum resident set size

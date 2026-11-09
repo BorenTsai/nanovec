@@ -1,6 +1,6 @@
 //! Dataset I/O (texmex fvecs/ivecs) and exact brute-force ground truth.
 use std::fs::File;
-use std::io::{self, BufReader, BufWriter, Read, Write};
+use std::io::{self, BufRead, BufReader, BufWriter, Read, Write};
 use std::path::Path;
 
 const MAX_DIM: usize = 4096;
@@ -13,7 +13,7 @@ pub struct Vecs<T> {
 
 impl<T> Vecs<T> {
     pub fn n(&self) -> usize {
-        self.data.len() / self.dim
+        self.data.len().checked_div(self.dim).unwrap_or(0)
     }
     pub fn row(&self, i: usize) -> &[T] {
         &self.data[i * self.dim..(i + 1) * self.dim]
@@ -29,9 +29,11 @@ fn read_vecs<T>(path: &Path, max_rows: usize, conv: fn([u8; 4]) -> T) -> io::Res
     let file = File::open(path)?;
     let len = file.metadata()?.len();
     let mut r = BufReader::with_capacity(1 << 20, file);
-    let mut word = [0u8; 4];
-    r.read_exact(&mut word)?;
-    let dim = i32::from_le_bytes(word);
+    let head = r.fill_buf()?;
+    if head.len() < 4 {
+        return Err(bad(format!("{}: shorter than one header", path.display())));
+    }
+    let dim = i32::from_le_bytes(head[..4].try_into().unwrap());
     if dim <= 0 || dim as usize > MAX_DIM {
         return Err(bad(format!("{}: bad dim {dim}", path.display())));
     }
@@ -42,13 +44,11 @@ fn read_vecs<T>(path: &Path, max_rows: usize, conv: fn([u8; 4]) -> T) -> io::Res
     }
     let n = max_rows.min((len / row_bytes) as usize);
     let mut data = Vec::with_capacity(n * dim);
-    let mut buf = vec![0u8; 4 * dim];
+    let (mut word, mut buf) = ([0u8; 4], vec![0u8; 4 * dim]);
     for i in 0..n {
-        if i > 0 {
-            r.read_exact(&mut word)?;
-            if i32::from_le_bytes(word) != dim as i32 {
-                return Err(bad(format!("{}: row {i} dim differs from {dim}", path.display())));
-            }
+        r.read_exact(&mut word)?;
+        if i32::from_le_bytes(word) != dim as i32 {
+            return Err(bad(format!("{}: row {i} dim differs from {dim}", path.display())));
         }
         r.read_exact(&mut buf)?;
         data.extend(buf.chunks_exact(4).map(|c| conv(c.try_into().unwrap())));
@@ -102,21 +102,10 @@ pub fn topk(base: &Vecs<f32>, q: &[f32], k: usize) -> Vec<u32> {
     d.into_iter().map(|(_, i)| i).collect()
 }
 
-/// Exact top-k for every query, split across `threads` scoped threads.
-pub fn ground_truth(base: &Vecs<f32>, queries: &Vecs<f32>, k: usize, threads: usize) -> Vecs<u32> {
-    let k = k.min(base.n());
-    let mut out = vec![0u32; queries.n() * k];
-    let per = queries.n().div_ceil(threads.max(1)).max(1);
-    std::thread::scope(|s| {
-        for (t, chunk) in out.chunks_mut(per * k).enumerate() {
-            s.spawn(move || {
-                for (j, row) in chunk.chunks_mut(k).enumerate() {
-                    row.copy_from_slice(&topk(base, queries.row(t * per + j), k));
-                }
-            });
-        }
-    });
-    Vecs { dim: k, data: out }
+/// Exact top-k for every query; `dim` of the result is `min(k, base.n())`.
+pub fn ground_truth(base: &Vecs<f32>, queries: &Vecs<f32>, k: usize) -> Vecs<u32> {
+    let data = (0..queries.n()).flat_map(|q| topk(base, queries.row(q), k)).collect();
+    Vecs { dim: k.min(base.n()), data }
 }
 
 #[cfg(test)]
@@ -129,10 +118,22 @@ mod tests {
         let base = Vecs { dim: 1, data: vec![0.0, 5.0, 2.0, 3.0, -1.0, 10.0] };
         let q = Vecs { dim: 1, data: vec![2.0, 10.0] };
         assert_eq!(topk(&base, &q.data[..1], 5), vec![2, 3, 0, 1, 4]);
-        let gt = ground_truth(&base, &q, 3, 2);
+        let gt = ground_truth(&base, &q, 3);
         assert_eq!(gt.row(0), &[2, 3, 0]);
         assert_eq!(gt.row(1), &[5, 1, 3]);
         assert_eq!(topk(&base, &[0.0], 99), vec![0, 4, 2, 3, 1, 5]);
+    }
+
+    #[test]
+    fn empty_base_or_zero_k_gives_empty_results() {
+        let base = Vecs { dim: 1, data: vec![1.0, 2.0] };
+        let empty = Vecs { dim: 1, data: vec![] };
+        let q = Vecs { dim: 1, data: vec![0.0] };
+        assert!(topk(&empty, &[0.0], 5).is_empty());
+        assert!(topk(&base, &[0.0], 0).is_empty());
+        for gt in [ground_truth(&empty, &q, 5), ground_truth(&base, &q, 0)] {
+            assert_eq!((gt.n(), gt.data.len()), (0, 0));
+        }
     }
 
     #[test]

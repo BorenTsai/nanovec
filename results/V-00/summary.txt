@@ -1,3 +1,5 @@
+# NOT REPRESENTATIVE: battery, Low Power Mode on, machine heavily loaded (machine_state.txt). Threaded ground_truth, commit 604c177.
+$ for n in 10000 100000 1000000; do echo "n=$n"; for f in results/V-00/gt_${n}_run*.txt; do echo "$(grep -o "compute_s=[0-9.]*" $f) $(awk "/real/{print \"wall_s=\"\$1}" $f) $(awk "/maximum resident/{printf \"peak_rss_MiB=%.1f\", \$1/1048576}" $f)"; done; done
 n=10000
 compute_s=1.368 wall_s=1.48 peak_rss_MiB=11.1
 compute_s=1.393 wall_s=1.42 peak_rss_MiB=10.8

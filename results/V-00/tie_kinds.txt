@@ -1,0 +1,4 @@
+$ <venv python with numpy 2.5.4> -I scripts/v00-tie-kinds.py data/sift
+positions with different ids (of 100000): 1975 {'same_vector': 1537, 'distinct_vector': 438, 'unequal_distance': 0}
+rank-1 differences: {'same_vector': 5, 'distinct_vector': 0}
+provided ids missing from our top-100: 11 {'duplicates_a_vector_in_ours': 4, 'distinct_from_all_ours': 7, 'not_tied_with_our_100th': 0}

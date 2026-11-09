@@ -1,3 +1,4 @@
 # Work log
 - 2026-11-09: PLAN v2 approved. Repository scaffolded. Tickets V-00 to V-06 (M0 + M1) filed.
 - 2026-11-09: V-00 implemented; 1M ground truth matches provided at every rank by distance (differences are ties only). In review.
+- 2026-11-09: V-00 review fixes (single-threaded GT, tie-aware recall, gt check); 10K/100K GT byte-identical after change; tie-aware 1M recall@1/@100 = 1.0. Back in review.
