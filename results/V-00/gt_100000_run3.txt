@@ -1,0 +1,20 @@
+[bench-lock] acquired after 0s
+n=100000 nq=1000 k=100 threads=8 load_s=0.239 compute_s=22.065 out=data/sift/gt_100000.ivecs
+       22.32 real        15.85 user         0.59 sys
+            73367552  maximum resident set size
+                   0  average shared memory size
+                   0  average unshared data size
+                   0  average unshared stack size
+                5337  page reclaims
+                   0  page faults
+                   0  swaps
+                   0  block input operations
+                   0  block output operations
+                   0  messages sent
+                   0  messages received
+                   0  signals received
+                   3  voluntary context switches
+              101537  involuntary context switches
+         41058076811  instructions retired
+         36860219741  cycles elapsed
+            64914624  peak memory footprint

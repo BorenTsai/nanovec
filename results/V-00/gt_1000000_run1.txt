@@ -1,0 +1,24 @@
+[bench-lock] acquired after 0s
+n=1000000 nq=1000 k=100 threads=8 load_s=2.746 compute_s=95.813 out=data/sift/gt_1000000.ivecs
+vs_provided k=1 mean_recall=0.995000 min_recall=0.00 identical_lists=995/1000
+vs_provided k=10 mean_recall=0.999100 min_recall=0.90 identical_lists=937/1000
+vs_provided k=100 mean_recall=0.999890 min_recall=0.99 identical_lists=426/1000
+positions_with_different_distance=0/100000 missing_ids_tied_at_kth=11 missing_ids_not_tied=0
+       99.52 real       156.06 user         6.08 sys
+           746586112  maximum resident set size
+                   0  average shared memory size
+                   0  average unshared data size
+                   0  average unshared stack size
+              198753  page reclaims
+                   0  page faults
+                   0  swaps
+                   0  block input operations
+                   0  block output operations
+                   0  messages sent
+                   0  messages received
+                   0  signals received
+                  12  voluntary context switches
+              599900  involuntary context switches
+        408397772216  instructions retired
+        332446946509  cycles elapsed
+           574572608  peak memory footprint

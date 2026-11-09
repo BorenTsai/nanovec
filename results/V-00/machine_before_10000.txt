@@ -1,0 +1,4 @@
+Load Avg: 54.78, 47.59, 47.65 
+CPU usage: 30.21% user, 19.77% sys, 50.1% idle 
+PhysMem: 15G used (3487M wired, 7108M compressor), 121M unused.
+vm.swapusage: total = 9216.00M  used = 8010.81M  free = 1205.19M  (encrypted)

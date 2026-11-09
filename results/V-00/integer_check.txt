@@ -1,0 +1,2 @@
+data/sift/sift_base.fvecs (1000000, 128) all_integer True min 0.0 max 218.0 max_possible_l2sq 6083072.0 < 2^24 True
+data/sift/sift_query.fvecs (10000, 128) all_integer True min 0.0 max 184.0 max_possible_l2sq 4333568.0 < 2^24 True

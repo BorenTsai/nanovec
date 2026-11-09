@@ -1,0 +1,14 @@
+n=10000
+compute_s=1.368 wall_s=1.48 peak_rss_MiB=11.1
+compute_s=1.393 wall_s=1.42 peak_rss_MiB=10.8
+compute_s=1.432 wall_s=1.46 peak_rss_MiB=11.0
+compute_s=1.645 wall_s=1.69 peak_rss_MiB=10.9
+compute_s=1.465 wall_s=1.49 peak_rss_MiB=10.8
+n=100000
+compute_s=19.120 wall_s=19.44 peak_rss_MiB=70.6
+compute_s=17.392 wall_s=17.70 peak_rss_MiB=69.8
+compute_s=22.065 wall_s=22.32 peak_rss_MiB=70.0
+compute_s=20.283 wall_s=20.69 peak_rss_MiB=71.6
+compute_s=16.948 wall_s=17.22 peak_rss_MiB=69.9
+n=1000000
+compute_s=95.813 wall_s=99.52 peak_rss_MiB=712.0

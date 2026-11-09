@@ -1,0 +1,8 @@
+Mon Nov  9 14:17:45 EST 2026
+ lowpowermode         1
+ -InternalBattery-0 (id=REDACTED)	16%; discharging; 0:49 remaining present: true
+Load Avg: 90.56, 61.65, 53.08 
+CPU usage: 29.95% user, 20.3% sys, 50.0% idle 
+PhysMem: 15G used (3563M wired, 7093M compressor), 69M unused.
+vm.swapusage: total = 9216.00M  used = 7970.81M  free = 1245.19M  (encrypted)
+/dev/disk3s5   460Gi   399Gi    26Gi    94%    4.1M  274M    1%   /System/Volumes/Data

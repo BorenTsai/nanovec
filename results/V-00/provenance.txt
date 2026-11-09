@@ -1,0 +1,21 @@
+# 2026-11-09 14:05:14 provenance checks
+$ PY=<venv with h5py 3.16.0, numpy 2.5.4, HDF5 2.0.0> scripts/get-sift.sh
+data/dl/sift-128-euclidean.hdf5: OK
+distances (10000, 100) float32 compression None
+neighbors (10000, 100) int32 compression None
+test (10000, 128) float32 compression None
+train (1000000, 128) float32 compression None
+data/sift/sift_base.fvecs: OK
+data/sift/sift_query.fvecs: OK
+data/sift/sift_groundtruth.ivecs: OK
+
+# texmex cross-check: first 1,000,000 bytes of ftp://ftp.irisa.fr/local/texmex/corpus/sift.tar.gz (curl -r 0-999999), gunzipped
+sift/ 0 data_offset 512
+sift/sift_base.fvecs 516000000 data_offset 1024
+$ sha256 of first 3406848 bytes (6602 rows) of sift/sift_base.fvecs from texmex tar, then of our data/sift/sift_base.fvecs
+3aef8c409925cd1628c0959a347186f88cfb3a801d6e7b4301da731695271ded  -
+3aef8c409925cd1628c0959a347186f88cfb3a801d6e7b4301da731695271ded  -
+$ ls -l data/sift
+-rw-r--r--@ 1 user  staff  516000000 Nov  9 14:04 sift_base.fvecs
+-rw-r--r--@ 1 user  staff    4040000 Nov  9 14:04 sift_groundtruth.ivecs
+-rw-r--r--@ 1 user  staff    5160000 Nov  9 14:04 sift_query.fvecs
