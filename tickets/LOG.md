@@ -3,3 +3,4 @@
 - 2026-11-09: V-00 implemented; 1M ground truth matches provided at every rank by distance (differences are ties only). In review.
 - 2026-11-09: V-00 review fixes (single-threaded GT, tie-aware recall, gt check); 10K/100K GT byte-identical after change; tie-aware 1M recall@1/@100 = 1.0. Back in review.
 - 2026-11-09: V-00 round-2 fix: exact tie-aware recall (ids only, l2sq on both sides, no epsilon); 1M recall@1/@100 still 1.0. Back in review.
+- 2026-11-09: V-00 done after 3 review rounds (correctness + simplicity PASS). M0 complete. V-01 waits for AC power with Low Power Mode off.

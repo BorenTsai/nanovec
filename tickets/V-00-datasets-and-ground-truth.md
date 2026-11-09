@@ -1,5 +1,5 @@
 # V-00: SIFT1M dataset, scale-ladder subsets, exact ground truth
-Status: in-review | Milestone: M0 | Depends on: none
+Status: done | Milestone: M0 | Depends on: none
 
 ## Question
 Get real vectors onto disk in a format our code can read directly, and get the exact answers that every recall measurement depends on.
@@ -29,6 +29,10 @@ Get real vectors onto disk in a format our code can read directly, and get the e
 - 2026-11-09 (review round 2): `recall_at_k(base, query, found, truth, k)` now takes only ids and computes every distance itself with `l2sq`, using exact `<=` and no epsilon. The old 1e-5 relative slack could count a neighbour at k-th + 1 as a hit. `gt check` uses it; 1M recall stays 1.0. Trimmed `scripts/v00-tie-kinds.py` to the duplicate-vs-distinct counts.
 
 ## Review
+- Round 1 (604c177): correctness PASS with findings (duplicate-tie wording, repeated ids inflated recall, ids-only recall biased by ties, k=0 panic); simplicity FAIL (evidence without commands, timings not labelled, unused `debug = 1`, redundant tie loop, threading not earned).
+- Round 2 (60643ac): simplicity PASS; correctness FAIL (relative epsilon accepted neighbours at kth+1/+2; recall trusted index-reported distances).
+- Round 3 (d7f645d): correctness PASS. recall_at_k recomputes both sides from ids with exact `<=`; `gt check` gives 1M recall@1/10/100 = 1.000000.
+- Architect decisions: drop threading from ground truth (1.6x on a one-time job); tie-aware recall computed from ids only, with no epsilon.
 
 ## Answer / Evidence
 **Data.** SIFT1M from `http://ann-benchmarks.com/sift-128-euclidean.hdf5`, sha256 `dd6f0a6ed6b7ebb8934680f861a33ed01ff33991eaee4fd60914d854a0ca5984`; converted base/query/groundtruth sha256s are in `results/V-00/data-NOTES.md` (mirror of the git-ignored `data/NOTES.md`). From `results/V-00/provenance.txt`:
