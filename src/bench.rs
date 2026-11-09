@@ -1,10 +1,11 @@
-use crate::data::{l2sq, Vecs};
+use crate::data::Vecs;
+use crate::kernels::l2sq_auto;
 
 /// Tie-aware recall@k: distinct ids among the first k found whose distance is <= the k-th true
-/// distance, divided by k. Both sides use `l2sq` on `base`, so exact `<=` is consistent.
+/// distance, divided by k. Both sides use `l2sq_auto` on `base`, so exact `<=` is consistent.
 pub fn recall_at_k(base: &Vecs<f32>, query: &[f32], found: &[u32], truth: &[u32], k: usize) -> f64 {
     assert!(k > 0 && truth.len() >= k, "need k > 0 true neighbours");
-    let d = |id: u32| l2sq(base.row(id as usize), query);
+    let d = |id: u32| l2sq_auto(base.row(id as usize), query);
     let kth = d(truth[k - 1]);
     let mut hits: Vec<u32> = found.iter().take(k).copied().filter(|&id| d(id) <= kth).collect();
     hits.sort_unstable();

@@ -1,49 +1,62 @@
+[bench-lock] acquired after 0s
 qos_user_interactive_rc=0 stream_mib=128 l1_block_kib=32
-l2sq scalar d=32 l1 ns_per_dist=14.110 gb_per_s=9.07
-l2sq scalar d=32 stream ns_per_dist=14.198 gb_per_s=9.02
-l2sq auto d=32 l1 ns_per_dist=4.315 gb_per_s=29.66
-l2sq auto d=32 stream ns_per_dist=5.009 gb_per_s=25.55
-l2sq neon d=32 l1 ns_per_dist=3.276 gb_per_s=39.07
-l2sq neon d=32 stream ns_per_dist=6.610 gb_per_s=19.36
-dot scalar d=32 l1 ns_per_dist=13.621 gb_per_s=9.40
-dot scalar d=32 stream ns_per_dist=14.295 gb_per_s=8.95
-dot auto d=32 l1 ns_per_dist=3.755 gb_per_s=34.08
-dot auto d=32 stream ns_per_dist=4.103 gb_per_s=31.20
-dot neon d=32 l1 ns_per_dist=4.661 gb_per_s=27.46
-dot neon d=32 stream ns_per_dist=4.857 gb_per_s=26.35
-l2sq scalar d=128 l1 ns_per_dist=91.010 gb_per_s=5.63
-l2sq scalar d=128 stream ns_per_dist=91.396 gb_per_s=5.60
-l2sq auto d=128 l1 ns_per_dist=10.033 gb_per_s=51.03
-l2sq auto d=128 stream ns_per_dist=11.232 gb_per_s=45.58
-l2sq neon d=128 l1 ns_per_dist=8.004 gb_per_s=63.97
-l2sq neon d=128 stream ns_per_dist=10.484 gb_per_s=48.83
-dot scalar d=128 l1 ns_per_dist=90.232 gb_per_s=5.67
-dot scalar d=128 stream ns_per_dist=90.209 gb_per_s=5.68
-dot auto d=128 l1 ns_per_dist=8.338 gb_per_s=61.40
-dot auto d=128 stream ns_per_dist=10.074 gb_per_s=50.83
-dot neon d=128 l1 ns_per_dist=6.811 gb_per_s=75.17
-dot neon d=128 stream ns_per_dist=10.191 gb_per_s=50.24
-l2sq scalar d=384 l1 ns_per_dist=378.720 gb_per_s=4.06
-l2sq scalar d=384 stream ns_per_dist=379.184 gb_per_s=4.05
-l2sq auto d=384 l1 ns_per_dist=28.527 gb_per_s=53.84
-l2sq auto d=384 stream ns_per_dist=30.628 gb_per_s=50.15
-l2sq neon d=384 l1 ns_per_dist=23.879 gb_per_s=64.32
-l2sq neon d=384 stream ns_per_dist=30.172 gb_per_s=50.91
-dot scalar d=384 l1 ns_per_dist=375.139 gb_per_s=4.09
-dot scalar d=384 stream ns_per_dist=376.179 gb_per_s=4.08
-dot auto d=384 l1 ns_per_dist=23.321 gb_per_s=65.86
-dot auto d=384 stream ns_per_dist=29.573 gb_per_s=51.94
-dot neon d=384 l1 ns_per_dist=20.181 gb_per_s=76.11
-dot neon d=384 stream ns_per_dist=29.728 gb_per_s=51.67
-l2sq scalar d=768 l1 ns_per_dist=836.025 gb_per_s=3.67
-l2sq scalar d=768 stream ns_per_dist=835.972 gb_per_s=3.67
-l2sq auto d=768 l1 ns_per_dist=53.514 gb_per_s=57.41
-l2sq auto d=768 stream ns_per_dist=62.937 gb_per_s=48.81
-l2sq neon d=768 l1 ns_per_dist=47.586 gb_per_s=64.56
-l2sq neon d=768 stream ns_per_dist=59.460 gb_per_s=51.66
-dot scalar d=768 l1 ns_per_dist=836.946 gb_per_s=3.67
-dot scalar d=768 stream ns_per_dist=832.691 gb_per_s=3.69
-dot auto d=768 l1 ns_per_dist=47.553 gb_per_s=64.60
-dot auto d=768 stream ns_per_dist=59.416 gb_per_s=51.70
-dot neon d=768 l1 ns_per_dist=43.404 gb_per_s=70.78
-dot neon d=768 stream ns_per_dist=59.938 gb_per_s=51.25
+l2sq scalar d=32 l1 passes=32768 bytes_per_dist=128 ns_per_dist=21.409,21.438,21.482,21.420,20.962
+l2sq scalar d=32 stream passes=8 bytes_per_dist=128 ns_per_dist=20.476,20.761,20.291,21.181,21.614
+l2sq auto d=32 l1 passes=65536 bytes_per_dist=128 ns_per_dist=6.496,6.434,6.438,6.441,6.390
+l2sq auto d=32 stream passes=16 bytes_per_dist=128 ns_per_dist=6.642,6.641,6.653,6.800,7.435
+l2sq neon d=32 l1 passes=65536 bytes_per_dist=128 ns_per_dist=5.150,5.373,5.189,5.958,5.520
+l2sq neon d=32 stream passes=16 bytes_per_dist=128 ns_per_dist=5.902,6.686,6.219,6.644,6.730
+dot scalar d=32 l1 passes=16384 bytes_per_dist=128 ns_per_dist=24.696,23.536,23.732,23.521,23.510
+dot scalar d=32 stream passes=8 bytes_per_dist=128 ns_per_dist=25.382,24.934,25.324,23.717,23.704
+dot auto d=32 l1 passes=65536 bytes_per_dist=128 ns_per_dist=6.269,5.783,5.780,5.763,6.467
+dot auto d=32 stream passes=16 bytes_per_dist=128 ns_per_dist=6.557,6.926,7.579,7.622,7.617
+dot neon d=32 l1 passes=65536 bytes_per_dist=128 ns_per_dist=6.172,6.406,6.473,6.745,5.675
+dot neon d=32 stream passes=16 bytes_per_dist=128 ns_per_dist=7.987,8.228,8.062,8.176,8.797
+l2sq scalar d=100 l1 passes=16384 bytes_per_dist=400 ns_per_dist=139.125,140.768,139.685,139.044,139.208
+l2sq scalar d=100 stream passes=4 bytes_per_dist=400 ns_per_dist=120.442,121.199,120.908,121.279,121.009
+l2sq auto d=100 l1 passes=131072 bytes_per_dist=400 ns_per_dist=15.434,15.438,15.397,15.427,16.689
+l2sq auto d=100 stream passes=32 bytes_per_dist=400 ns_per_dist=18.447,18.398,18.403,18.406,18.526
+l2sq neon d=100 l1 passes=131072 bytes_per_dist=400 ns_per_dist=14.534,15.775,15.771,15.768,16.394
+l2sq neon d=100 stream passes=16 bytes_per_dist=400 ns_per_dist=20.527,20.537,20.476,20.318,17.429
+dot scalar d=100 l1 passes=16384 bytes_per_dist=400 ns_per_dist=137.955,138.224,137.651,133.649,119.393
+dot scalar d=100 stream passes=4 bytes_per_dist=400 ns_per_dist=107.559,106.705,106.410,107.126,107.200
+dot auto d=100 l1 passes=131072 bytes_per_dist=400 ns_per_dist=12.450,12.874,14.394,14.403,14.527
+dot auto d=100 stream passes=32 bytes_per_dist=400 ns_per_dist=17.042,17.090,17.073,17.060,17.143
+dot neon d=100 l1 passes=131072 bytes_per_dist=400 ns_per_dist=11.636,11.588,12.099,13.600,13.656
+dot neon d=100 stream passes=16 bytes_per_dist=400 ns_per_dist=23.456,26.527,26.478,26.586,26.575
+l2sq scalar d=128 l1 passes=8192 bytes_per_dist=512 ns_per_dist=260.339,239.259,211.702,216.237,213.656
+l2sq scalar d=128 stream passes=2 bytes_per_dist=512 ns_per_dist=212.504,212.867,212.934,212.473,212.010
+l2sq auto d=128 l1 passes=131072 bytes_per_dist=512 ns_per_dist=23.603,23.625,23.690,21.891,20.804
+l2sq auto d=128 stream passes=16 bytes_per_dist=512 ns_per_dist=24.938,24.472,24.458,24.489,24.517
+l2sq neon d=128 l1 passes=131072 bytes_per_dist=512 ns_per_dist=18.617,18.606,18.452,15.918,15.879
+l2sq neon d=128 stream passes=32 bytes_per_dist=512 ns_per_dist=22.700,22.901,24.069,28.110,28.063
+dot scalar d=128 l1 passes=8192 bytes_per_dist=512 ns_per_dist=211.836,212.428,212.281,211.154,212.774
+dot scalar d=128 stream passes=2 bytes_per_dist=512 ns_per_dist=211.562,211.703,189.926,182.030,180.520
+dot auto d=128 l1 passes=131072 bytes_per_dist=512 ns_per_dist=16.605,16.640,18.811,16.810,16.626
+dot auto d=128 stream passes=32 bytes_per_dist=512 ns_per_dist=21.798,21.724,23.642,26.653,26.674
+dot neon d=128 l1 passes=131072 bytes_per_dist=512 ns_per_dist=16.138,17.990,16.445,16.145,16.211
+dot neon d=128 stream passes=16 bytes_per_dist=512 ns_per_dist=28.406,28.539,28.453,28.480,25.329
+l2sq scalar d=384 l1 passes=8192 bytes_per_dist=1536 ns_per_dist=886.176,888.011,878.085,760.861,756.921
+l2sq scalar d=384 stream passes=2 bytes_per_dist=1536 ns_per_dist=761.938,761.968,762.398,761.906,760.618
+l2sq auto d=384 l1 passes=131072 bytes_per_dist=1536 ns_per_dist=57.129,57.149,57.347,57.199,53.438
+l2sq auto d=384 stream passes=32 bytes_per_dist=1536 ns_per_dist=58.704,58.752,58.855,58.851,58.595
+l2sq neon d=384 l1 passes=131072 bytes_per_dist=1536 ns_per_dist=47.043,47.036,47.410,47.058,47.035
+l2sq neon d=384 stream passes=32 bytes_per_dist=1536 ns_per_dist=79.581,80.291,79.746,102.285,96.977
+dot scalar d=384 l1 passes=8192 bytes_per_dist=1536 ns_per_dist=1074.108,1083.075,1083.422,1073.607,883.774
+dot scalar d=384 stream passes=2 bytes_per_dist=1536 ns_per_dist=805.716,753.665,751.229,752.127,787.622
+dot auto d=384 l1 passes=131072 bytes_per_dist=1536 ns_per_dist=57.435,67.983,69.950,70.036,75.473
+dot auto d=384 stream passes=16 bytes_per_dist=1536 ns_per_dist=122.088,212.541,193.130,149.713,135.920
+dot neon d=384 l1 passes=131072 bytes_per_dist=1536 ns_per_dist=75.316,73.900,78.963,150.317,65.655
+dot neon d=384 stream passes=16 bytes_per_dist=1536 ns_per_dist=86.277,83.887,92.639,126.389,104.486
+l2sq scalar d=768 l1 passes=4096 bytes_per_dist=3072 ns_per_dist=2393.491,2401.157,2389.155,2387.512,2438.630
+l2sq scalar d=768 stream passes=1 bytes_per_dist=3072 ns_per_dist=2417.531,2480.764,2428.864,2434.201,2419.660
+l2sq auto d=768 l1 passes=65536 bytes_per_dist=3072 ns_per_dist=153.089,153.039,153.056,153.146,153.071
+l2sq auto d=768 stream passes=16 bytes_per_dist=3072 ns_per_dist=164.240,167.316,164.028,163.770,164.109
+l2sq neon d=768 l1 passes=131072 bytes_per_dist=3072 ns_per_dist=136.198,136.808,136.657,136.767,136.444
+l2sq neon d=768 stream passes=16 bytes_per_dist=3072 ns_per_dist=159.884,159.236,159.662,159.668,160.362
+dot scalar d=768 l1 passes=8192 bytes_per_dist=3072 ns_per_dist=2319.614,1941.637,1948.781,1756.807,1673.725
+dot scalar d=768 stream passes=2 bytes_per_dist=3072 ns_per_dist=1655.376,1658.446,1655.388,1650.632,1732.325
+dot auto d=768 l1 passes=131072 bytes_per_dist=3072 ns_per_dist=95.143,95.765,95.455,114.196,113.343
+dot auto d=768 stream passes=32 bytes_per_dist=3072 ns_per_dist=152.113,156.919,153.930,158.520,159.025
+dot neon d=768 l1 passes=131072 bytes_per_dist=3072 ns_per_dist=125.650,124.156,123.946,124.566,124.345
+dot neon d=768 stream passes=16 bytes_per_dist=3072 ns_per_dist=130.420,129.777,129.920,131.737,130.345

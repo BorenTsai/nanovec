@@ -117,7 +117,7 @@ mod tests {
 
     #[test]
     fn all_versions_agree() {
-        for d in [1, 3, 8, 32, 100, 128, 384, 768] {
+        for d in [1, 3, 7, 8, 23, 32, 100, 128, 384, 768] {
             for seed in 0..20 {
                 let (a, b) = (vec(2 * seed, d), vec(2 * seed + 1, d));
                 let (l, p) = (l2sq_scalar(&a, &b), dot_scalar(&a, &b));
@@ -138,7 +138,7 @@ mod tests {
     #[test]
     fn exact_on_small_integers() {
         // Integer values keep every partial sum exact, so all versions must match bit for bit.
-        for d in [1, 3, 8, 32, 100, 128, 384, 768] {
+        for d in [1, 3, 7, 8, 23, 32, 100, 128, 384, 768] {
             let a: Vec<f32> = (0..d).map(|i| (i % 7) as f32).collect();
             let b: Vec<f32> = (0..d).map(|i| (i % 5) as f32 - 2.0).collect();
             let l = l2sq_scalar(&a, &b);

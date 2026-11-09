@@ -6,3 +6,4 @@
 - 2026-11-09: V-00 done after 3 review rounds (correctness + simplicity PASS). M0 complete. V-01 waits for AC power with Low Power Mode off.
 - 2026-11-09: Decision: repo stays local-only (no GitHub remote).
 - 2026-11-09: V-01 implemented (scalar/auto/NEON kernels, asm proof, 5-run table on AC, LPM off); SIMD streaming hits ~50 GB/s at d>=128. In review.
+- 2026-11-09: V-01 review fixes: ≥100 ms × 5 in-process harness, d=100 added, NEON 4-wide loop kept (6–7% at d=100 in L1), data::l2sq → l2sq_auto (GT sha256 unchanged), scripts merged into bench.sh. Machine contended: only 1 of 15 new processes at full clock. Back in review.

@@ -1,0 +1,17 @@
+# Core-speed marker: l2sq_scalar is one dependent fmadd per element, so its time tracks the core clock only. Full P-core clock gave ~830 ns at d=768 (earlier harness, 15:05).
+$ grep -H '^l2sq scalar d=768 l1 ' results/V-01/p_run*.txt results/V-01/p2_run*.txt results/V-01/neon_ab_run1.txt | sed 's/ passes=.*ns_per_dist=/ ns_per_dist=/'
+results/V-01/p_run1.txt:l2sq scalar d=768 l1 ns_per_dist=878.701,855.123,836.115,834.759,834.215
+results/V-01/p_run2.txt:l2sq scalar d=768 l1 ns_per_dist=2393.491,2401.157,2389.155,2387.512,2438.630
+results/V-01/p_run3.txt:l2sq scalar d=768 l1 ns_per_dist=1670.464,1673.628,1744.954,2078.550,1961.080
+results/V-01/p_run4.txt:l2sq scalar d=768 l1 ns_per_dist=2005.622,1945.428,1663.326,1664.573,1664.159
+results/V-01/p_run5.txt:l2sq scalar d=768 l1 ns_per_dist=1663.089,1676.462,1610.202,1438.443,1437.867
+results/V-01/p2_run1.txt:l2sq scalar d=768 l1 ns_per_dist=2200.837,1957.298,1879.933,1666.761,1663.581
+results/V-01/p2_run10.txt:l2sq scalar d=768 l1 ns_per_dist=1122.721,1181.806,1113.688,1100.047,1046.781
+results/V-01/p2_run2.txt:l2sq scalar d=768 l1 ns_per_dist=1665.852,1663.883,1657.009,1658.289,1555.084
+results/V-01/p2_run3.txt:l2sq scalar d=768 l1 ns_per_dist=1659.586,1667.374,1664.427,1662.697,1657.574
+results/V-01/p2_run4.txt:l2sq scalar d=768 l1 ns_per_dist=2448.685,2450.505,2396.520,2388.021,2406.497
+results/V-01/p2_run5.txt:l2sq scalar d=768 l1 ns_per_dist=1663.277,1662.745,1662.091,1660.047,1464.801
+results/V-01/p2_run6.txt:l2sq scalar d=768 l1 ns_per_dist=3514.671,2757.712,2389.634,1998.857,2117.497
+results/V-01/p2_run7.txt:l2sq scalar d=768 l1 ns_per_dist=1768.877,1666.285,1660.589,1663.677,1666.645
+results/V-01/p2_run8.txt:l2sq scalar d=768 l1 ns_per_dist=1092.147,1040.112,1024.797,1038.069,985.391
+results/V-01/p2_run9.txt:l2sq scalar d=768 l1 ns_per_dist=1046.386,1012.153,986.586,947.282,948.176

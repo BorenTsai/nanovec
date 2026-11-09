@@ -1,7 +1,8 @@
 //! Exact top-100 ground truth for a SIFT1M prefix: `gt <n_base>` writes data/sift/gt_<n>.ivecs;
 //! `gt check` compares the saved 1M file with the provided ground truth.
 use nanovec::bench::recall_at_k;
-use nanovec::data::{ground_truth, l2sq, read_fvecs, read_ivecs, write_ivecs};
+use nanovec::data::{ground_truth, read_fvecs, read_ivecs, write_ivecs};
+use nanovec::kernels::l2sq_auto;
 use std::path::Path;
 use std::time::Instant;
 
@@ -44,7 +45,7 @@ fn main() -> std::io::Result<()> {
         for (r, k) in recall.iter_mut().zip([1, 10, 100]) {
             *r += recall_at_k(&base, qv, o, g, k) / NQ as f64;
         }
-        let d = |id: u32| l2sq(base.row(id as usize), qv);
+        let d = |id: u32| l2sq_auto(base.row(id as usize), qv);
         diff_pos += o.iter().zip(g).filter(|(&a, &b)| d(a) != d(b)).count();
     }
     println!("ours={} vs provided, tie-aware: recall@1={:.6} recall@10={:.6} recall@100={:.6}",

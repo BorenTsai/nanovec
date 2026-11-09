@@ -1,0 +1,12 @@
+# V-01 review: data::l2sq replaced by kernels::l2sq_auto in topk, recall_at_k and gt
+$ shasum -a 256 data/sift/gt_10000.ivecs data/sift/gt_100000.ivecs   # before
+6b2ea7a94eaa9d79cdb7c35a7cf0b518d9b4260e38a331a9492bf756f2b0089d  data/sift/gt_10000.ivecs
+62fb87cf3d021d9741db1396ef29a03bc69d8e4f892a0f424f69778091339fdf  data/sift/gt_100000.ivecs
+$ target/release/gt 10000 && target/release/gt 100000 && shasum -a 256 data/sift/gt_10000.ivecs data/sift/gt_100000.ivecs   # after
+n=10000 nq=1000 k=100 load_s=0.006 compute_s=0.140 out=data/sift/gt_10000.ivecs
+n=100000 nq=1000 k=100 load_s=0.026 compute_s=1.270 out=data/sift/gt_100000.ivecs
+6b2ea7a94eaa9d79cdb7c35a7cf0b518d9b4260e38a331a9492bf756f2b0089d  data/sift/gt_10000.ivecs
+62fb87cf3d021d9741db1396ef29a03bc69d8e4f892a0f424f69778091339fdf  data/sift/gt_100000.ivecs
+$ target/release/gt check
+ours=data/sift/gt_1000000.ivecs vs provided, tie-aware: recall@1=1.000000 recall@10=1.000000 recall@100=1.000000
+positions_with_different_distance=0/100000

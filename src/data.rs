@@ -1,4 +1,5 @@
 //! Dataset I/O (texmex fvecs/ivecs) and exact brute-force ground truth.
+use crate::kernels::l2sq_auto;
 use std::fs::File;
 use std::io::{self, BufRead, BufReader, BufWriter, Read, Write};
 use std::path::Path;
@@ -85,13 +86,9 @@ pub fn write_ivecs(path: &Path, v: &Vecs<u32>) -> io::Result<()> {
     w.flush()
 }
 
-pub fn l2sq(a: &[f32], b: &[f32]) -> f32 {
-    a.iter().zip(b).map(|(x, y)| (x - y) * (x - y)).sum()
-}
-
 /// Exact top-k ids for one query, ordered by (distance, id) so ties are deterministic.
 pub fn topk(base: &Vecs<f32>, q: &[f32], k: usize) -> Vec<u32> {
-    let mut d: Vec<(f32, u32)> = (0..base.n()).map(|i| (l2sq(base.row(i), q), i as u32)).collect();
+    let mut d: Vec<(f32, u32)> = (0..base.n()).map(|i| (l2sq_auto(base.row(i), q), i as u32)).collect();
     let k = k.min(d.len());
     let cmp = |a: &(f32, u32), b: &(f32, u32)| a.0.total_cmp(&b.0).then(a.1.cmp(&b.1));
     if k < d.len() {

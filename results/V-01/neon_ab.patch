@@ -1,0 +1,70 @@
+--- src/kernels.rs	2026-11-09 15:13:06
++++ src/kernels.rs (A/B build)	2026-11-09 15:13:06
+@@ -100,6 +100,45 @@
+     }
+ }
+ 
++/// A/B variant: l2sq_neon without the 4-wide loop.
++pub fn l2sq_neon16(a: &[f32], b: &[f32]) -> f32 {
++    assert_eq!(a.len(), b.len());
++    let n = a.len();
++    let (pa, pb) = (a.as_ptr(), b.as_ptr());
++    unsafe {
++        let mut acc = [vdupq_n_f32(0.0); 4];
++        let mut i = 0;
++        while i + 16 <= n {
++            for (j, s) in acc.iter_mut().enumerate() {
++                let d = vsubq_f32(vld1q_f32(pa.add(i + 4 * j)), vld1q_f32(pb.add(i + 4 * j)));
++                *s = vfmaq_f32(*s, d, d);
++            }
++            i += 16;
++        }
++        let s = vaddq_f32(vaddq_f32(acc[0], acc[1]), vaddq_f32(acc[2], acc[3]));
++        vaddvq_f32(s) + l2sq_scalar(&a[i..], &b[i..])
++    }
++}
++
++/// A/B variant: dot_neon without the 4-wide loop.
++pub fn dot_neon16(a: &[f32], b: &[f32]) -> f32 {
++    assert_eq!(a.len(), b.len());
++    let n = a.len();
++    let (pa, pb) = (a.as_ptr(), b.as_ptr());
++    unsafe {
++        let mut acc = [vdupq_n_f32(0.0); 4];
++        let mut i = 0;
++        while i + 16 <= n {
++            for (j, s) in acc.iter_mut().enumerate() {
++                *s = vfmaq_f32(*s, vld1q_f32(pa.add(i + 4 * j)), vld1q_f32(pb.add(i + 4 * j)));
++            }
++            i += 16;
++        }
++        let s = vaddq_f32(vaddq_f32(acc[0], acc[1]), vaddq_f32(acc[2], acc[3]));
++        vaddvq_f32(s) + dot_scalar(&a[i..], &b[i..])
++    }
++}
++
+ #[cfg(test)]
+ mod tests {
+     use super::*;
+--- src/bin/kernels.rs	2026-11-09 15:13:06
++++ src/bin/kernels.rs (A/B build)	2026-11-09 15:13:06
+@@ -7,8 +7,8 @@
+ 
+ type Kernel = fn(&[f32], &[f32]) -> f32;
+ const KERNELS: [(&str, &str, Kernel); 6] = [
+-    ("l2sq", "scalar", l2sq_scalar), ("l2sq", "auto", l2sq_auto), ("l2sq", "neon", l2sq_neon),
+-    ("dot", "scalar", dot_scalar), ("dot", "auto", dot_auto), ("dot", "neon", dot_neon),
++    ("l2sq", "auto", l2sq_auto), ("l2sq", "neon", l2sq_neon), ("l2sq", "neon16", l2sq_neon16),
++    ("dot", "auto", dot_auto), ("dot", "neon", dot_neon), ("dot", "neon16", dot_neon16),
+ ];
+ const STREAM_ROWS: usize = 262_144; // 262,144 SIFT rows = 128 MiB, far beyond L2 (16 MiB) and the SLC
+ const L1_BYTES: usize = 32 * 1024; // fits the 64 KiB E-core L1d as well as the 128 KiB P-core L1d
+@@ -38,7 +38,7 @@
+     let qos = unsafe { pthread_set_qos_class_self_np(0x21, 0) };
+     let base = read_fvecs(Path::new("data/sift/sift_base.fvecs"), STREAM_ROWS)?.data;
+     println!("qos_user_interactive_rc={qos} stream_mib={} l1_block_kib={}", (base.len() * 4) >> 20, L1_BYTES >> 10);
+-    for d in [32, 100, 128, 384, 768] {
++    for d in [100] {
+         let q: Vec<f32> = base[base.len() - d..].to_vec();
+         let stream = &base[..base.len() / d * d];
+         let l1 = &base[..L1_BYTES / 4 / d * d];
