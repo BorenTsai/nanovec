@@ -33,27 +33,44 @@ fn time(f: Kernel, q: &[f32], block: &[f32], d: usize, passes: usize) -> f64 {
     t.elapsed().as_secs_f64()
 }
 
+/// Times one cell: doubles passes until a rep takes MIN_SECS (also a warm-up), then REPS reps; ns per distance.
+fn cell(f: Kernel, q: &[f32], block: &[f32], d: usize) -> (usize, Vec<f64>) {
+    let mut passes = 1;
+    while time(f, q, block, d, passes) < MIN_SECS {
+        passes *= 2;
+    }
+    let dists = (block.len() / d * passes) as f64;
+    (passes, (0..REPS).map(|_| time(f, q, block, d, passes) * 1e9 / dists).collect())
+}
+
+fn join(ns: &[f64]) -> String {
+    ns.iter().map(|x| format!("{x:.3}")).collect::<Vec<_>>().join(",")
+}
+
+/// Clock marker: l2sq_scalar on the d=768 L1 block is one dependent fmadd per element, so it tracks core clock.
+fn marker(base: &[f32], when: &str) {
+    let d = 768;
+    let (_, ns) = cell(l2sq_scalar, &base[base.len() - d..], &base[..L1_BYTES / 4 / d * d], d);
+    println!("marker {when} ns_per_dist={}", join(&ns));
+}
+
 fn main() -> std::io::Result<()> {
     // QOS_CLASS_USER_INTERACTIVE (0x21) asks the scheduler for P-cores.
     let qos = unsafe { pthread_set_qos_class_self_np(0x21, 0) };
     let base = read_fvecs(Path::new("data/sift/sift_base.fvecs"), STREAM_ROWS)?.data;
     println!("qos_user_interactive_rc={qos} stream_mib={} l1_block_kib={}", (base.len() * 4) >> 20, L1_BYTES >> 10);
+    marker(&base, "start");
     for d in [32, 100, 128, 384, 768] {
         let q: Vec<f32> = base[base.len() - d..].to_vec();
         let stream = &base[..base.len() / d * d];
         let l1 = &base[..L1_BYTES / 4 / d * d];
         for (metric, name, f) in KERNELS {
             for (cond, block) in [("l1", l1), ("stream", stream)] {
-                // Double the passes until one rep takes MIN_SECS; this also warms caches and branch predictors.
-                let mut passes = 1;
-                while time(f, &q, block, d, passes) < MIN_SECS {
-                    passes *= 2;
-                }
-                let dists = (block.len() / d * passes) as f64;
-                let ns: Vec<String> = (0..REPS).map(|_| format!("{:.3}", time(f, &q, block, d, passes) * 1e9 / dists)).collect();
-                println!("{metric} {name} d={d} {cond} passes={passes} bytes_per_dist={} ns_per_dist={}", 4 * d, ns.join(","));
+                let (passes, ns) = cell(f, &q, block, d);
+                println!("{metric} {name} d={d} {cond} passes={passes} bytes_per_dist={} ns_per_dist={}", 4 * d, join(&ns));
             }
         }
     }
+    marker(&base, "end");
     Ok(())
 }

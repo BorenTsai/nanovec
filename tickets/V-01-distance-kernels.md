@@ -1,5 +1,5 @@
 # V-01: distance kernels (scalar, auto-vectorized, NEON)
-Status: in-review | Milestone: M1 | Depends on: V-00
+Status: blocked | Milestone: M1 | Depends on: V-00
 
 ## Question
 How much of query cost is the distance arithmetic itself, and how much does SIMD buy, *separately* from the execution model?
@@ -28,6 +28,8 @@ How much of query cost is the distance arithmetic itself, and how much does SIMD
   - **`data::l2sq` removed.** `topk`, `recall_at_k` and `gt` use `kernels::l2sq_auto`. The 10K/100K ground truth is byte-identical, and the 1M `gt check` still gives recall 1.0 with 0/100,000 differing distances (`results/V-01/gt_sha256_l2sq_auto.txt`).
   - **NEON 4-wide loop A/B at d = 100.** Temporary `*_neon16` variants without the loop (`results/V-01/neon_ab.patch`, `scripts/bench.sh results/V-01 neon_ab 5 target/release/kernels`; all 5 processes at full clock). **Kept the loop:** see the Answer.
   - **The machine was contended.** The full sweep was run 4 times: 5 processes at 15:13 (`p_noisy_*`), 5 at 15:23 (`p_noisy2_*`), 5 at 15:39 (`p_*`) and 10 at 15:45 (`p2_*`). AC power and Low Power Mode off throughout (`power_*.txt`). The latency-bound `l2sq_scalar` at d = 768 tracks the core clock only. It was ~830 ns in the first harness, but in 14 of the 15 newer `p`/`p2` processes it ran at 1000–2450 ns (`results/V-01/core_speed.txt`): the process ran at ~0.35–0.8× the full clock. That is likely E-core placement or P-cluster DVFS under other load; the cause is **NOT VERIFIED** (no `powermetrics` without sudo). Only `p_run1` ran at full clock, and its d = 768 cells (measured last) already show the drop (dot scalar 932 vs 832 ns). Separately, `scripts/bench-lock.sh` keys its lock on `$TMPDIR`, so sessions with different `TMPDIR`s don't share it. **For the architect:** concurrent agents' benchmarks may not be serialized.
+
+- 2026-11-09 (gated re-measurement, blocked): `src/bin/kernels.rs` now prints a clock marker line (`marker start|end`: `l2sq_scalar`, d = 768, L1 block, 5 reps of ≥100 ms) at the start and end of each process. `scripts/v01-table.py` discards any run whose start or end marker median is more than 10% off 830 ns, and reports the kept/discarded counts. I started `scripts/bench.sh results/V-01 g 8 target/release/kernels` at 15:58:43 and stopped it at 16:18:48 after 20 minutes of waiting. The 1-minute load average never fell below 2.5 (it ranged 4.1–8.6, with StorageManagement at ~63% CPU), so no gated process ran and 0 were discarded. The numbers below are still the ungated ones from the review fixes, and the NEON 4-wide-loop decision has not been re-checked under the gate.
 
 ## Review
 
