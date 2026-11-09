@@ -1,0 +1,27 @@
+# nanovec working rules
+
+nanovec is a small lab for measuring vector-database trade-offs: indexes, execution models, filtering and storage tiers. The goal is understanding, not a product. The plan is in `PLAN.md`.
+
+## Code
+1. **Complexity is earned.** If a simpler solution answers the question, use it. Add an abstraction (trait, generic, module) only once a second real use needs it.
+2. **nanoGPT style.** One crate, flat modules, short files, few dependencies. A new dependency needs a one-line justification in its ticket.
+3. **Comments and doc comments are at most 2 lines.** Anything longer goes in a `NOTES.md` in the same folder. Don't write comments that restate the code.
+4. **No dead code, no speculative options, no unused config.** Delete rather than comment out.
+5. Readable beats clever. Optimize only what a ticket measures, and keep the slow, obvious version next to the fast one when comparing them is the point of the experiment.
+6. `cargo build --release` has no warnings; `cargo clippy` is clean; tests cover correctness (for example exact top-k equals brute force), not line coverage.
+
+## Evidence
+1. Every claim in a ticket or the blog post points to a command we ran and its saved raw output under `results/V-XX/`. Docs, papers and memory may guide the design but are never evidence. Anything untestable here is marked **NOT VERIFIED (reason)**.
+2. Timing: `--release`, at least 5 runs, report median + p99 (or min/max). Wrap timed runs in `scripts/bench-lock.sh`. Record the run's QoS (P- or E-cores) when it matters.
+3. **Scale ladder:** 10K → 100K → 1M vectors, SIFT1M before GloVe-100. Move up a rung only once the smaller one is correct and its peak RSS and disk use have been checked against the machine (16 GB RAM, already swapping; disk is limited). Never jump straight to 1M.
+4. Recall is always measured against exact ground truth for the same subset.
+
+## Tickets and log
+- Every task has a ticket, `tickets/V-XX-short-name.md`, written before any work starts. The format is in `tickets/README.md`.
+- `tickets/LOG.md` is the append-only work log: one dated line per meaningful event (started, review verdict, merged, blocked).
+- One ticket = one commit, or a short series of commits, with a message beginning `V-XX:`.
+
+## Roles
+- **Architect** (the main session, with the user): writes and refines tickets, sets acceptance criteria, makes the final call.
+- **Implementer** (staff-level, scrappy): works one ticket at a time, keeps the diff small, runs the experiments, fills in the ticket's Work log and Evidence.
+- **Reviewers** (critical; correctness first, then simplicity): review each ticket's diff and results. A ticket closes only when every reviewer returns PASS, or the architect overrides with a written reason in the ticket.
