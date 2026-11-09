@@ -5,3 +5,4 @@
 - 2026-11-09: V-00 round-2 fix: exact tie-aware recall (ids only, l2sq on both sides, no epsilon); 1M recall@1/@100 still 1.0. Back in review.
 - 2026-11-09: V-00 done after 3 review rounds (correctness + simplicity PASS). M0 complete. V-01 waits for AC power with Low Power Mode off.
 - 2026-11-09: Decision: repo stays local-only (no GitHub remote).
+- 2026-11-09: V-01 implemented (scalar/auto/NEON kernels, asm proof, 5-run table on AC, LPM off); SIMD streaming hits ~50 GB/s at d>=128. In review.

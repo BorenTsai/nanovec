@@ -1,0 +1,7 @@
+$ scripts/v01-asm.sh
+l2sq_scalar  instrs=25   vector_fp(.4s)=0   scalar_fp(s-reg fadd/fsub/fmadd)=2
+dot_scalar   instrs=24   vector_fp(.4s)=0   scalar_fp(s-reg fadd/fsub/fmadd)=1
+l2sq_auto    instrs=85   vector_fp(.4s)=8   scalar_fp(s-reg fadd/fsub/fmadd)=17
+dot_auto     instrs=78   vector_fp(.4s)=4   scalar_fp(s-reg fadd/fsub/fmadd)=16
+l2sq_neon    instrs=91   vector_fp(.4s)=13  scalar_fp(s-reg fadd/fsub/fmadd)=3
+dot_neon     instrs=85   vector_fp(.4s)=8   scalar_fp(s-reg fadd/fsub/fmadd)=2

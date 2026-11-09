@@ -1,0 +1,12 @@
+$ cargo test --release 2>&1 | grep -E "^test |test result"
+test bench::tests::recall_counts_exact_ties_only_and_ids_once ... ok
+test bench::tests::recall_counts_overlap_ignoring_order ... ok
+test data::tests::empty_base_or_zero_k_gives_empty_results ... ok
+test data::tests::topk_on_hand_made_points ... ok
+test kernels::tests::exact_on_small_integers ... ok
+test kernels::tests::all_versions_agree ... ok
+test data::tests::ivecs_roundtrip_and_rejects_truncation ... ok
+test result: ok. 7 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
