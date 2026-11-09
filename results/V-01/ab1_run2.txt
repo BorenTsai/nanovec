@@ -1,0 +1,16 @@
+[bench-lock] acquired after 0s
+qos_user_interactive_rc=0 stream_mib=128 l1_block_kib=32
+marker start ns_per_dist=847.432,833.906,838.469,833.916,831.476
+l2sq auto d=100 l1 passes=262144 bytes_per_dist=400 ns_per_dist=8.943,8.975,8.971,9.365,9.135
+l2sq auto d=100 stream passes=32 bytes_per_dist=400 ns_per_dist=10.021,10.117,10.015,10.083,10.025
+l2sq neon d=100 l1 passes=262144 bytes_per_dist=400 ns_per_dist=6.858,6.781,6.791,6.970,6.886
+l2sq neon d=100 stream passes=32 bytes_per_dist=400 ns_per_dist=9.546,9.794,9.537,9.832,9.582
+l2sq neon16 d=100 l1 passes=262144 bytes_per_dist=400 ns_per_dist=7.278,7.276,7.197,7.215,7.308
+l2sq neon16 d=100 stream passes=32 bytes_per_dist=400 ns_per_dist=10.326,10.208,10.418,10.344,10.276
+dot auto d=100 l1 passes=262144 bytes_per_dist=400 ns_per_dist=7.272,7.334,7.225,7.835,8.016
+dot auto d=100 stream passes=32 bytes_per_dist=400 ns_per_dist=9.934,10.470,11.028,11.458,10.441
+dot neon d=100 l1 passes=262144 bytes_per_dist=400 ns_per_dist=6.424,8.336,6.566,6.622,6.053
+dot neon d=100 stream passes=32 bytes_per_dist=400 ns_per_dist=9.447,9.494,9.649,9.668,9.674
+dot neon16 d=100 l1 passes=262144 bytes_per_dist=400 ns_per_dist=6.155,6.133,6.234,9.064,6.727
+dot neon16 d=100 stream passes=32 bytes_per_dist=400 ns_per_dist=11.424,10.646,10.739,10.525,11.904
+marker end ns_per_dist=859.764,834.591,837.532,845.255,837.140

@@ -1,0 +1,16 @@
+$ python3 -I -c 'import glob, statistics as st
+for f in sorted(glob.glob("results/V-01/ab1_run*.txt")):
+    m = {}
+    for l in open(f):
+        x = l.split()
+        if len(x) == 7: m[tuple(x[:4])] = st.median(float(v) for v in x[6].split("=")[1].split(","))
+    r = lambda met, c: m[(met, "neon", "d=100", c)] / m[(met, "neon16", "d=100", c)]
+    print(f.split("/")[-1], "neon/neon16 l2sq l1 %.3f stream %.3f | dot l1 %.3f stream %.3f" % (r("l2sq", "l1"), r("l2sq", "stream"), r("dot", "l1"), r("dot", "stream")))'
+ab1_run1.txt neon/neon16 l2sq l1 0.936 stream 0.920 | dot l1 0.975 stream 0.976
+ab1_run2.txt neon/neon16 l2sq l1 0.943 stream 0.928 | dot l1 1.053 stream 0.899
+ab1_run3.txt neon/neon16 l2sq l1 1.153 stream 0.922 | dot l1 0.949 stream 0.958
+ab1_run4.txt neon/neon16 l2sq l1 0.931 stream 0.976 | dot l1 0.938 stream 1.287
+ab1_run5.txt neon/neon16 l2sq l1 0.943 stream 0.921 | dot l1 0.965 stream 0.941
+ab1_run6.txt neon/neon16 l2sq l1 0.936 stream 0.904 | dot l1 0.975 stream 0.805
+ab1_run7.txt neon/neon16 l2sq l1 0.949 stream 0.948 | dot l1 0.960 stream 0.936
+ab1_run8.txt neon/neon16 l2sq l1 0.900 stream 0.935 | dot l1 0.966 stream 0.911

@@ -1,0 +1,23 @@
+$ python3 -I scripts/v01-table.py results/V-01/ab1_run*.txt
+results/V-01/ab1_run1.txt markers_ns=[838.2, 835.3] kept
+results/V-01/ab1_run2.txt markers_ns=[833.9, 837.5] kept
+results/V-01/ab1_run3.txt markers_ns=[843.3, 843.8] kept
+results/V-01/ab1_run4.txt markers_ns=[842.4, 847.4] kept
+results/V-01/ab1_run5.txt markers_ns=[843.2, 842.5] kept
+results/V-01/ab1_run6.txt markers_ns=[845.7, 857.9] kept
+results/V-01/ab1_run7.txt markers_ns=[837.3, 831.0] kept
+results/V-01/ab1_run8.txt markers_ns=[832.0, 830.9] kept
+runs=8 kept=8 discarded=0
+metric kernel d cond | n | ns/dist median (min-max) | per-run medians min-max | reps <= 1.1x min | GB/s at median / at min
+l2sq auto d=100 l1 | 40 | 9.07 (8.90-9.45) | 8.93-9.42 | 40/40 | 44.1 / 44.9
+l2sq auto d=100 stream | 40 | 10.05 (9.31-14.12) | 9.43-11.09 | 26/40 | 39.8 / 43.0
+l2sq neon d=100 l1 | 40 | 6.95 (6.72-12.92) | 6.73-8.91 | 35/40 | 57.5 / 59.6
+l2sq neon d=100 stream | 40 | 9.57 (9.05-17.32) | 9.14-13.30 | 30/40 | 41.8 / 44.2
+l2sq neon16 d=100 l1 | 40 | 7.38 (7.20-12.38) | 7.25-7.73 | 38/40 | 54.2 / 55.6
+l2sq neon16 d=100 stream | 40 | 10.37 (9.59-23.81) | 9.78-14.42 | 25/40 | 38.6 / 41.7
+dot auto d=100 l1 | 40 | 7.57 (7.21-10.12) | 7.21-7.91 | 33/40 | 52.8 / 55.5
+dot auto d=100 stream | 40 | 9.51 (8.85-36.96) | 9.05-19.43 | 26/40 | 42.1 / 45.2
+dot neon d=100 l1 | 40 | 6.11 (5.86-10.64) | 5.92-8.29 | 31/40 | 65.5 / 68.3
+dot neon d=100 stream | 40 | 9.83 (9.36-16.75) | 9.39-15.64 | 33/40 | 40.7 / 42.7
+dot neon16 d=100 l1 | 40 | 6.34 (6.06-11.51) | 6.13-8.83 | 33/40 | 63.1 / 66.0
+dot neon16 d=100 stream | 40 | 10.44 (10.01-12.94) | 10.20-12.55 | 27/40 | 38.3 / 40.0

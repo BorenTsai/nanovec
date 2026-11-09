@@ -9,3 +9,4 @@
 - 2026-11-09: V-01 review fixes: ≥100 ms × 5 in-process harness, d=100 added, NEON 4-wide loop kept (6–7% at d=100 in L1), data::l2sq → l2sq_auto (GT sha256 unchanged), scripts merged into bench.sh. Machine contended: only 1 of 15 new processes at full clock. Back in review.
 - 2026-11-09: V-01 blocked: clock marker + gate added, but the 1-min load stayed 4.1–8.6 (never < 2.5) for 20 min, so no gated runs. Waiting for a quiet machine.
 - 2026-11-09: Load gate relaxed 2.5 -> 6; the clock marker is the gate. V-01 unblocked.
+- 2026-11-09: V-01 gated re-measurement: main sweep 7 kept / 1 discarded (clock marker), A/B 8/8 kept; NEON 4-wide loop kept (3–7% at d=100); SIMD streaming 43–53 GB/s at d≥100. In review.

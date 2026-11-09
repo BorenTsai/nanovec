@@ -1,5 +1,5 @@
 # V-01: distance kernels (scalar, auto-vectorized, NEON)
-Status: blocked | Milestone: M1 | Depends on: V-00
+Status: in-review | Milestone: M1 | Depends on: V-00
 
 ## Question
 How much of query cost is the distance arithmetic itself, and how much does SIMD buy, *separately* from the execution model?
@@ -31,6 +31,11 @@ How much of query cost is the distance arithmetic itself, and how much does SIMD
 
 - 2026-11-09 (gated re-measurement, blocked): `src/bin/kernels.rs` now prints a clock marker line (`marker start|end`: `l2sq_scalar`, d = 768, L1 block, 5 reps of ≥100 ms) at the start and end of each process. `scripts/v01-table.py` discards any run whose start or end marker median is more than 10% off 830 ns, and reports the kept/discarded counts. I started `scripts/bench.sh results/V-01 g 8 target/release/kernels` at 15:58:43 and stopped it at 16:18:48 after 20 minutes of waiting. The 1-minute load average never fell below 2.5 (it ranged 4.1–8.6, with StorageManagement at ~63% CPU), so no gated process ran and 0 were discarded. The numbers below are still the ungated ones from the review fixes, and the NEON 4-wide-loop decision has not been re-checked under the gate.
 
+- 2026-11-09 (gated re-measurement, after a5577b6 relaxed the load gate to < 6):
+  - **Commands.** `scripts/bench.sh results/V-01 g1 8 target/release/kernels`. Then the A/B: `scripts/bench.sh results/V-01 ab1 8 <kernels_ab>`, where `kernels_ab` is built from `results/V-01/neon_ab.patch` (temporary `*_neon16` variants, d = 100 only) and copied out of `target/` so the two binaries couldn't clash.
+  - **Gate.** Each batch ran through a driver that stops once ≥5 processes pass the marker, or after 40 attempts. Both stopped after the first batch of 8. Main sweep: **7 kept, 1 discarded** (`g1_run6`, end marker 1012.9 ns). A/B: **8 kept, 0 discarded** (`table_g.txt`, `table_ab.txt`). AC power, Low Power Mode off, and the load at each run start are in `power_g1.txt` and `power_ab1.txt`.
+  - **Clean-up.** I deleted the superseded ungated raw files (`p_*`, `p2_*`, `p_noisy*`, `core_speed.txt`, the first `neon_ab_*`); they remain in commit dad979e.
+
 ## Review
 
 ## Answer / Evidence
@@ -45,52 +50,58 @@ The scalar loop body is `ldr s1 / ldr s2 / fsub s1 / fmadd s0, s1, s1, s0 / subs
 
 **Tests** (`results/V-01/tests.txt`): `all_versions_agree` checks d ∈ {1, 3, 7, 8, 23, 32, 100, 128, 384, 768} × 20 random pairs, within a summation-order tolerance. `exact_on_small_integers` requires bit-for-bit equality on the same d's. 7/7 tests pass.
 
-**Table** (`results/V-01/table_p_run1.txt`). Each cell is the median (min–max) of 5 in-process reps of ≥100 ms each, from `p_run1`, the one new process that ran at full clock. The last column is the earlier harness (5 processes, full clock, `table_earlier_harness.txt`), included as the cross-process check. GB/s is at the median and counts the 4·d bytes of each base vector. **d = 768 rows: NOT REPRESENTATIVE** (the clock dropped during them; compare with the earlier-harness column). All other contended runs are kept but labelled **NOT REPRESENTATIVE** (`table_p.txt`, `table_p2.txt`, `table_p_noisy*.txt`).
+**Table** (`results/V-01/table_g.txt`). 7 marker-gated processes × 5 in-process reps of ≥100 ms each, n = 35 per cell. Median (min–max); GB/s is at the median and counts the 4·d bytes of each base vector. QoS was USER_INTERACTIVE, and both of each process's clock markers were within 10% of 830 ns.
 
-| metric | d | kernel | L1 ns/dist | L1 GB/s | stream ns/dist | stream GB/s | earlier harness L1 / stream |
-|---|---|---|---|---|---|---|---|
-| l2sq | 32 | scalar | 14.02 (13.92-14.75) | 9.1 | 14.03 (14.02-14.09) | 9.1 | 14.11 / 14.79 |
-| l2sq | 32 | auto | 4.25 (4.25-4.30) | 30.1 | 4.44 (4.36-4.50) | 28.8 | 4.32 / 4.47 |
-| l2sq | 32 | neon | 3.31 (3.25-4.10) | 38.7 | 3.61 (3.52-4.29) | 35.5 | 3.36 / 6.95 |
-| l2sq | 100 | scalar | 69.59 (69.31-70.12) | 5.7 | 70.02 (69.44-76.52) | 5.7 | – / – |
-| l2sq | 100 | auto | 9.02 (8.95-9.35) | 44.4 | 9.37 (9.35-9.81) | 42.7 | – / – |
-| l2sq | 100 | neon | 6.72 (6.71-6.73) | 59.5 | 9.05 (9.04-9.36) | 44.2 | – / – |
-| l2sq | 128 | scalar | 91.00 (90.62-92.02) | 5.6 | 90.72 (90.47-90.81) | 5.6 | 90.57 / 90.63 |
-| l2sq | 128 | auto | 10.02 (10.01-10.07) | 51.1 | 10.94 (10.84-11.10) | 46.8 | 10.03 / 10.91 |
-| l2sq | 128 | neon | 7.94 (7.93-7.99) | 64.5 | 10.03 (9.98-10.06) | 51.0 | 7.93 / 10.33 |
-| l2sq | 384 | scalar | 379.31 (378.33-380.45) | 4.0 | 381.07 (380.78-395.10) | 4.0 | 378.91 / 379.18 |
-| l2sq | 384 | auto | 28.78 (28.77-28.87) | 53.4 | 31.22 (31.00-31.61) | 49.2 | 28.53 / 30.88 |
-| l2sq | 384 | neon | 23.95 (23.91-24.29) | 64.1 | 29.94 (29.40-31.00) | 51.3 | 23.54 / 30.17 |
-| l2sq | 768 | scalar | 836.12 (834.22-878.70) | 3.7 | 833.73 (831.98-844.36) | 3.7 | 831.85 / 839.50 |
-| l2sq | 768 | auto | 55.49 (55.01-58.19) | 55.4 | 74.09 (69.67-77.14) | 41.5 | 53.40 / 60.23 |
-| l2sq | 768 | neon | 62.68 (62.32-63.59) | 49.0 | 79.21 (74.39-80.16) | 38.8 | 47.53 / 60.60 |
-| dot | 32 | scalar | 13.60 (13.59-13.62) | 9.4 | 13.68 (13.67-13.72) | 9.4 | 13.71 / 13.91 |
-| dot | 32 | auto | 3.74 (3.73-3.85) | 34.2 | 3.82 (3.81-3.84) | 33.5 | 3.75 / 4.10 |
-| dot | 32 | neon | 3.45 (3.38-3.70) | 37.1 | 4.02 (3.76-4.04) | 31.8 | 4.66 / 4.81 |
-| dot | 100 | scalar | 69.29 (69.17-69.44) | 5.8 | 69.53 (69.34-71.55) | 5.8 | – / – |
-| dot | 100 | auto | 7.22 (7.21-7.23) | 55.4 | 8.88 (8.81-9.25) | 45.0 | – / – |
-| dot | 100 | neon | 5.80 (5.80-5.81) | 68.9 | 9.37 (9.32-9.52) | 42.7 | – / – |
-| dot | 128 | scalar | 90.22 (89.91-90.39) | 5.7 | 90.15 (90.05-91.31) | 5.7 | 89.97 / 90.12 |
-| dot | 128 | auto | 8.31 (8.26-8.40) | 61.6 | 9.79 (9.77-9.92) | 52.3 | 8.31 / 9.99 |
-| dot | 128 | neon | 6.83 (6.80-6.83) | 75.0 | 10.04 (9.91-10.22) | 51.0 | 6.81 / 10.05 |
-| dot | 384 | scalar | 375.42 (374.70-376.32) | 4.1 | 374.24 (373.90-375.07) | 4.1 | 374.63 / 375.86 |
-| dot | 384 | auto | 23.72 (23.69-23.90) | 64.8 | 29.77 (29.54-31.07) | 51.6 | 23.25 / 29.89 |
-| dot | 384 | neon | 22.67 (22.50-22.85) | 67.8 | 32.61 (32.35-33.81) | 47.1 | 20.22 / 29.73 |
-| dot | 768 | scalar | 932.50 (893.63-989.54) | 3.3 | 878.04 (877.32-884.67) | 3.5 | 831.63 / 831.93 |
-| dot | 768 | auto | 58.36 (56.06-59.10) | 52.6 | 78.62 (74.11-78.92) | 39.1 | 47.58 / 58.69 |
-| dot | 768 | neon | 63.49 (61.04-64.20) | 48.4 | 85.91 (82.62-93.23) | 35.8 | 43.17 / 59.94 |
+| metric | d | kernel | L1 ns/dist, median (min-max) | L1 GB/s | stream ns/dist, median (min-max) | stream GB/s |
+|---|---|---|---|---|---|---|
+| l2sq | 32 | scalar | 13.93 (13.87-14.28) | 9.2 | 14.05 (13.94-14.67) | 9.1 |
+| l2sq | 32 | auto | 4.27 (4.25-4.87) | 30.0 | 4.32 (4.30-4.42) | 29.6 |
+| l2sq | 32 | neon | 3.49 (3.26-3.80) | 36.7 | 3.72 (3.46-4.35) | 34.4 |
+| l2sq | 100 | scalar | 69.77 (69.29-94.80) | 5.7 | 69.80 (69.55-84.48) | 5.7 |
+| l2sq | 100 | auto | 8.94 (8.89-10.91) | 44.7 | 9.35 (9.29-12.06) | 42.8 |
+| l2sq | 100 | neon | 6.72 (6.71-7.13) | 59.5 | 8.89 (8.81-9.22) | 45.0 |
+| l2sq | 128 | scalar | 90.37 (90.17-320.74) | 5.7 | 90.61 (90.23-123.54) | 5.7 |
+| l2sq | 128 | auto | 10.03 (10.01-11.31) | 51.0 | 10.81 (10.66-20.07) | 47.4 |
+| l2sq | 128 | neon | 7.95 (7.92-8.85) | 64.4 | 10.01 (9.73-13.33) | 51.2 |
+| l2sq | 384 | scalar | 378.28 (377.48-393.96) | 4.1 | 379.98 (378.16-400.17) | 4.0 |
+| l2sq | 384 | auto | 28.60 (28.52-28.96) | 53.7 | 30.70 (30.44-43.70) | 50.0 |
+| l2sq | 384 | neon | 23.53 (23.50-24.71) | 65.3 | 29.30 (28.82-43.51) | 52.4 |
+| l2sq | 768 | scalar | 831.51 (829.82-1320.23) | 3.7 | 832.61 (830.76-956.04) | 3.7 |
+| l2sq | 768 | auto | 53.46 (53.34-55.13) | 57.5 | 59.72 (58.98-68.09) | 51.4 |
+| l2sq | 768 | neon | 47.58 (47.43-54.02) | 64.6 | 58.91 (57.69-75.10) | 52.1 |
+| dot | 32 | scalar | 13.67 (13.60-27.34) | 9.4 | 13.73 (13.67-20.64) | 9.3 |
+| dot | 32 | auto | 3.75 (3.73-8.27) | 34.1 | 3.82 (3.80-8.43) | 33.5 |
+| dot | 32 | neon | 4.01 (3.08-12.59) | 32.0 | 4.19 (3.62-7.89) | 30.6 |
+| dot | 100 | scalar | 68.95 (68.70-92.93) | 5.8 | 69.19 (68.93-87.70) | 5.8 |
+| dot | 100 | auto | 7.22 (7.20-7.42) | 55.4 | 8.80 (8.66-10.81) | 45.5 |
+| dot | 100 | neon | 5.81 (5.79-5.92) | 68.8 | 9.35 (9.27-13.52) | 42.8 |
+| dot | 128 | scalar | 90.63 (89.87-99.87) | 5.6 | 90.26 (89.90-102.95) | 5.7 |
+| dot | 128 | auto | 8.28 (8.25-8.48) | 61.8 | 9.67 (9.51-10.49) | 53.0 |
+| dot | 128 | neon | 6.82 (6.80-7.00) | 75.1 | 9.87 (9.75-10.27) | 51.9 |
+| dot | 384 | scalar | 375.73 (374.68-390.85) | 4.1 | 376.03 (375.08-398.41) | 4.1 |
+| dot | 384 | auto | 23.23 (23.19-24.93) | 66.1 | 29.12 (28.75-34.94) | 52.7 |
+| dot | 384 | neon | 20.26 (20.21-24.98) | 75.8 | 29.22 (28.82-59.06) | 52.6 |
+| dot | 768 | scalar | 830.17 (826.85-1269.31) | 3.7 | 830.80 (827.51-971.91) | 3.7 |
+| dot | 768 | auto | 47.68 (47.53-58.11) | 64.4 | 58.38 (57.50-66.58) | 52.6 |
+| dot | 768 | neon | 43.38 (43.17-46.16) | 70.8 | 58.96 (57.57-85.43) | 52.1 |
 
-d = 100 has a second, cross-process measurement in `neon_ab_table.txt` (5 processes, all at full clock). There, l2sq auto/neon L1 is 8.93/6.82 ns and streaming 9.68/9.20 ns; dot auto/neon L1 is 7.44/5.98 ns and streaming 9.06/9.55 ns. Both measurements agree to within ~3%.
+These gated medians agree with the earlier full-clock harness (`table_earlier_harness.txt`) to within 4% in every cell at d ≥ 100. At d = 32 the earlier harness was off by up to 14% (dot NEON L1 4.66 vs 4.01 ns) and by 1.9× for l2sq NEON streaming (6.95 vs 3.72 ns); those were artifacts of its single short rep per cell.
 
-**NEON 4-wide loop: kept** (`results/V-01/neon_ab_table.txt`, d = 100, 25 reps each). With the loop vs without (`neon16`), in L1: l2sq 6.82 (per-run medians 6.72–6.99) vs 7.27 (6.95–7.55) ns, and dot 5.98 (5.79–6.07) vs 6.42 (6.26–6.63) ns. That is 6–7% faster, and the dot per-run ranges don't overlap. Streaming, the difference is within the noise (l2sq 9.20 vs 10.49, dot 9.55 vs 10.14, with overlapping per-run ranges).
+**NEON 4-wide loop: kept.** Gated A/B at d = 100: 8/8 processes kept (`table_ab.txt`). Per-process ratios of NEON with the loop to NEON without it (`neon_ab_paired.txt`):
+- l2sq L1: 0.90–0.95 in 7 of 8 processes; the outlier is 1.15. Pooled medians are 6.95 vs 7.38 ns.
+- l2sq streaming: 0.90–0.98 in 8 of 8; 9.57 vs 10.37 ns.
+- dot L1: 0.94–0.98 in 7 of 8; 6.11 vs 6.34 ns.
+- dot streaming: 0.81–0.98 in 7 of 8.
 
-**Where arithmetic stops being the bottleneck** (rows d ≤ 384 above, plus the earlier-harness column for d = 768).
-- **Scalar is always arithmetic-bound.** L1 and stream are equal at every d (e.g. 379.3 vs 381.1 ns at d = 384), at only 3.7–9.4 GB/s. At d ≥ 100 that is ~0.7–1.1 ns per element: one dependent `fmadd` after another.
-- **Once vectorized, memory takes over from d ≈ 100.** At d = 100–384 every SIMD kernel streams at 42–52 GB/s (9–10 ns per 100/128-d vector), and auto and NEON converge while streaming even though NEON is 1.05–1.34× faster in L1. So the ceiling is the memory system, not the arithmetic. These streaming kernels are the in-repo bandwidth evidence: ~50 GB/s single-threaded from a 128 MiB DRAM-resident buffer.
-- **SIMD vs scalar:** 7.7–16.6× in L1 at d = 100–384 (e.g. 379.3 / 23.95 = 15.8×); 7.4–12.7× streaming; 3.3–4.2× at d = 32.
-- **At d = 32, fixed per-call costs dominate** (the indirect call and the horizontal reduction): ~3.3–4.4 ns whether in L1 or streamed. The earlier "NEON is slower when streaming at d = 32" (6.95 ns) **did not survive re-measurement.** In `p_run1` NEON streams at 3.61 ns vs auto's 4.44, and in 13 of the 15 newer processes NEON/auto ≤ 1.0 for l2sq streaming at d = 32 even at reduced clock. It was an artifact of the earlier harness (a single short rep per cell), so I dropped the claim.
+That is a 3–7% gain for 5 lines per kernel.
+
+**Where arithmetic stops being the bottleneck.**
+- **Scalar is always arithmetic-bound.** L1 and stream are equal at every d (e.g. 831.5 vs 832.6 ns at d = 768), at only 3.7–9.4 GB/s. At d ≥ 100 that is ~0.7–1.1 ns per element: one dependent `fmadd` after another.
+- **Once vectorized, memory takes over from d ≈ 100.** At d = 100–768 every SIMD kernel streams at 42.8–52.7 GB/s (8.8–10.8 ns per 100- or 128-d vector). Auto and NEON converge while streaming even though NEON is 1.10–1.33× faster in L1, so the ceiling is the memory system. These numbers are the in-repo bandwidth evidence: ~50 GB/s single-threaded from a 128 MiB DRAM-resident buffer.
+- **SIMD vs scalar:** 7.8–19.1× in L1 and 7.4–14.2× streaming at d = 100–768; 3.3–4.0× at d = 32.
+- **At d = 32, fixed per-call costs dominate** (the indirect call and the horizontal reduction): 3.5–4.3 ns whether in L1 or streamed. NEON is not slower when streaming (l2sq 3.72 vs auto 4.32 ns), so the earlier claim was a harness artifact. For dot at d = 32, NEON and auto are within noise (4.01 vs 3.75 ns, NEON range 3.08–12.59).
 - **External comparisons, measured outside nanovec and NOT VERIFIED in nanovec:**
   - T-01's ~114 ns dependent DRAM load (`/Users/user/Projects/dbs/experiments/T-01/results/latency_p.txt`, `1GiB 1073741824 114.169 …`).
   - T-03's ≈45 GB/s single-thread scan of a resident 1 GiB `Vec` (`/Users/user/Projects/dbs/experiments/T-03/results/e3_timing.txt`, `heap_sum … GBps=45.33`).
-  - Taken together, they suggest one dependent random DRAM access costs about as much as ~11 streamed 128-d distances. That gap matters to the HNSW hypothesis and needs a random-access benchmark in nanovec (A3).
-- QoS: USER_INTERACTIVE was requested (rc=0) but did not keep the process at full clock on this loaded machine (`core_speed.txt`). Core placement per run is **NOT VERIFIED**.
+  - Together they suggest one dependent random DRAM access costs about as much as ~11 streamed 128-d distances. A random-access benchmark in nanovec (A3) has to verify that.
+- QoS: USER_INTERACTIVE was requested (rc=0). It isn't a guarantee, so the clock-marker gate is what keeps only P-core-speed processes. Physical core placement is **NOT VERIFIED**.
