@@ -37,17 +37,15 @@ fn main() -> std::io::Result<()> {
         assert!(v.data.iter().all(|&id| (id as usize) < n), "id out of range");
     }
     // SIFT coordinates are integers, so these f32 distances are exact and equal distances are true ties.
-    let dists = |ids: &[u32], q: usize| -> Vec<(u32, f32)> {
-        ids.iter().map(|&id| (id, l2sq(base.row(id as usize), queries.row(q)))).collect()
-    };
     let mut recall = [0.0f64; 3];
     let mut diff_pos = 0;
     for q in 0..NQ {
-        let (o, g) = (dists(ours.row(q), q), dists(given.row(q), q));
+        let (o, g, qv) = (ours.row(q), given.row(q), queries.row(q));
         for (r, k) in recall.iter_mut().zip([1, 10, 100]) {
-            *r += recall_at_k(&o, g[k - 1].1, k) / NQ as f64;
+            *r += recall_at_k(&base, qv, o, g, k) / NQ as f64;
         }
-        diff_pos += o.iter().zip(&g).filter(|(a, b)| a.1 != b.1).count();
+        let d = |id: u32| l2sq(base.row(id as usize), qv);
+        diff_pos += o.iter().zip(g).filter(|(&a, &b)| d(a) != d(b)).count();
     }
     println!("ours={} vs provided, tie-aware: recall@1={:.6} recall@10={:.6} recall@100={:.6}",
         out.display(), recall[0], recall[1], recall[2]);

@@ -26,6 +26,7 @@ Get real vectors onto disk in a format our code can read directly, and get the e
 - 2026-11-09: My stray ranged-download loops (spinning after I removed their directory) pushed load average to ~240 and contaminated the first 10K runs; killed them, deleted those outputs, reran. The machine stays loaded anyway: **Low Power Mode on, on battery (16%)**, ~50% CPU busy with other apps, 8 GB swap used. The 8 gt threads together got ~1 core (16 CPU-s in 19 s wall at 100K). All timings below are under those conditions.
 - 2026-11-09: Ladder: 10K (5 runs) → checked RSS 11 MiB → 100K (5 runs) → checked RSS 70 MiB, projected ~700 MiB for 1M against ~1.2 GB free swap → 1M. The first 1M run (176.7 s wall, 666 MiB peak RSS, recall vs provided as below) showed 5 top-1 differences, so I strengthened the check to compare distances position by position and reran 1M once (99.5 s). Only one saved 1M run because of the battery; it is a one-off build step, not a benchmark.
 - 2026-11-09 (review fixes): `ground_truth` is now single-threaded (`queries → topk`), so there is no `threads` param; `n == 0` or `k == 0` returns empty, with a test. `recall_at_k` is now tie-aware (distinct ids within the k-th true distance, 1e-5 relative slack), with tests for ties and repeated ids. `gt check` compares the saved 1M file with the provided ground truth without recomputing it, and the redundant tie loop is gone. The reader checks every row header directly. Removed the `debug = 1` profile. The result files now record the commands that produced them, and machine state is in one file. Regenerated 10K/100K: byte-identical to the threaded output (`gt_sha256_identity.txt`). The 1M file is still the one from the threaded version (commit 604c177), which used the same (distance, id) tie-break. Battery 12%, Low Power Mode on, so 1M was not rerun.
+- 2026-11-09 (review round 2): `recall_at_k(base, query, found, truth, k)` now takes only ids and computes every distance itself with `l2sq`, using exact `<=` and no epsilon. The old 1e-5 relative slack could count a neighbour at k-th + 1 as a hit. `gt check` uses it; 1M recall stays 1.0. Trimmed `scripts/v00-tie-kinds.py` to the duplicate-vs-distinct counts.
 
 ## Review
 
@@ -39,16 +40,15 @@ train (1000000, 128) float32 compression None
 ```
 The full texmex tarball's sha256 is **NOT VERIFIED (FTP download stalled)**. The "provided" ground truth is ann-benchmarks' `neighbors`; whether it equals texmex's `sift_groundtruth.ivecs` is **NOT VERIFIED**.
 
-**Correctness gate (1M, first 1,000 queries, top-100).** Tie-aware recall (`src/bench.rs`), from `results/V-00/gt_check_1m.txt`:
+**Correctness gate (1M, first 1,000 queries, top-100).** Tie-aware recall (`src/bench.rs`: unique found ids among the first k with `l2sq` ≤ the k-th true `l2sq`, both computed from `base`, with no epsilon), from `results/V-00/gt_check_1m.txt`:
 ```
 ours=data/sift/gt_1000000.ivecs vs provided, tie-aware: recall@1=1.000000 recall@10=1.000000 recall@100=1.000000
 positions_with_different_distance=0/100000
 ```
 At all 100,000 (query, rank) positions, our distance equals the distance of the provided id. Every id difference is an equal-distance tie, and the distances are exact: all SIFT coordinates are integers ≤ 218, so every partial sum is an integer below 2^24 (`results/V-00/integer_check.txt`). Some ties are duplicate vectors and some are distinct vectors at the same distance (`results/V-00/tie_kinds.txt`):
 ```
-positions with different ids (of 100000): 1975 {'same_vector': 1537, 'distinct_vector': 438, 'unequal_distance': 0}
-rank-1 differences: {'same_vector': 5, 'distinct_vector': 0}
-provided ids missing from our top-100: 11 {'duplicates_a_vector_in_ours': 4, 'distinct_from_all_ours': 7, 'not_tied_with_our_100th': 0}
+positions with different ids: 1975 (duplicate vector 1537, distinct vector 438)
+provided ids missing from our top-100: 11 (duplicate of a vector in ours 4, distinct 7)
 ```
 We break ties by lower id; the provided file orders them differently. Under the earlier id-only recall these ties showed up as recall@1 = 0.995 and recall@100 = 0.99989 (`gt_1000000_run1.txt`). That is why recall is now tie-aware.
 
@@ -60,6 +60,6 @@ We break ties by lower id; the provided file orders them differently. Under the 
 | 100K | 5 | 19.44 (17.22-22.32) | 70 MiB |
 | 1M | 1 | 99.5 (an earlier run with the weaker check: 176.7) | 712 MiB |
 
-Peak RSS is about the base vectors (n × 512 B) plus one n-entry (distance, id) buffer per thread (one buffer now that the code is single-threaded). The single-threaded version regenerated 100K with compute_s=10.8 in one run (`gt_sha256_identity.txt`), faster than the threaded median, which shows how starved the threads were. That is also NOT REPRESENTATIVE. Disk: `data/` is 502 MiB (base 516 MB, query 5 MB, provided GT 4 MB, our three GT files 404 KB each); the 525 MB HDF5 was deleted after conversion. Wall times mainly reflect how little CPU the machine gave us; they aren't a property of the code.
+Peak RSS is about the base vectors (n × 512 B) plus one n-entry (distance, id) buffer (one per thread in the threaded version that produced these numbers). The single-threaded version regenerated 100K with compute_s=10.8 in one run (`gt_sha256_identity.txt`), faster than the threaded median, which shows how starved the threads were. That is also NOT REPRESENTATIVE. Disk: `data/` is 502 MiB (base 516 MB, query 5 MB, provided GT 4 MB, our three GT files 404 KB each); the 525 MB HDF5 was deleted after conversion. Wall times mainly reflect how little CPU the machine gave us; they aren't a property of the code.
 
-Tests (`cargo test --release`, 5 pass): `topk_on_hand_made_points` (hand-made 1-d set with a tie), `empty_base_or_zero_k_gives_empty_results`, `ivecs_roundtrip_and_rejects_truncation`, `recall_counts_results_within_kth_true_distance`, `recall_accepts_ties_and_ignores_repeated_ids`.
+Tests (`cargo test --release`, 5 pass): `topk_on_hand_made_points` (hand-made 1-d set with a tie), `empty_base_or_zero_k_gives_empty_results`, `ivecs_roundtrip_and_rejects_truncation`, `recall_counts_overlap_ignoring_order`, `recall_counts_exact_ties_only_and_ids_once` (a neighbour at exactly the k-th distance counts, one at k-th + 1 doesn't, repeated ids count once).

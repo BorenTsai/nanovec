@@ -1,10 +1,12 @@
-/// Tie-aware recall@k: distinct ids among the first k `(id, distance)` results whose
-/// distance is within the k-th true distance, divided by k (ann-benchmarks style).
-pub fn recall_at_k(found: &[(u32, f32)], kth_true: f32, k: usize) -> f64 {
-    assert!(k > 0, "k must be positive");
-    // Relative slack for float rounding when the two distances come from different code paths.
-    let limit = kth_true + kth_true.abs() * 1e-5;
-    let mut hits: Vec<u32> = found.iter().take(k).filter(|r| r.1 <= limit).map(|r| r.0).collect();
+use crate::data::{l2sq, Vecs};
+
+/// Tie-aware recall@k: distinct ids among the first k found whose distance is <= the k-th true
+/// distance, divided by k. Both sides use `l2sq` on `base`, so exact `<=` is consistent.
+pub fn recall_at_k(base: &Vecs<f32>, query: &[f32], found: &[u32], truth: &[u32], k: usize) -> f64 {
+    assert!(k > 0 && truth.len() >= k, "need k > 0 true neighbours");
+    let d = |id: u32| l2sq(base.row(id as usize), query);
+    let kth = d(truth[k - 1]);
+    let mut hits: Vec<u32> = found.iter().take(k).copied().filter(|&id| d(id) <= kth).collect();
     hits.sort_unstable();
     hits.dedup();
     hits.len() as f64 / k as f64
@@ -14,20 +16,27 @@ pub fn recall_at_k(found: &[(u32, f32)], kth_true: f32, k: usize) -> f64 {
 mod tests {
     use super::*;
 
-    #[test]
-    fn recall_counts_results_within_kth_true_distance() {
-        // truth: ids 1, 2, 3 at distances 1, 4, 9
-        assert_eq!(recall_at_k(&[(3, 9.0), (2, 4.0), (1, 1.0)], 9.0, 3), 1.0);
-        assert_eq!(recall_at_k(&[(1, 1.0), (9, 50.0)], 4.0, 2), 0.5);
-        assert_eq!(recall_at_k(&[(7, 60.0), (8, 70.0)], 4.0, 2), 0.0);
-        assert_eq!(recall_at_k(&[(1, 1.0)], 9.0, 3), 1.0 / 3.0);
+    // 2-d points; query origin -> squared distances: id0 0, id1 1, id2 4, id3 4, id4 9, id5 10
+    fn base() -> Vecs<f32> {
+        Vecs { dim: 2, data: vec![0., 0., 1., 0., 2., 0., 0., -2., 3., 0., 3., 1.] }
     }
 
     #[test]
-    fn recall_accepts_ties_and_ignores_repeated_ids() {
-        // id 5 is a different point at the same distance as true top-1 id 1
-        assert_eq!(recall_at_k(&[(5, 1.0)], 1.0, 1), 1.0);
-        // found=[1,1] against truth=[1,2] (distances 0, 1)
-        assert_eq!(recall_at_k(&[(1, 0.0), (1, 0.0)], 1.0, 2), 0.5);
+    fn recall_counts_overlap_ignoring_order() {
+        let b = base();
+        assert_eq!(recall_at_k(&b, &[0.0, 0.0], &[2, 1, 0], &[0, 1, 2], 3), 1.0);
+        assert_eq!(recall_at_k(&b, &[0.0, 0.0], &[0, 4], &[0, 1], 2), 0.5);
+        assert_eq!(recall_at_k(&b, &[0.0, 0.0], &[0], &[0, 1, 2], 3), 1.0 / 3.0);
+    }
+
+    #[test]
+    fn recall_counts_exact_ties_only_and_ids_once() {
+        let b = base();
+        // id 3 is a different point at exactly the k-th true distance (4)
+        assert_eq!(recall_at_k(&b, &[0.0, 0.0], &[0, 1, 3], &[0, 1, 2], 3), 1.0);
+        // with truth [0, 1, 2, 4] the k-th distance is 9; id 5 at 10 = kth + 1 is not a hit
+        assert_eq!(recall_at_k(&b, &[0.0, 0.0], &[0, 1, 2, 5], &[0, 1, 2, 4], 4), 0.75);
+        // found=[1, 1] against truth=[1, 2]
+        assert_eq!(recall_at_k(&b, &[0.0, 0.0], &[1, 1], &[1, 2], 2), 0.5);
     }
 }
