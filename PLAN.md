@@ -184,4 +184,4 @@ The foyer and Cachey spikes move from M0 to M4, where they're first needed. M0 b
 4. **Execution models:** four. Volcano, vectorized, push-based, and morsel-driven parallel.
 5. **Review checkpoints:** after M1 and after M3.
 6. **Disk:** managed by the user. Experiments still delete their large intermediate files.
-7. **Publishing:** a blog post as the final write-up, and all code in a GitHub repository, kept nanoGPT-simple (see `CLAUDE.md`).
+7. **Publishing:** a blog post as the final write-up. Code stays nanoGPT-simple (see `CLAUDE.md`) and is **committed locally only**. No GitHub remote unless the user asks for one.
