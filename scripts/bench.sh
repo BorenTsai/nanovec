@@ -7,7 +7,7 @@ dir=$1; tag=$2; runs=$3; shift 3
 mkdir -p "$dir"
 power() { date; pmset -g batt; pmset -g | grep lowpowermode; uptime; }
 power > "$dir/power_$tag.txt"
-quiet() { until awk '{exit !($2 < 2.5)}' <<<"$(sysctl -n vm.loadavg | tr -d '{}')"; do sleep 10; done; }  # wait for 1-min load < 2.5
+quiet() { until awk '{exit !($2 < 6)}' <<<"$(sysctl -n vm.loadavg | tr -d '{}')"; do sleep 10; done; }  # wait for 1-min load < 6; the clock marker is the real gate
 for i in $(seq 1 "$runs"); do
   quiet; sysctl -n vm.loadavg >> "$dir/power_$tag.txt"
   scripts/bench-lock.sh "$@" > "$dir/${tag}_run$i.txt" 2>&1
