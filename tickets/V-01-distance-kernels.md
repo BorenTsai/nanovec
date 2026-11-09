@@ -1,5 +1,5 @@
 # V-01: distance kernels (scalar, auto-vectorized, NEON)
-Status: in-review | Milestone: M1 | Depends on: V-00
+Status: done | Milestone: M1 | Depends on: V-00
 
 ## Question
 How much of query cost is the distance arithmetic itself, and how much does SIMD buy, *separately* from the execution model?
@@ -37,6 +37,10 @@ How much of query cost is the distance arithmetic itself, and how much does SIMD
   - **Clean-up.** I deleted the superseded ungated raw files (`p_*`, `p2_*`, `p_noisy*`, `core_speed.txt`, the first `neon_ab_*`); they remain in commit dad979e.
 
 ## Review
+- Round 1 (97f71d2): correctness FAIL (d=32 NEON rows didn't reproduce: 5–10 ms cells, one sample per process; d=7/23 tail path untested); simplicity FAIL (external T-01/T-03 numbers uncited, unexercised NEON 4-wide loop, 4th l2sq copy, clever/duplicated scripts, background command unrecorded).
+- Architect: NEON 4-wide loop kept only if it helps at d=100 (GloVe); new rules (≥100 ms cells, in-process repeats, repo-local lock, load gate, clock marker). Found that 14/15 re-runs had landed on E-cores under system load (StorageManagement, mediaanalysisd); relaxed the load gate to 6 with the clock marker as the real gate.
+- Round 2–3 (dad979e, b71099b, f7081b9): correctness PASS (reviewer reproduced d=32 and d=128 within 2%; order-alternated A/B gives neon/neon16 = 0.872 at d=100); simplicity FAIL on small cleanups.
+- Round 4 (b970ea2): simplicity PASS. Architect applied the optional `n=8` simplification in v01-gated.sh.
 
 ## Answer / Evidence
 **Assembly** (disassembled from the benchmark binary itself; `scripts/v01-asm.sh` → `results/V-01/asm_summary.txt`, full listings in `results/V-01/asm/*.s`):

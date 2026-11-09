@@ -4,7 +4,7 @@
 set -euo pipefail
 pre=$1; shift; attempted=0; b=0
 while [ $attempted -lt 40 ]; do
-  b=$((b+1)); n=$(( 40 - attempted < 8 ? 40 - attempted : 8 ))
+  b=$((b+1)); n=8
   scripts/bench.sh results/V-01 "$pre$b" $n "$@"
   attempted=$((attempted+n))
   kept=$(python3 -I scripts/v01-table.py results/V-01/"$pre"[0-9]*_run*.txt | grep -c " kept$" || true)
