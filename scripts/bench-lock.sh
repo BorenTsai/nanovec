@@ -1,6 +1,6 @@
 #!/bin/bash
 # Serialize timed benchmarks on this machine. Usage: scripts/bench-lock.sh <cmd...>
-LOCK="${TMPDIR:-/tmp}/nanovec-bench.lock"
+LOCK="$(cd "$(dirname "$0")/.." && pwd)/.bench.lock"  # repo-local: TMPDIR differs per agent
 waited=0
 until mkdir "$LOCK" 2>/dev/null; do
   if [ $(( $(date +%s) - $(stat -f %m "$LOCK" 2>/dev/null || date +%s) )) -gt 600 ]; then rmdir "$LOCK" 2>/dev/null; fi

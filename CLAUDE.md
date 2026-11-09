@@ -13,7 +13,9 @@ nanovec is a small lab for measuring vector-database trade-offs: indexes, execut
 ## Evidence
 1. Every claim in a ticket or the blog post points to a command we ran and its saved raw output under `results/V-XX/`. Docs, papers and memory may guide the design but are never evidence. Anything untestable here is marked **NOT VERIFIED (reason)**.
 2. Timing: `--release`, at least 5 runs, report median + p99 (or min/max). Wrap timed runs in `scripts/bench-lock.sh`. Record the run's QoS (P- or E-cores) when it matters.
-   Timed runs require **AC power with Low Power Mode off**. Save `pmset -g batt` and `pmset -g | grep lowpowermode` with the results. Numbers taken otherwise are labelled NOT REPRESENTATIVE.
+   Each timed cell runs for **≥100 ms** and is repeated **≥5 times in the same process** as well as across processes. Report the median and spread. A result that disappears in a different harness is an artifact, not a finding.
+   Timed runs require **AC power with Low Power Mode off**, and `scripts/bench.sh` waits for a 1-minute load average below 2.5 before each run.
+   QoS doesn't guarantee P-cores. Every timed process prints a clock marker (a scalar dependent-FMA loop). Runs whose marker is >10% off the P-core reference are discarded and counted in the ticket, never averaged in. Save `pmset -g batt` and `pmset -g | grep lowpowermode` with the results. Numbers taken otherwise are labelled NOT REPRESENTATIVE.
 3. **Scale ladder:** 10K → 100K → 1M vectors, SIFT1M before GloVe-100. Move up a rung only once the smaller one is correct and its peak RSS and disk use have been checked against the machine (16 GB RAM, already swapping; disk is limited). Never jump straight to 1M.
 4. Recall is always measured against exact ground truth for the same subset.
 
