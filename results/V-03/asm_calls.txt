@@ -5,7 +5,7 @@ $ scripts/calls.sh target/release/engines 7volcano6search 'volcano..TopK$u20$as'
    1 bl <__ZN4core9panicking16panic_in_cleanup>
    1 bl <__ZN7nanovec4exec7volcano4flat>
    1 bl <__ZN98_$LT$alloc..vec..Vec$LT$T$GT$$u20$as$u20$alloc..vec..spec_from_iter..SpecFromIter$LT$T$C$I$GT$$GT$9from_iter>
-   2 bl <dyld_stub_binder+0x10005239c>
+   2 bl <dyld_stub_binder+0x1000524cc>
    1 blr x8   <- ldr x8, [x20]
 == volcano..TopK$u20$as
    1 bl <__RNvCsj3IbkTTFM3W_7___rustc12___rust_alloc>
@@ -15,7 +15,7 @@ $ scripts/calls.sh target/release/engines 7volcano6search 'volcano..TopK$u20$as'
    1 bl <__ZN5alloc11collections11binary_heap23BinaryHeap$LT$T$C$A$GT$3pop>
    1 bl <__ZN5alloc7raw_vec12handle_error>
    2 bl <__ZN5alloc7raw_vec19RawVec$LT$T$C$A$GT$8grow_one>
-   1 bl <dyld_stub_binder+0x10005239c>
+   1 bl <dyld_stub_binder+0x1000524cc>
    1 blr x24   <- ldr x24, [x8, #0x18]
 == volcano..Distance$u20$as
    1 blr x8   <- ldp x1, x8, [x21, #0x18]
@@ -32,13 +32,13 @@ $ scripts/calls.sh target/release/engines 7volcano6search 'volcano..TopK$u20$as'
    1 bl <__ZN5alloc7raw_vec12handle_error>
    1 bl <__ZN5alloc7raw_vec19RawVec$LT$T$C$A$GT$8grow_one>
    1 bl <__ZN7nanovec4exec10vectorized4flat>
-   1 bl <dyld_stub_binder+0x10005239c>
+   1 bl <dyld_stub_binder+0x1000524cc>
    2 blr x8   <- ldr x8, [x21]
    1 blr x9   <- ldr x9, [x8, #0x18]
 == vectorized..Distance$u20$as
    1 bl <__ZN4core9panicking9panic_fmt>
    1 bl <__ZN5alloc7raw_vec20RawVecInner$LT$A$GT$7reserve21do_reserve_and_handle>
-   1 bl <dyld_stub_binder+0x10005239c>
+   1 bl <dyld_stub_binder+0x1000524cc>
    1 blr x26   <- ldr x26, [x20, #0x38]
    1 blr x9   <- ldr x9, [x8, #0x18]
 == 4exec4push6search
@@ -48,14 +48,14 @@ $ scripts/calls.sh target/release/engines 7volcano6search 'volcano..TopK$u20$as'
    1 bl <__ZN4core9panicking16panic_in_cleanup>
    1 bl <__ZN4core9panicking9panic_fmt>
    1 bl <__ZN7nanovec4exec4push4flat>
-   1 bl <dyld_stub_binder+0x10005239c>
+   1 bl <dyld_stub_binder+0x1000524cc>
    1 blr x8   <- ldr x8, [x10, #0x18]
    2 blr x8   <- ldr x8, [x21]
    1 blr x9   <- ldr x9, [x8, #0x20]
 == push..Distance$u20$as$u20$nanovec..exec..push..Consumer$GT$4push
    1 bl <__ZN4core9panicking9panic_fmt>
    1 bl <__ZN5alloc7raw_vec20RawVecInner$LT$A$GT$7reserve21do_reserve_and_handle>
-   1 bl <dyld_stub_binder+0x10005239c>
+   1 bl <dyld_stub_binder+0x1000524cc>
    1 blr x25   <- ldr x25, [x19, #0x38]
    1 blr x8   <- ldr x8, [x8, #0x18]
 == push..Distance$u20$as$u20$nanovec..exec..push..Consumer$GT$6finish
@@ -66,8 +66,8 @@ $ scripts/calls.sh target/release/engines 7volcano6search 'volcano..TopK$u20$as'
    2 bl <__ZN4core9panicking16panic_in_cleanup>
    2 bl <__ZN4core9panicking5panic>
    2 bl <__ZN7nanovec4exec4push4flat>
-   2 bl <dyld_stub_binder+0x10005239c>
-   2 bl <dyld_stub_binder+0x100052630>
+   2 bl <dyld_stub_binder+0x1000524cc>
+   2 bl <dyld_stub_binder+0x100052760>
    2 blr x8   <- ldr x8, [x10, #0x18]
    4 blr x8   <- ldr x8, [x21]
    2 blr x9   <- ldr x9, [x8, #0x20]

@@ -11,7 +11,10 @@ use std::ops::Range;
 use std::sync::atomic::{AtomicUsize, Ordering::Relaxed};
 
 /// One worker: pushes every range it gets, `chunk` rows at a time, into its own push pipeline.
-fn worker(base: &Vecs<f32>, q: &[f32], kernel: Kernel, k: usize, chunk: usize, ranges: impl Iterator<Item = Range<usize>>) -> Vec<u32> {
+fn worker<I>(base: &Vecs<f32>, q: &[f32], kernel: Kernel, k: usize, chunk: usize, ranges: I) -> Vec<u32>
+where
+    I: Iterator<Item = Range<usize>>,
+{
     request_p_cores();
     let d = base.dim;
     let mut pipe = std::hint::black_box(push::flat(q, kernel, k, chunk, base.n()));
@@ -24,7 +27,22 @@ fn worker(base: &Vecs<f32>, q: &[f32], kernel: Kernel, k: usize, chunk: usize, r
     pipe.finish()
 }
 
-/// Merges per-thread top-k lists by (distance, id); re-computing k distances per thread is cheaper than carrying them.
+/// Checks the arguments, runs `work(t)` for t in 0..threads on scoped threads, and returns their lists.
+fn run<F>(base: &Vecs<f32>, q: &[f32], threads: usize, size: usize, work: F) -> Vec<Vec<u32>>
+where
+    F: Fn(usize) -> Vec<u32> + Sync,
+{
+    assert!(threads > 0 && size > 0, "threads and morsel/chunk size must be positive");
+    assert_eq!(q.len(), base.dim, "query dimension must match the base");
+    let work = &work;
+    std::thread::scope(|sc| {
+        let hs: Vec<_> = (0..threads).map(|t| sc.spawn(move || work(t))).collect();
+        hs.into_iter().map(|h| h.join().unwrap()).collect()
+    })
+}
+
+/// Merges per-thread top-k lists by (distance, id).
+/// Re-computing ≤ T·k distances is cheaper than carrying them through `finish`.
 fn merge(base: &Vecs<f32>, q: &[f32], kernel: Kernel, k: usize, lists: Vec<Vec<u32>>) -> Vec<u32> {
     let mut heap = BinaryHeap::with_capacity(k + 1);
     for id in lists.into_iter().flatten() {
@@ -35,31 +53,20 @@ fn merge(base: &Vecs<f32>, q: &[f32], kernel: Kernel, k: usize, lists: Vec<Vec<u
 
 /// Morsel-driven: `threads` workers claim `morsel`-row ranges from a shared counter until the base is done.
 pub fn search_morsel(base: &Vecs<f32>, q: &[f32], kernel: Kernel, k: usize, threads: usize, morsel: usize) -> Vec<u32> {
-    assert!(threads > 0 && morsel > 0, "threads and morsel size must be positive");
-    assert_eq!(q.len(), base.dim, "query dimension must match the base");
     let (n, next) = (base.n(), AtomicUsize::new(0));
     let claim = || {
         let s = next.fetch_add(morsel, Relaxed);
         (s < n).then(|| s..(s + morsel).min(n))
     };
-    let lists = std::thread::scope(|sc| {
-        let hs: Vec<_> = (0..threads).map(|_| sc.spawn(|| worker(base, q, kernel, k, morsel, std::iter::from_fn(claim)))).collect();
-        hs.into_iter().map(|h| h.join().unwrap()).collect()
-    });
+    let lists = run(base, q, threads, morsel, |_| worker(base, q, kernel, k, morsel, std::iter::from_fn(claim)));
     merge(base, q, kernel, k, lists)
 }
 
 /// Static split baseline: worker t gets rows n*t/T..n*(t+1)/T, pushed in `chunk`-row pieces like a morsel.
 pub fn search_static(base: &Vecs<f32>, q: &[f32], kernel: Kernel, k: usize, threads: usize, chunk: usize) -> Vec<u32> {
-    assert!(threads > 0 && chunk > 0, "threads and chunk size must be positive");
-    assert_eq!(q.len(), base.dim, "query dimension must match the base");
     let n = base.n();
-    let lists = std::thread::scope(|sc| {
-        let hs: Vec<_> = (0..threads)
-            .map(|t| sc.spawn(move || worker(base, q, kernel, k, chunk, std::iter::once(n * t / threads..n * (t + 1) / threads))))
-            .collect();
-        hs.into_iter().map(|h| h.join().unwrap()).collect()
-    });
+    let range = |t: usize| n * t / threads..n * (t + 1) / threads;
+    let lists = run(base, q, threads, chunk, |t| worker(base, q, kernel, k, chunk, std::iter::once(range(t))));
     merge(base, q, kernel, k, lists)
 }
 
@@ -81,8 +88,9 @@ mod tests {
                     for size in [1, 7, 64, 1000] {
                         for k in [1, 10, 200, 500] {
                             let want = topk(&base, &query, k);
-                            assert_eq!(search_morsel(&base, &query, kernel, k, threads, size), want, "morsel t={threads} m={size} k={k}");
-                            assert_eq!(search_static(&base, &query, kernel, k, threads, size), want, "static t={threads} c={size} k={k}");
+                            let at = format!("threads={threads} size={size} k={k}");
+                            assert_eq!(search_morsel(&base, &query, kernel, k, threads, size), want, "morsel {at}");
+                            assert_eq!(search_static(&base, &query, kernel, k, threads, size), want, "static {at}");
                         }
                     }
                 }
