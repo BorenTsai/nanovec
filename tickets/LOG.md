@@ -18,3 +18,4 @@
 - 2026-11-10: V-03 review fixes (query-dim assert, out-of-line plan builders so batch size is the only difference, buffer batch.min(n)); same for V-04 push.
 - 2026-11-10: V-05 started: morsel + static-split engines, tests, disassembly (untimed; on battery).
 - 2026-11-10: V-03/V-04 review fixes: black_box on all plans (inline(never) had not stopped devirtualization; earlier claim corrected), one engines binary with bench::start/end, clamp inside flat().
+- 2026-11-09: Code reviews PASS for V-03 fixes, V-04, V-05 and the engines consolidation. All M1 engines are code-complete; timing for V-02..V-05 is pending AC power.
