@@ -105,6 +105,21 @@ pub fn ground_truth(base: &Vecs<f32>, queries: &Vecs<f32>, k: usize) -> Vecs<u32
     Vecs { dim: k.min(base.n()), data }
 }
 
+/// `n` seeded pseudo-random vectors with coordinates uniform in [0, 1), from a splitmix64 stream.
+pub fn synthetic(n: usize, dim: usize, seed: u64) -> Vecs<f32> {
+    let mut x = seed;
+    let data = (0..n * dim)
+        .map(|_| {
+            x = x.wrapping_add(0x9E37_79B9_7F4A_7C15);
+            let mut z = x;
+            z = (z ^ (z >> 30)).wrapping_mul(0xBF58_476D_1CE4_E5B9);
+            z = (z ^ (z >> 27)).wrapping_mul(0x94D0_49BB_1331_11EB);
+            ((z ^ (z >> 31)) >> 40) as f32 / (1u64 << 24) as f32
+        })
+        .collect();
+    Vecs { dim, data }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -119,6 +134,24 @@ mod tests {
         assert_eq!(gt.row(0), &[2, 3, 0]);
         assert_eq!(gt.row(1), &[5, 1, 3]);
         assert_eq!(topk(&base, &[0.0], 99), vec![0, 4, 2, 3, 1, 5]);
+    }
+
+    #[test]
+    fn synthetic_is_deterministic_and_ground_truth_is_exact() {
+        let (a, b) = (synthetic(300, 7, 42), synthetic(300, 7, 42));
+        assert_eq!(a.data, b.data);
+        assert_ne!(a.data, synthetic(300, 7, 43).data);
+        assert!(a.data.iter().all(|&x| (0.0..1.0).contains(&x)));
+        // Against a full sort by a plain sum of squares (ties broken by id).
+        let q = synthetic(5, 7, 7);
+        let gt = ground_truth(&a, &q, 10);
+        for i in 0..q.n() {
+            let d = |r: usize| a.row(r).iter().zip(q.row(i)).map(|(x, y)| (x - y) * (x - y)).sum::<f32>();
+            let mut all: Vec<(f32, u32)> = (0..a.n()).map(|r| (d(r), r as u32)).collect();
+            all.sort_by(|x, y| x.0.total_cmp(&y.0).then(x.1.cmp(&y.1)));
+            let want: Vec<u32> = all[..10].iter().map(|p| p.1).collect();
+            assert_eq!(gt.row(i), &want[..]);
+        }
     }
 
     #[test]

@@ -19,3 +19,4 @@
 - 2026-11-10: V-05 started: morsel + static-split engines, tests, disassembly (untimed; on battery).
 - 2026-11-10: V-03/V-04 review fixes: black_box on all plans (inline(never) had not stopped devirtualization; earlier claim corrected), one engines binary with bench::start/end, clamp inside flat().
 - 2026-11-09: Code reviews PASS for V-03 fixes, V-04, V-05 and the engines consolidation. All M1 engines are code-complete; timing for V-02..V-05 is pending AC power.
+- 2026-11-10: V-06 sweep prep: synthetic generator + test, engines v06, table.py --csv, scripts/m1.sh (est. ~6 h); untimed (on battery).

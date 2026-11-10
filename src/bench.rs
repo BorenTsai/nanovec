@@ -1,4 +1,4 @@
-use crate::data::{read_fvecs, read_ivecs, Vecs};
+use crate::data::{ground_truth, read_fvecs, read_ivecs, synthetic, Vecs};
 use crate::kernels::{l2sq_auto, l2sq_scalar, Kernel};
 use std::hint::black_box;
 use std::path::Path;
@@ -102,14 +102,22 @@ pub fn load_rung(n: usize, nq: usize) -> std::io::Result<Rung> {
     Ok(Rung { base, queries, gt })
 }
 
-/// Common start of a timing binary: loads the rung named by `<n_base> <n_queries>` in `args`,
-/// requests P-cores, prints the header and the start clock marker.
+/// A synthetic rung (seeded uniform vectors) with exact top-10 ground truth computed by brute force.
+pub fn synthetic_rung(n: usize, nq: usize, dim: usize) -> Rung {
+    let (base, queries) = (synthetic(n, dim, 1), synthetic(nq, dim, 2));
+    let gt = ground_truth(&base, &queries, 10);
+    Rung { base, queries, gt }
+}
+
+/// Common start of a timing binary: loads the rung named by `<n_base> <n_queries> [dim]` in `args`
+/// (SIFT for dim 128, synthetic otherwise), requests P-cores, prints the header and the start marker.
 pub fn start(args: &[String]) -> std::io::Result<Rung> {
-    let usage = "expected <n_base> <n_queries>";
-    let [n, nq] = [0, 1].map(|i| args.get(i).and_then(|a| a.parse::<usize>().ok()).expect(usage));
+    let usage = "expected <n_base> <n_queries> [dim]";
+    let num = |i: usize| args.get(i).map(|a| a.parse::<usize>().expect(usage));
+    let (n, nq, dim) = (num(0).expect(usage), num(1).expect(usage), num(2).unwrap_or(128));
     let qos = request_p_cores();
-    let r = load_rung(n, nq)?;
-    println!("qos_user_interactive_rc={qos} n={n} nq={nq}");
+    let r = if dim == 128 { load_rung(n, nq)? } else { synthetic_rung(n, nq, dim) };
+    println!("qos_user_interactive_rc={qos} n={n} nq={nq} d={dim}");
     print_marker(&r.base.data, "start");
     Ok(r)
 }

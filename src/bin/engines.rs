@@ -1,5 +1,5 @@
 //! Timing binary for V-02..V-05: each group runs its engines in one process so configs pair up.
-//! Usage: engines <v02|v03|v04|v05> <n_base> <n_queries>; prefix `taskpolicy -c background` for E-cores.
+//! Usage: engines <v02|v03|v04|v05|v06> <n_base> <n_queries> [dim]; prefix `taskpolicy -c background` for E-cores.
 use nanovec::bench::{end, run_config, start};
 use nanovec::data::Vecs;
 use nanovec::exec::morsel::{search_morsel, search_static};
@@ -23,7 +23,7 @@ fn direct(base: &Vecs<f32>, q: &[f32], kernel: Kernel, k: usize) -> Vec<u32> {
 
 fn main() -> std::io::Result<()> {
     let args: Vec<String> = std::env::args().skip(1).collect();
-    let group = args.first().expect("usage: engines <v02|v03|v04|v05> <n_base> <n_queries>").clone();
+    let group = args.first().expect("usage: engines <group> <n_base> <n_queries> [dim]").clone();
     let r = start(&args[1..])?;
     let b = &r.base;
     match group.as_str() {
@@ -57,6 +57,16 @@ fn main() -> std::io::Result<()> {
                     run_config(&format!("morsel neon threads={t} morsel={m}"), &r, K, |q| search_morsel(b, q, l2sq_neon, K, t, m));
                     run_config(&format!("static neon threads={t} chunk={m}"), &r, K, |q| search_static(b, q, l2sq_neon, K, t, m));
                 }
+            }
+        }
+        "v06" => {
+            // Batch/chunk 1024 and 8 threads × 16384-row morsels until V-03/V-05 pick better values.
+            let d = b.dim;
+            for (kn, kernel) in [KERNELS[0], KERNELS[2]] {
+                run_config(&format!("volcano {kn} d={d}"), &r, K, |q| volcano::search(b, q, kernel, K));
+                run_config(&format!("vectorized {kn} d={d}"), &r, K, |q| vectorized::search(b, q, kernel, K, 1024));
+                run_config(&format!("push {kn} d={d}"), &r, K, |q| push::search(b, q, kernel, K, 1024));
+                run_config(&format!("morsel8 {kn} d={d}"), &r, K, |q| search_morsel(b, q, kernel, K, 8, 16384));
             }
         }
         g => panic!("unknown group {g}"),
