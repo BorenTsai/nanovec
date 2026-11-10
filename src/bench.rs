@@ -105,7 +105,8 @@ pub fn load_rung(n: usize, nq: usize) -> std::io::Result<Rung> {
 /// Measures one engine config: mean recall@k, then REPS timed reps; prints one line starting with `label`.
 pub fn run_config(label: &str, r: &Rung, k: usize, mut search: impl FnMut(&[f32]) -> Vec<u32>) -> f64 {
     let (n, nq) = (r.base.n(), r.queries.n());
-    let recall = (0..nq).map(|q| recall_at_k(&r.base, r.queries.row(q), &search(r.queries.row(q)), r.gt.row(q), k)).sum::<f64>() / nq as f64;
+    let recall_q = |q: usize, found: &[u32]| recall_at_k(&r.base, r.queries.row(q), found, r.gt.row(q), k);
+    let recall = (0..nq).map(|q| recall_q(q, &search(r.queries.row(q)))).sum::<f64>() / nq as f64;
     let (passes, lats) = reps(|p| time_queries(&r.queries, p, &mut search));
     let stat = |f: &dyn Fn(&[f64]) -> f64| join(&lats.iter().map(|l| f(l)).collect::<Vec<_>>());
     println!(

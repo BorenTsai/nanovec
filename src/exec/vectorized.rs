@@ -51,11 +51,18 @@ impl<'a> BatchOperator<'a> for Distance<'a> {
     }
 }
 
-/// Flat search plan TopK(Distance(Scan)); TopK is the sink, folding each distance column into a k-heap.
+/// Plan Distance(Scan); kept out of line, like volcano's `flat`, so the operator calls stay virtual.
+#[inline(never)]
+pub fn flat<'a>(base: &'a Vecs<f32>, query: &'a [f32], kernel: Kernel, batch: usize) -> Box<dyn BatchOperator<'a> + 'a> {
+    let scan = Box::new(Scan { base, next: 0, batch });
+    Box::new(Distance { child: scan, query, kernel, dist: Vec::with_capacity(batch.min(base.n())) })
+}
+
+/// Flat search TopK(Distance(Scan)); TopK is the sink, folding each distance column into a k-heap.
 pub fn search(base: &Vecs<f32>, query: &[f32], kernel: Kernel, k: usize, batch: usize) -> Vec<u32> {
     assert!(batch > 0, "batch size must be positive");
-    let scan = Box::new(Scan { base, next: 0, batch });
-    let mut plan: Box<dyn BatchOperator + '_> = Box::new(Distance { child: scan, query, kernel, dist: Vec::with_capacity(batch) });
+    assert_eq!(query.len(), base.dim, "query dimension must match the base");
+    let mut plan = flat(base, query, kernel, batch);
     let mut heap = BinaryHeap::with_capacity(k + 1);
     while let Some(b) = plan.next_batch() {
         for (i, &d) in b.dist.iter().enumerate() {
@@ -86,5 +93,12 @@ mod tests {
                 }
             }
         }
+    }
+
+    #[test]
+    #[should_panic(expected = "query dimension")]
+    fn wrong_query_length_panics() {
+        let base = Vecs { dim: 4, data: vec![0.0; 40] };
+        search(&base, &[0.0; 2], l2sq_auto, 3, 4);
     }
 }

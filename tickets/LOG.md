@@ -15,3 +15,4 @@
 - 2026-11-10: V-02 review fixes (push_topk #[inline] so direct and TopK match, MARKER_FLOATS, v01-table.py removed); 10K/100K numbers superseded; re-timing blocked: battery + Low Power Mode.
 - 2026-11-10: V-03 started: vectorized engine + tests + disassembly (untimed; on battery).
 - 2026-11-10: V-04 started: push engine + tests + disassembly (untimed; on battery).
+- 2026-11-10: V-03 review fixes (query-dim assert, out-of-line plan builders so batch size is the only difference, buffer batch.min(n)); same for V-04 push.

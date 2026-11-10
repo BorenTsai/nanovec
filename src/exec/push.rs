@@ -45,12 +45,19 @@ impl<'a> Consumer<'a> for TopK {
     }
 }
 
+/// Plan Distance → TopK; kept out of line, like volcano's `flat`, so the consumer calls stay virtual.
+#[inline(never)]
+pub fn flat<'a>(query: &'a [f32], kernel: Kernel, k: usize, chunk: usize) -> Box<dyn Consumer<'a> + 'a> {
+    let topk = Box::new(TopK { k, heap: BinaryHeap::with_capacity(k + 1) });
+    Box::new(Distance { next: topk, query, kernel, dist: Vec::with_capacity(chunk) })
+}
+
 /// Flat search: the scan pushes `chunk` rows at a time into Distance → TopK; chunk 1 is tuple-at-a-time push.
 pub fn search(base: &Vecs<f32>, query: &[f32], kernel: Kernel, k: usize, chunk: usize) -> Vec<u32> {
     assert!(chunk > 0, "chunk size must be positive");
-    let topk = Box::new(TopK { k, heap: BinaryHeap::with_capacity(k + 1) });
-    let mut root: Box<dyn Consumer + '_> = Box::new(Distance { next: topk, query, kernel, dist: Vec::with_capacity(chunk) });
+    assert_eq!(query.len(), base.dim, "query dimension must match the base");
     let (n, d) = (base.n(), base.dim);
+    let mut root = flat(query, kernel, k, chunk.min(n));
     for start in (0..n).step_by(chunk) {
         let end = (start + chunk).min(n);
         root.push(&Batch { first_id: start as u32, rows: &base.data[start * d..end * d], dist: &[] });
@@ -79,5 +86,12 @@ mod tests {
                 }
             }
         }
+    }
+
+    #[test]
+    #[should_panic(expected = "query dimension")]
+    fn wrong_query_length_panics() {
+        let base = Vecs { dim: 4, data: vec![0.0; 40] };
+        search(&base, &[0.0; 2], l2sq_auto, 3, 4);
     }
 }

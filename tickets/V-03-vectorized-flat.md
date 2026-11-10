@@ -23,6 +23,7 @@ How much faster is batch-at-a-time pull execution than volcano on the same plan,
   - **Disassembly.** `scripts/calls.sh` (generalizing `v02-asm.sh`) → `results/V-03/asm_calls.txt`. Per batch there is one virtual call (`Scan::next_batch`), because `Distance` is devirtualized and inlined into `search`. Per row there is one indirect kernel call.
   - **Sanity claim, pending timing:** batch = 1 ≈ volcano (one fewer virtual call per row).
 
+- 2026-11-10 (review fixes): `search` now asserts `query.len() == base.dim`; before, a wrong-length query silently cut rows at the wrong stride. Test `wrong_query_length_panics` covers it, and the same fix and test went into `push.rs`. `flat()` is now an out-of-line plan builder (`#[inline(never)]`, also added to volcano's `flat`), so all engines keep their operator calls virtual and batch size is the only difference: at batch 1, both vectorized and volcano make two virtual calls plus one kernel call per row (`results/V-03/asm_calls.txt`). The distance buffer is sized `batch.min(n)`. The recall line in `run_config` was split. 12/12 tests pass. Still untimed (on battery).
 ## Review
 
 ## Answer / Evidence

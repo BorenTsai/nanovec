@@ -21,6 +21,7 @@ Does reversing control flow (the source pushes into the consumers, instead of th
   - **Disassembly** (`scripts/calls.sh target/release/pushpull 4exec4push6search 'TopK…Consumer…4push'` → `results/V-04/asm_calls.txt`). Push and vectorized pull both make one virtual call per chunk and one kernel call per row, so they are the matched pair. Volcano has an extra virtual call per row.
   - **Pending:** timing at 100K and 1M on AC: `scripts/gated.sh results/V-04 n<rung> /usr/bin/time -l target/release/pushpull <n> <nq>`.
 
+- 2026-11-10 (with the V-03 review fixes): `push::search` asserts the query dimension, with a test. `push::flat()` is an out-of-line builder, so the call structure is two virtual calls per chunk plus one kernel call per row, the mirror of vectorized pull (`results/V-04/asm_calls.txt`).
 ## Review
 
 ## Answer / Evidence

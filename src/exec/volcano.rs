@@ -96,7 +96,8 @@ impl<'a> Operator<'a> for TopK<'a> {
     }
 }
 
-/// Flat search plan: TopK(Distance(Scan)).
+/// Flat search plan: TopK(Distance(Scan)); kept out of line so the operator calls stay virtual.
+#[inline(never)]
 pub fn flat<'a>(base: &'a Vecs<f32>, query: &'a [f32], kernel: Kernel, k: usize) -> Box<dyn Operator<'a> + 'a> {
     let scan = Box::new(Scan { base, i: 0 });
     let dist = Box::new(Distance { child: scan, query, kernel });
