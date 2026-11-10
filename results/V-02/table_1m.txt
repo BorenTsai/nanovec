@@ -1,0 +1,6 @@
+$ python3 -I scripts/table.py results/V-02/n1m1_run*.txt   # all discarded: battery + Low Power Mode
+results/V-02/n1m1_run1.txt markers_ns=[1455.9, 1455.0] DISCARDED
+results/V-02/n1m1_run2.txt markers_ns=[1460.9, 1440.6] DISCARDED
+results/V-02/n1m1_run3.txt markers_ns=[1443.3, 1450.4] DISCARDED
+results/V-02/n1m1_run4.txt markers_ns=[1438.2, 1436.9] DISCARDED
+runs=4 kept=0 discarded=4

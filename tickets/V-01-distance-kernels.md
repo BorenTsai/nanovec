@@ -36,6 +36,8 @@ How much of query cost is the distance arithmetic itself, and how much does SIMD
   - **Gate.** Each batch ran through a loop that is now committed as `scripts/v01-gated.sh` (`scripts/v01-gated.sh g target/release/kernels` and `scripts/v01-gated.sh ab <kernels_ab>`), which stops once ≥5 processes pass the marker, or after 40 attempts. Both stopped after the first batch of 8. Main sweep: **7 kept, 1 discarded** (`g1_run6`, end marker 1012.9 ns). A/B: **8 kept, 0 discarded** (`table_g.txt`, `table_ab.txt`). AC power, Low Power Mode off, and the load at each run start are in `power_g1.txt` and `power_ab1.txt`.
   - **Clean-up.** I deleted the superseded ungated raw files (`p_*`, `p2_*`, `p_noisy*`, `core_speed.txt`, the first `neon_ab_*`); they remain in commit dad979e.
 
+- 2026-11-09 (during V-02): `scripts/v01-gated.sh <prefix> <cmd>` was generalized to `scripts/gated.sh results/V-01 <prefix> <cmd>`, with the same loop and gate. The bench helpers (`reps`, `kernel_cell`, `print_marker`, `request_p_cores`) moved from `src/bin/kernels.rs` into `src/bench.rs` unchanged.
+
 ## Review
 - Round 1 (97f71d2): correctness FAIL (d=32 NEON rows didn't reproduce: 5–10 ms cells, one sample per process; d=7/23 tail path untested); simplicity FAIL (external T-01/T-03 numbers uncited, unexercised NEON 4-wide loop, 4th l2sq copy, clever/duplicated scripts, background command unrecorded).
 - Architect: NEON 4-wide loop kept only if it helps at d=100 (GloVe); new rules (≥100 ms cells, in-process repeats, repo-local lock, load gate, clock marker). Found that 14/15 re-runs had landed on E-cores under system load (StorageManagement, mediaanalysisd); relaxed the load gate to 6 with the clock marker as the real gate.

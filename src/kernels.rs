@@ -1,6 +1,8 @@
 //! Distance kernels in three versions: scalar, auto-vectorized, explicit NEON. Notes: src/NOTES.md.
 use std::arch::aarch64::*;
 
+pub type Kernel = fn(&[f32], &[f32]) -> f32;
+
 /// One in-order accumulator: without fast-math LLVM may not reorder the sum, so it stays scalar.
 pub fn l2sq_scalar(a: &[f32], b: &[f32]) -> f32 {
     assert_eq!(a.len(), b.len());

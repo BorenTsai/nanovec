@@ -1,5 +1,10 @@
 use crate::data::Vecs;
-use crate::kernels::l2sq_auto;
+use crate::kernels::{l2sq_auto, l2sq_scalar, Kernel};
+use std::hint::black_box;
+use std::time::Instant;
+
+pub const MIN_SECS: f64 = 0.1; // each timed rep runs at least this long
+pub const REPS: usize = 5; // timed reps per cell, in one process
 
 /// Tie-aware recall@k: distinct ids among the first k found whose distance is <= the k-th true
 /// distance, divided by k. Both sides use `l2sq_auto` on `base`, so exact `<=` is consistent.
@@ -11,6 +16,72 @@ pub fn recall_at_k(base: &Vecs<f32>, query: &[f32], found: &[u32], truth: &[u32]
     hits.sort_unstable();
     hits.dedup();
     hits.len() as f64 / k as f64
+}
+
+extern "C" {
+    fn pthread_set_qos_class_self_np(qos: u32, relpri: i32) -> i32;
+}
+
+/// Requests QOS_CLASS_USER_INTERACTIVE (P-cores preferred, not guaranteed); returns the rc.
+pub fn request_p_cores() -> i32 {
+    unsafe { pthread_set_qos_class_self_np(0x21, 0) }
+}
+
+/// Doubles `passes` until `run(passes)` reports MIN_SECS (also a warm-up), then returns REPS results.
+pub fn reps<T>(mut run: impl FnMut(usize) -> (f64, T)) -> (usize, Vec<T>) {
+    let mut passes = 1;
+    while run(passes).0 < MIN_SECS {
+        passes *= 2;
+    }
+    (passes, (0..REPS).map(|_| run(passes).1).collect())
+}
+
+/// ns per distance of `f(q, row)` over every d-sized row of `block` (REPS values) and the passes used.
+pub fn kernel_cell(f: Kernel, q: &[f32], block: &[f32], d: usize) -> (usize, Vec<f64>) {
+    let (f, rows) = (black_box(f), block.len() / d);
+    reps(|passes| {
+        let t = Instant::now();
+        let mut sink = 0.0f32;
+        for _ in 0..passes {
+            for row in black_box(block).chunks_exact(d) {
+                sink += f(q, row);
+            }
+        }
+        black_box(sink);
+        let s = t.elapsed().as_secs_f64();
+        (s, s * 1e9 / (rows * passes) as f64)
+    })
+}
+
+/// Clock marker: l2sq_scalar on a 32 KiB block at d=768 is one dependent fmadd per element, so it tracks clock.
+pub fn print_marker(data: &[f32], when: &str) {
+    let d = 768;
+    let (_, ns) = kernel_cell(l2sq_scalar, &data[data.len() - d..], &data[..8192 / d * d], d);
+    println!("marker {when} ns_per_dist={}", join(&ns));
+}
+
+pub fn join(xs: &[f64]) -> String {
+    xs.iter().map(|x| format!("{x:.3}")).collect::<Vec<_>>().join(",")
+}
+
+/// Runs `search` on every query, `passes` times; returns total seconds and each call's latency in ns.
+pub fn time_queries(queries: &Vecs<f32>, passes: usize, search: &mut impl FnMut(&[f32]) -> Vec<u32>) -> (f64, Vec<f64>) {
+    let mut lat = Vec::with_capacity(passes * queries.n());
+    for _ in 0..passes {
+        for q in 0..queries.n() {
+            let t = Instant::now();
+            black_box(search(black_box(queries.row(q))));
+            lat.push(t.elapsed().as_nanos() as f64);
+        }
+    }
+    (lat.iter().sum::<f64>() / 1e9, lat)
+}
+
+/// Value at quantile `p` (0..=1) of `xs`, by sorting a copy.
+pub fn quantile(xs: &[f64], p: f64) -> f64 {
+    let mut v = xs.to_vec();
+    v.sort_by(f64::total_cmp);
+    v[((v.len() - 1) as f64 * p).round() as usize]
 }
 
 #[cfg(test)]
