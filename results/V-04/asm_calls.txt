@@ -1,0 +1,18 @@
+$ scripts/calls.sh target/release/pushpull 4exec4push6search 'TopK$u20$as$u20$nanovec..exec..push..Consumer$GT$4push'
+== 4exec4push6search
+   5 bl	<__RNvCsj3IbkTTFM3W_7___rustc12___rust_alloc>
+   3 bl	<__RNvCsj3IbkTTFM3W_7___rustc14___rust_dealloc>
+   5 bl	<__RNvCsj3IbkTTFM3W_7___rustc35___rust_no_alloc_shim_is_unstable_v2>
+   3 bl	<__ZN4core3ptr50drop_in_place$LT$nanovec..exec..push..Distance$GT$>
+   1 bl	<__ZN4core5slice5index16slice_index_fail>
+   2 bl	<__ZN4core9panicking16panic_in_cleanup>
+   2 bl	<__ZN4core9panicking9panic_fmt>
+   2 bl	<__ZN5alloc5alloc18handle_alloc_error>
+   2 bl	<__ZN5alloc7raw_vec12handle_error>
+   1 bl	<__ZN5alloc7raw_vec20RawVecInner$LT$A$GT$7reserve21do_reserve_and_handle>
+   1 bl	<dyld_stub_binder+0x100046450>
+   2 blr	x8
+   1 blr	x9
+== TopK$u20$as$u20$nanovec..exec..push..Consumer$GT$4push
+   1 bl	<__ZN5alloc11collections11binary_heap23BinaryHeap$LT$T$C$A$GT$3pop>
+   1 bl	<__ZN5alloc7raw_vec19RawVec$LT$T$C$A$GT$8grow_one>

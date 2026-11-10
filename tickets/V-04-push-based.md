@@ -1,5 +1,5 @@
 # V-04: push-based engine
-Status: todo | Milestone: M1 | Depends on: V-03
+Status: in-progress | Milestone: M1 | Depends on: V-03
 
 ## Question
 Does reversing control flow (the source pushes into the consumers, instead of the root pulling) change anything for vector scans, at row and at batch granularity?
@@ -14,6 +14,12 @@ Does reversing control flow (the source pushes into the consumers, instead of th
 - [ ] Answer: when, if ever, push vs pull matters for this plan, and what would make it matter, e.g. pipelines that branch out (that last part is reasoning, labelled as such)
 
 ## Work log
+- 2026-11-10 (untimed; the machine is on battery with Low Power Mode on):
+  - **Engine.** `src/exec/push.rs`: a `Consumer { push(&Batch), finish() }` trait with boxed `Distance → TopK`, driven by the scan loop in `search(base, q, kernel, k, chunk)`. It reuses V-03's `Batch` and the shared `push_topk`; notes are in `src/exec/NOTES.md`.
+  - **Tests.** `flat_matches_brute_force_at_any_chunk_size`: ids equal `data::topk` for chunk ∈ {1, 7 (non-divisor), 50, 200, 1000 (> n)} × k ∈ {1, 10, 200, 500} × all three kernels. 10/10 tests pass.
+  - **Binary.** `src/bin/pushpull.rs <n> <nq>`, built only from the shared `bench::run_config`, runs volcano (pull, rows) and then, for chunk ∈ {1, 16, 1024, 16384}, vectorized pull and push at the same chunk size, all in one process, for auto and NEON. recall@10 is asserted to be 1.0.
+  - **Disassembly** (`scripts/calls.sh target/release/pushpull 4exec4push6search 'TopK…Consumer…4push'` → `results/V-04/asm_calls.txt`). Push and vectorized pull both make one virtual call per chunk and one kernel call per row, so they are the matched pair. Volcano has an extra virtual call per row.
+  - **Pending:** timing at 100K and 1M on AC: `scripts/gated.sh results/V-04 n<rung> /usr/bin/time -l target/release/pushpull <n> <nq>`.
 
 ## Review
 
