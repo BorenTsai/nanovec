@@ -1,22 +1,22 @@
-$ scripts/v02-asm.sh   # after #[inline] on push_topk
+$ scripts/calls.sh target/release/volcano volcano6direct 'TopK$u20$as$u20$nanovec..exec..volcano..Operator$GT$4next'
 == volcano6direct
    1 bl	<__RNvCsj3IbkTTFM3W_7___rustc12___rust_alloc>
    1 bl	<__RNvCsj3IbkTTFM3W_7___rustc14___rust_dealloc>
    1 bl	<__RNvCsj3IbkTTFM3W_7___rustc35___rust_no_alloc_shim_is_unstable_v2>
-   1 bl	<__ZN4core5slice5index16slice_index_fail17h7c4bced4ab1ab8e2E>
-   1 bl	<__ZN5alloc11collections11binary_heap23BinaryHeap$LT$T$C$A$GT$15into_sorted_vec17hbd18058be5fb04c8E>
-   1 bl	<__ZN5alloc11collections11binary_heap23BinaryHeap$LT$T$C$A$GT$3pop17hba77918ec18c17e8E>
-   1 bl	<__ZN5alloc7raw_vec12handle_error17h9004b972ed53e1ccE>
-   1 bl	<__ZN5alloc7raw_vec19RawVec$LT$T$C$A$GT$8grow_one17h12563fa22ea68121E>
-   1 bl	<dyld_stub_binder+0x100042d00>
+   1 bl	<__ZN4core5slice5index16slice_index_fail>
+   1 bl	<__ZN5alloc11collections11binary_heap23BinaryHeap$LT$T$C$A$GT$15into_sorted_vec>
+   1 bl	<__ZN5alloc11collections11binary_heap23BinaryHeap$LT$T$C$A$GT$3pop>
+   1 bl	<__ZN5alloc7raw_vec12handle_error>
+   1 bl	<__ZN5alloc7raw_vec19RawVec$LT$T$C$A$GT$8grow_one>
+   1 bl	<dyld_stub_binder+0x100046a5c>
    1 blr	x8
 == TopK$u20$as$u20$nanovec..exec..volcano..Operator$GT$4next
    1 bl	<__RNvCsj3IbkTTFM3W_7___rustc12___rust_alloc>
    1 bl	<__RNvCsj3IbkTTFM3W_7___rustc14___rust_dealloc>
    1 bl	<__RNvCsj3IbkTTFM3W_7___rustc35___rust_no_alloc_shim_is_unstable_v2>
-   1 bl	<__ZN5alloc11collections11binary_heap23BinaryHeap$LT$T$C$A$GT$15into_sorted_vec17h7c8cde3ce4f3d4baE>
-   1 bl	<__ZN5alloc11collections11binary_heap23BinaryHeap$LT$T$C$A$GT$3pop17h23b2c7980c45e8b3E>
-   1 bl	<__ZN5alloc7raw_vec12handle_error17h9004b972ed53e1ccE>
-   2 bl	<__ZN5alloc7raw_vec19RawVec$LT$T$C$A$GT$8grow_one17h96211efd557a7c7cE>
-   1 bl	<dyld_stub_binder+0x100042d00>
+   1 bl	<__ZN5alloc11collections11binary_heap23BinaryHeap$LT$T$C$A$GT$15into_sorted_vec>
+   1 bl	<__ZN5alloc11collections11binary_heap23BinaryHeap$LT$T$C$A$GT$3pop>
+   1 bl	<__ZN5alloc7raw_vec12handle_error>
+   2 bl	<__ZN5alloc7raw_vec19RawVec$LT$T$C$A$GT$8grow_one>
+   1 bl	<dyld_stub_binder+0x100046a5c>
    1 blr	x24

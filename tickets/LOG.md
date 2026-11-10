@@ -13,3 +13,4 @@
 - 2026-11-09: V-01 done after 4 review rounds (correctness + simplicity PASS). V-02 started.
 - 2026-11-09: V-02 implemented (volcano engine, engine-agnostic harness); 10K/100K gated (8/8, 7/8 kept), recall@10 = 1.0 at all rungs; 1M timing pending (machine on battery + Low Power Mode since 17:43). In review.
 - 2026-11-10: V-02 review fixes (push_topk #[inline] so direct and TopK match, MARKER_FLOATS, v01-table.py removed); 10K/100K numbers superseded; re-timing blocked: battery + Low Power Mode.
+- 2026-11-10: V-03 started: vectorized engine + tests + disassembly (untimed; on battery).

@@ -1,6 +1,7 @@
-use crate::data::Vecs;
+use crate::data::{read_fvecs, read_ivecs, Vecs};
 use crate::kernels::{l2sq_auto, l2sq_scalar, Kernel};
 use std::hint::black_box;
+use std::path::Path;
 use std::time::Instant;
 
 pub const MIN_SECS: f64 = 0.1; // each timed rep runs at least this long
@@ -83,6 +84,38 @@ pub fn quantile(xs: &[f64], p: f64) -> f64 {
     let mut v = xs.to_vec();
     v.sort_by(f64::total_cmp);
     v[((v.len() - 1) as f64 * p).round() as usize]
+}
+
+/// One SIFT rung: the first n base vectors, the first nq queries and their exact top-100 for that prefix.
+pub struct Rung {
+    pub base: Vecs<f32>,
+    pub queries: Vecs<f32>,
+    pub gt: Vecs<u32>,
+}
+
+pub fn load_rung(n: usize, nq: usize) -> std::io::Result<Rung> {
+    let dir = Path::new("data/sift");
+    let base = read_fvecs(&dir.join("sift_base.fvecs"), n)?;
+    let queries = read_fvecs(&dir.join("sift_query.fvecs"), nq)?;
+    let gt = read_ivecs(&dir.join(format!("gt_{n}.ivecs")), nq)?;
+    assert_eq!((base.n(), queries.n(), gt.n()), (n, nq, nq), "rung files too short");
+    Ok(Rung { base, queries, gt })
+}
+
+/// Measures one engine config: mean recall@k, then REPS timed reps; prints one line starting with `label`.
+pub fn run_config(label: &str, r: &Rung, k: usize, mut search: impl FnMut(&[f32]) -> Vec<u32>) -> f64 {
+    let (n, nq) = (r.base.n(), r.queries.n());
+    let recall = (0..nq).map(|q| recall_at_k(&r.base, r.queries.row(q), &search(r.queries.row(q)), r.gt.row(q), k)).sum::<f64>() / nq as f64;
+    let (passes, lats) = reps(|p| time_queries(&r.queries, p, &mut search));
+    let stat = |f: &dyn Fn(&[f64]) -> f64| join(&lats.iter().map(|l| f(l)).collect::<Vec<_>>());
+    println!(
+        "{label} n={n} passes={passes} recall{k}={recall:.6} ns_per_row={} qps={} p50_us={} p99_us={}",
+        stat(&|l| l.iter().sum::<f64>() / l.len() as f64 / n as f64),
+        stat(&|l| l.len() as f64 * 1e9 / l.iter().sum::<f64>()),
+        stat(&|l| quantile(l, 0.5) / 1e3),
+        stat(&|l| quantile(l, 0.99) / 1e3),
+    );
+    recall
 }
 
 #[cfg(test)]

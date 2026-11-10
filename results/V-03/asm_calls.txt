@@ -1,0 +1,19 @@
+$ scripts/calls.sh target/release/vectorized 10vectorized6search 'Scan$u20$as$u20$nanovec..exec..vectorized..BatchOperator$GT$10next_batch'
+== 10vectorized6search
+   4 bl	<__RNvCsj3IbkTTFM3W_7___rustc12___rust_alloc>
+   6 bl	<__RNvCsj3IbkTTFM3W_7___rustc14___rust_dealloc>
+   4 bl	<__RNvCsj3IbkTTFM3W_7___rustc35___rust_no_alloc_shim_is_unstable_v2>
+   3 bl	<__ZN4core3ptr56drop_in_place$LT$nanovec..exec..vectorized..Distance$GT$>
+   2 bl	<__ZN4core9panicking16panic_in_cleanup>
+   2 bl	<__ZN4core9panicking9panic_fmt>
+   1 bl	<__ZN5alloc11collections11binary_heap23BinaryHeap$LT$T$C$A$GT$15into_sorted_vec>
+   1 bl	<__ZN5alloc11collections11binary_heap23BinaryHeap$LT$T$C$A$GT$3pop>
+   2 bl	<__ZN5alloc5alloc18handle_alloc_error>
+   2 bl	<__ZN5alloc7raw_vec12handle_error>
+   1 bl	<__ZN5alloc7raw_vec19RawVec$LT$T$C$A$GT$8grow_one>
+   1 bl	<__ZN5alloc7raw_vec20RawVecInner$LT$A$GT$7reserve21do_reserve_and_handle>
+   4 bl	<dyld_stub_binder+0x100046838>
+   1 blr	x8
+   1 blr	x9
+== Scan$u20$as$u20$nanovec..exec..vectorized..BatchOperator$GT$10next_batch
+   1 bl	<__ZN4core5slice5index16slice_index_fail>
