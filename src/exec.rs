@@ -2,3 +2,4 @@
 pub mod volcano;
 pub mod vectorized;
 pub mod push;
+pub mod morsel;

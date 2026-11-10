@@ -1,0 +1,24 @@
+$ scripts/calls.sh target/release/morsel 6morsel6worker 6morsel5merge
+== 6morsel6worker
+   6 bl	<__RNvCsj3IbkTTFM3W_7___rustc14___rust_dealloc>
+   2 bl	<__ZN4core5slice5index16slice_index_fail>
+   2 bl	<__ZN4core9panicking16panic_in_cleanup>
+   2 bl	<__ZN4core9panicking5panic>
+   2 bl	<__ZN7nanovec4exec4push4flat>
+   2 bl	<dyld_stub_binder+0x10004bf3c>
+   2 bl	<dyld_stub_binder+0x10004c1d0>
+   6 blr	x8
+   2 blr	x9
+== 6morsel5merge
+   1 bl	<__RNvCsj3IbkTTFM3W_7___rustc12___rust_alloc>
+   2 bl	<__RNvCsj3IbkTTFM3W_7___rustc14___rust_dealloc>
+   1 bl	<__RNvCsj3IbkTTFM3W_7___rustc35___rust_no_alloc_shim_is_unstable_v2>
+   2 bl	<__ZN4core3ptr132drop_in_place$LT$core..iter..adapters..flatten..Flatten$LT$alloc..vec..into_iter..IntoIter$LT$alloc..vec..Vec$LT$u32$GT$$GT$$GT$$GT$>
+   1 bl	<__ZN4core3ptr70drop_in_place$LT$alloc..vec..Vec$LT$alloc..vec..Vec$LT$u32$GT$$GT$$GT$>
+   1 bl	<__ZN4core5slice5index16slice_index_fail>
+   1 bl	<__ZN5alloc11collections11binary_heap23BinaryHeap$LT$T$C$A$GT$15into_sorted_vec>
+   1 bl	<__ZN5alloc11collections11binary_heap23BinaryHeap$LT$T$C$A$GT$3pop>
+   1 bl	<__ZN5alloc7raw_vec12handle_error>
+   1 bl	<__ZN5alloc7raw_vec19RawVec$LT$T$C$A$GT$8grow_one>
+   2 bl	<dyld_stub_binder+0x10004bf3c>
+   1 blr	x8
