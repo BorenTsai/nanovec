@@ -102,11 +102,28 @@ pub fn load_rung(n: usize, nq: usize) -> std::io::Result<Rung> {
     Ok(Rung { base, queries, gt })
 }
 
-/// Measures one engine config: mean recall@k, then REPS timed reps; prints one line starting with `label`.
-pub fn run_config(label: &str, r: &Rung, k: usize, mut search: impl FnMut(&[f32]) -> Vec<u32>) -> f64 {
+/// Common start of a timing binary: loads the rung named by `<n_base> <n_queries>` in `args`,
+/// requests P-cores, prints the header and the start clock marker.
+pub fn start(args: &[String]) -> std::io::Result<Rung> {
+    let usage = "expected <n_base> <n_queries>";
+    let [n, nq] = [0, 1].map(|i| args.get(i).and_then(|a| a.parse::<usize>().ok()).expect(usage));
+    let qos = request_p_cores();
+    let r = load_rung(n, nq)?;
+    println!("qos_user_interactive_rc={qos} n={n} nq={nq}");
+    print_marker(&r.base.data, "start");
+    Ok(r)
+}
+
+pub fn end(r: &Rung) {
+    print_marker(&r.base.data, "end");
+}
+
+/// Measures one exact-search config: asserts recall@k = 1.0, then REPS timed reps; prints one line.
+pub fn run_config(label: &str, r: &Rung, k: usize, mut search: impl FnMut(&[f32]) -> Vec<u32>) {
     let (n, nq) = (r.base.n(), r.queries.n());
     let recall_q = |q: usize, found: &[u32]| recall_at_k(&r.base, r.queries.row(q), found, r.gt.row(q), k);
     let recall = (0..nq).map(|q| recall_q(q, &search(r.queries.row(q)))).sum::<f64>() / nq as f64;
+    assert_eq!(recall, 1.0, "{label}: exact search must have recall 1.0");
     let (passes, lats) = reps(|p| time_queries(&r.queries, p, &mut search));
     let stat = |f: &dyn Fn(&[f64]) -> f64| join(&lats.iter().map(|l| f(l)).collect::<Vec<_>>());
     println!(
@@ -116,7 +133,6 @@ pub fn run_config(label: &str, r: &Rung, k: usize, mut search: impl FnMut(&[f32]
         stat(&|l| quantile(l, 0.5) / 1e3),
         stat(&|l| quantile(l, 0.99) / 1e3),
     );
-    recall
 }
 
 #[cfg(test)]

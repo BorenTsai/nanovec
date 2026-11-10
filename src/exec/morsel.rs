@@ -14,7 +14,7 @@ use std::sync::atomic::{AtomicUsize, Ordering::Relaxed};
 fn worker(base: &Vecs<f32>, q: &[f32], kernel: Kernel, k: usize, chunk: usize, ranges: impl Iterator<Item = Range<usize>>) -> Vec<u32> {
     request_p_cores();
     let d = base.dim;
-    let mut pipe = push::flat(q, kernel, k, chunk.min(base.n()));
+    let mut pipe = std::hint::black_box(push::flat(q, kernel, k, chunk, base.n()));
     for r in ranges {
         for s in r.clone().step_by(chunk) {
             let e = (s + chunk).min(r.end);

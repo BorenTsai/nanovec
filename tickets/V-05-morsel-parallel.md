@@ -23,6 +23,7 @@ How does a vector scan scale across cores when work is split into small morsels 
   - **Disassembly** (`scripts/calls.sh target/release/morsel 6morsel6worker 6morsel5merge` → `results/V-05/asm_calls.txt`). The worker calls `push::flat` and then makes the pipeline's indirect calls; the morsel claim is a single `ldadd`.
   - **Pending:** timing at 100K and 1M on AC: `scripts/gated.sh results/V-05 n<rung> /usr/bin/time -l target/release/morsel <n> <nq>`, plus one E-clamped set.
 
+- 2026-11-10 (V-03/V-04 review): each worker's pipeline is `black_box(push::flat(..))`. `worker` makes the same two-slot vtable calls as `push::search` (`results/V-03/asm_calls.txt`; `results/V-05/asm_calls.txt` removed). All timing binaries are now one, `src/bin/engines.rs <v02|v03|v04|v05> <n> <nq>`. Each group runs its engines in one process; prefix `taskpolicy -c background` for E-cores. Shared setup is in `bench::start`/`bench::end`, and the recall = 1.0 assert is in `bench::run_config`. The `batch.min(n)` clamp now lives inside each `flat()`. `src/bin/morsel.rs` → `engines v05`. **Timing command:** `scripts/gated.sh results/V-05 n<rung> /usr/bin/time -l target/release/engines v05 <n> <nq>`, plus one E-clamped set with `taskpolicy -c background`.
 ## Review
 
 ## Answer / Evidence

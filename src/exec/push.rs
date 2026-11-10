@@ -45,11 +45,10 @@ impl<'a> Consumer<'a> for TopK {
     }
 }
 
-/// Plan Distance → TopK; kept out of line, like volcano's `flat`, so the consumer calls stay virtual.
-#[inline(never)]
-pub fn flat<'a>(query: &'a [f32], kernel: Kernel, k: usize, chunk: usize) -> Box<dyn Consumer<'a> + 'a> {
+/// Pipeline Distance → TopK for chunks of up to `chunk` rows out of `n`.
+pub fn flat<'a>(query: &'a [f32], kernel: Kernel, k: usize, chunk: usize, n: usize) -> Box<dyn Consumer<'a> + 'a> {
     let topk = Box::new(TopK { k, heap: BinaryHeap::with_capacity(k + 1) });
-    Box::new(Distance { next: topk, query, kernel, dist: Vec::with_capacity(chunk) })
+    Box::new(Distance { next: topk, query, kernel, dist: Vec::with_capacity(chunk.min(n)) })
 }
 
 /// Flat search: the scan pushes `chunk` rows at a time into Distance → TopK; chunk 1 is tuple-at-a-time push.
@@ -57,7 +56,8 @@ pub fn search(base: &Vecs<f32>, query: &[f32], kernel: Kernel, k: usize, chunk: 
     assert!(chunk > 0, "chunk size must be positive");
     assert_eq!(query.len(), base.dim, "query dimension must match the base");
     let (n, d) = (base.n(), base.dim);
-    let mut root = flat(query, kernel, k, chunk.min(n));
+    // black_box hides the concrete pipeline from LLVM, so every consumer call stays a vtable call.
+    let mut root = std::hint::black_box(flat(query, kernel, k, chunk, n));
     for start in (0..n).step_by(chunk) {
         let end = (start + chunk).min(n);
         root.push(&Batch { first_id: start as u32, rows: &base.data[start * d..end * d], dist: &[] });
