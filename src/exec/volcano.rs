@@ -66,6 +66,7 @@ impl<T> PartialOrd for Cand<T> {
 }
 
 /// Keeps the k smallest candidates in a max-heap.
+#[inline]
 pub fn push_topk<T>(heap: &mut BinaryHeap<Cand<T>>, k: usize, c: Cand<T>) {
     if heap.len() < k {
         heap.push(c);

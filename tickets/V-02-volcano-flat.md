@@ -29,12 +29,14 @@ What does the classic iterator model cost per row on a vector scan?
 
 - 2026-11-09 (resumed after the rate-limit pause): still on battery with Low Power Mode on at 21:24. I waited for AC power with Low Power Mode off until 22:26, but it never came back, so no new timed runs were made. The **1M timing remains outstanding**: rerun with `scripts/gated.sh results/V-02 n1m /usr/bin/time -l target/release/volcano 1000000 100` once on AC.
 
+- 2026-11-10 (review fixes): `direct` called `push_topk` out of line (one `bl …push_topk`, per the review and `objdump … | grep -c 'bl.*push_topk'` = 1 before the fix), while `TopK::next` inlined it. `push_topk` is now `#[inline]`. After the fix, both functions make the same out-of-line calls (`BinaryHeap::pop`, `grow_one`, `into_sorted_vec`) plus one indirect call each, and neither calls `push_topk` (`scripts/v02-asm.sh` → `results/V-02/asm_calls.txt`). **This supersedes the 10K/100K volcano-vs-direct numbers below; they need re-timing on AC.** The marker block size is now the named constant `MARKER_FLOATS`. `scripts/v01-table.py` was deleted.
+
 ## Review
 
 ## Answer / Evidence
 **Correctness.** recall@10 is exactly 1.0 for volcano and direct × {scalar, auto, NEON} at 10K and 100K (1,000 queries) and at 1M (first 100 queries). The binary asserts it and prints `recall10=1.000000` on every line (`results/V-02/n*_run*.txt`). Tests: `results/V-02/tests.txt` (8/8).
 
-**Per row and per query** (`results/V-02/table_10k.txt`, `table_100k.txt`). Medians over the gated processes × 5 in-process reps (n = 40 at 10K, 35 at 100K); min–max is in the tables. AC power, Low Power Mode off, QoS USER_INTERACTIVE. Both clock markers were within 10% of 830 ns for every kept process. SIFT d = 128, k = 10, `l2sq`.
+**SUPERSEDED, pending re-timing on AC** (the `direct` baseline then called `push_topk` out of line, which biased volcano − direct). **Per row and per query** (`results/V-02/table_10k.txt`, `table_100k.txt`). Medians over the gated processes × 5 in-process reps (n = 40 at 10K, 35 at 100K); min–max is in the tables. AC power, Low Power Mode off, QoS USER_INTERACTIVE. Both clock markers were within 10% of 830 ns for every kept process. SIFT d = 128, k = 10, `l2sq`.
 
 | rung | kernel | volcano ns/row | direct ns/row | volcano − direct | volcano QPS | volcano p50 / p99 µs | direct p50 / p99 µs |
 |---|---|---|---|---|---|---|---|
@@ -53,5 +55,5 @@ What does the classic iterator model cost per row on a vector scan?
   - Volcano is 4–7 ns/row (auto, NEON) above the raw kernel, so with SIMD kernels 28–44% of volcano's per-row time is not distance arithmetic.
   - At 100K (51 MB, DRAM-resident) volcano NEON moves 512 B / 13.96 ns ≈ 37 GB/s, below the ~50 GB/s streaming ceiling V-01 measured. Volcano is per-row-overhead-bound, not memory-bound. Direct NEON at 10.8 ns (~47 GB/s) is already at the memory ceiling.
 - **10K vs 100K:** ns/row is the same within ~5% (5 MB vs 51 MB of base), consistent with the per-row cost being compute and overhead rather than memory for volcano.
-- **Volcano scalar has a fat p99** (10K: p99 1,550 µs vs p50 983; direct scalar p99 992). Cause **NOT VERIFIED**: I have no counters, and only that one config shows it.
+- **Volcano scalar has a fat p99** (10K: p99 1,550 µs vs p50 983; direct scalar p99 992). **NOT VERIFIED.** The reviewer sees a fixed group of slower reps with p99 at 1,549–1,585 µs, likely a clock or core change mid-rep; nothing here can show which.
 - **1M timing: NOT MEASURED UNDER THE GATE (battery + Low Power Mode).** The 4 discarded processes (`n1m1_run1–4.txt`, `table_1m.txt`) are kept only as evidence of the gate working. Their numbers are NOT REPRESENTATIVE and not used here.

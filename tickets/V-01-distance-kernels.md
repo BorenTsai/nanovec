@@ -38,6 +38,8 @@ How much of query cost is the distance arithmetic itself, and how much does SIMD
 
 - 2026-11-09 (during V-02): `scripts/v01-gated.sh <prefix> <cmd>` was generalized to `scripts/gated.sh results/V-01 <prefix> <cmd>`, with the same loop and gate. The bench helpers (`reps`, `kernel_cell`, `print_marker`, `request_p_cores`) moved from `src/bin/kernels.rs` into `src/bench.rs` unchanged.
 
+- 2026-11-10 (during V-02 review): `scripts/v01-table.py` was deleted. The `results/V-01/table_*.txt` files were produced by it as of b970ea2 (`git show b970ea2:scripts/v01-table.py`). `scripts/table.py` is the one maintained table script.
+
 ## Review
 - Round 1 (97f71d2): correctness FAIL (d=32 NEON rows didn't reproduce: 5–10 ms cells, one sample per process; d=7/23 tail path untested); simplicity FAIL (external T-01/T-03 numbers uncited, unexercised NEON 4-wide loop, 4th l2sq copy, clever/duplicated scripts, background command unrecorded).
 - Architect: NEON 4-wide loop kept only if it helps at d=100 (GloVe); new rules (≥100 ms cells, in-process repeats, repo-local lock, load gate, clock marker). Found that 14/15 re-runs had landed on E-cores under system load (StorageManagement, mediaanalysisd); relaxed the load gate to 6 with the clock marker as the real gate.

@@ -5,6 +5,7 @@ use std::time::Instant;
 
 pub const MIN_SECS: f64 = 0.1; // each timed rep runs at least this long
 pub const REPS: usize = 5; // timed reps per cell, in one process
+const MARKER_FLOATS: usize = 8192; // 32 KiB marker block: fits every core's L1d
 
 /// Tie-aware recall@k: distinct ids among the first k found whose distance is <= the k-th true
 /// distance, divided by k. Both sides use `l2sq_auto` on `base`, so exact `<=` is consistent.
@@ -56,7 +57,7 @@ pub fn kernel_cell(f: Kernel, q: &[f32], block: &[f32], d: usize) -> (usize, Vec
 /// Clock marker: l2sq_scalar on a 32 KiB block at d=768 is one dependent fmadd per element, so it tracks clock.
 pub fn print_marker(data: &[f32], when: &str) {
     let d = 768;
-    let (_, ns) = kernel_cell(l2sq_scalar, &data[data.len() - d..], &data[..8192 / d * d], d);
+    let (_, ns) = kernel_cell(l2sq_scalar, &data[data.len() - d..], &data[..MARKER_FLOATS / d * d], d);
     println!("marker {when} ns_per_dist={}", join(&ns));
 }
 
