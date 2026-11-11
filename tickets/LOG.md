@@ -21,3 +21,4 @@
 - 2026-11-09: Code reviews PASS for V-03 fixes, V-04, V-05 and the engines consolidation. All M1 engines are code-complete; timing for V-02..V-05 is pending AC power.
 - 2026-11-10: V-06 sweep prep: synthetic generator + test, engines v06, table.py --csv, scripts/m1.sh (est. ~6 h); untimed (on battery).
 - 2026-11-11: M1 stage 1 (V-02..V-05 timing) started on AC, Low Power Mode off.
+- 2026-11-11: M2 tickets V-07 (IVF-Flat), V-08 (PQ/IVF-PQ), V-09 (HNSW), V-10 (engines on indexes), V-11 (Pareto + GloVe + reference check) filed. V-06 prep simplicity PASS (6 optional cleanups, deferred until timing ends).
