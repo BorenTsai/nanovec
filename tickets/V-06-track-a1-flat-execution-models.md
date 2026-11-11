@@ -25,5 +25,9 @@ For an exact vector scan, where does per-row overhead dominate, where does SIMD 
   - **Estimated m1.sh runtime:** about 6 h if every batch keeps ≥5 of its first 8 runs: V-02 ~75 min, V-03 ~95, V-04 ~35, V-05 ~40 (with the E set), V-06 ~105. Load waits and discarded batches add to that.
 
 ## Review
+- Prep (39e1b22 + c45313e), read-only while stage 1 timed:
+  - Simplicity: PASS. Optional: m1.sh stage guard; gb_per_s in both table modes; name kernels instead of KERNELS[0]/[2]; pass k into synthetic_rung; label d=128 as SIFT; reuse data::synthetic in the kernels test.
+  - Correctness: FAIL. (1) uniform float synthetic data lets scalar/NEON round differently from l2sq_auto, so a near-tie trips run_config's recall==1.0 assert and set -e aborts m1.sh; (2) dim==128 silently means SIFT; (3) gated.sh counts stale batch files after a restart; (4) unknown m1.sh stage runs everything; (5) gated.sh exits 0 when <5 of 40 runs are kept.
+- Architect: fix all five before stage 2. Synthetic coordinates become integers 0..127 (sums < 2^24, every kernel exact). An explicit dataset argument (sift|syn), so a synthetic d=128 control exists. gated.sh refuses to start over existing files with its prefix. m1.sh rejects unknown stages. gated.sh prints UNDERKEPT to stderr and the log but continues, so one starved cell can't kill an overnight run. Scripts are edited only after stage 1 ends, because they are in use.
 
 ## Answer / Evidence

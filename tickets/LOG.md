@@ -22,3 +22,4 @@
 - 2026-11-10: V-06 sweep prep: synthetic generator + test, engines v06, table.py --csv, scripts/m1.sh (est. ~6 h); untimed (on battery).
 - 2026-11-11: M1 stage 1 (V-02..V-05 timing) started on AC, Low Power Mode off.
 - 2026-11-11: M2 tickets V-07 (IVF-Flat), V-08 (PQ/IVF-PQ), V-09 (HNSW), V-10 (engines on indexes), V-11 (Pareto + GloVe + reference check) filed. V-06 prep simplicity PASS (6 optional cleanups, deferred until timing ends).
+- 2026-11-11: V-06 prep correctness FAIL (float synthetic data can trip the exact-recall assert and abort stage 2, plus 4 low findings); fixes queued for after stage 1.
