@@ -31,3 +31,4 @@ For an exact vector scan, where does per-row overhead dominate, where does SIMD 
 - Architect: fix all five before stage 2. Synthetic coordinates become integers 0..127 (sums < 2^24, every kernel exact). An explicit dataset argument (sift|syn), so a synthetic d=128 control exists. gated.sh refuses to start over existing files with its prefix. m1.sh rejects unknown stages. gated.sh prints UNDERKEPT to stderr and the log but continues, so one starved cell can't kill an overnight run. Scripts are edited only after stage 1 ends, because they are in use.
 
 ## Answer / Evidence
+- Re-review (correctness) of b27467a: PASS. Note acted on: stage-1 V-02 files moved to `results/V-02/stage1-thermal/` so the prefix guard doesn't block the restart; they stay as V-12 evidence (kept 8/8, 10/32, 3/40).

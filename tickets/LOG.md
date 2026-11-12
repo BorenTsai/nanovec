@@ -26,3 +26,4 @@
 - 2026-11-12: M1 stage 1 stopped at V-02 1M: 10K kept 8/8, 100K 10/32, 1M 3/40. Markers plateau at ~1176/1280/1657 ns in 240 s processes on this fanless Air. gated.sh died under set -e (now prints UNDERKEPT, exits 0).
 - 2026-11-12: V-12 filed (clock under sustained load). First trace NOT REPRESENTATIVE (battery + LPM); bench.sh now aborts off AC.
 - 2026-11-12: V-06 prep fixes applied by implementer (integer synthetic data, sift|syn arg, prefix guard, stage guard, UNDERKEPT); build/clippy clean, 14 tests pass.
+- 2026-11-12: V-06 prep fixes re-review PASS (correctness). Stage-1 V-02 files archived to results/V-02/stage1-thermal/.
