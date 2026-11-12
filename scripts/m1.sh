@@ -11,7 +11,7 @@ E="/usr/bin/time -l target/release/engines"
 if [ "$stage" != v06 ]; then
 for v in v02 v03 v04 v05; do
   dir=results/V-${v#v}
-  for rung in "10000 1000" "100000 1000" "1000000 100"; do
+  for rung in "10000 1000" "100000 1000" "1000000 20"; do
     set -- $rung
     ac || { echo "m1.sh: power changed; stopping before $v n=$1" >&2; exit 1; }
     scripts/gated.sh "$dir" "n$1-" $E "$v" sift "$1" "$2"
@@ -22,7 +22,7 @@ scripts/bench.sh results/V-05 e100k 5 taskpolicy -c background $E v05 sift 10000
 fi
 [ "$stage" = engines ] && { echo "m1.sh: engines done"; exit 0; }
 # V-06: synthetic d ∈ {32, 128, 384, 768} plus SIFT d=128; d=384/768 skip 1M (1.5-3 GB of RAM while swapping).
-for rung in "10000 100" "100000 100" "1000000 100"; do
+for rung in "10000 100" "100000 100" "1000000 20"; do
   set -- $rung
   ac || { echo "m1.sh: power changed; stopping before V-06 n=$1 sift" >&2; exit 1; }
   scripts/gated.sh results/V-06 "n$1-sift-" $E v06 sift "$1" "$2"

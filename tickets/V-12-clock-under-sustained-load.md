@@ -19,3 +19,10 @@ Stage 1 lost the 1M rung: 37 of 40 runs drifted from the 830 ns marker to platea
 ## Work log
 - 2026-11-13: filed by the architect after stage 1 stopped at the 1M rung (3 of 40 kept)
 - 2026-11-13: first trace ran on battery with Low Power Mode on (the laptop was unplugged overnight; the ad-hoc command skipped the AC check). Moved to `results/V-12/not-representative-lpm/`. What it does show: under LPM the marker is pinned at ~1435 ns for 1 thread (flat for 300 s), and is ~1.6–2.5k ns noisy with 8 threads. Fix: `bench.sh` now refuses to start any run off AC / with LPM on. Rerun on AC.
+- 2026-11-12: AC rerun via bench.sh (`results/V-12/t1_run1.txt`, `t8_run1.txt`). t1 fully on AC. The charger was unplugged at 11:56:36 (pmset log), near the end of t8's busy phase, so t8 after ~t=240 s is suspect.
+- Decision (architect): 1M rungs in m1.sh use nq=20 instead of 100 (≈50 s per process instead of ≈240 s; the slowest cell is still ≥100 ms per rep).
+
+## Answer / Evidence (partial)
+- **One busy thread holds full clock for 5 minutes on AC.** t1 median marker per 15 s window is 832–904 ns throughout 300 s, and 815–835 ns at rest. So single-thread heat alone does not explain stage 1's plateaus.
+- **8 busy threads drop the marker to ~1200 ns at once** (t8 windows 0–225 s: 1199–1244 ns), and it recovers to ~830 ns within 10 s of rest. That is the all-core clock, not slow heating.
+- Working hypothesis (NOT VERIFIED yet): stage 1's 1176/1280 ns plateaus came from other processes sharing the P-cluster (load average 4–5 during the 1M batches: iTerm, WindowServer, Messages). The 1657 ns level is unexplained. Next: a 2- and 4-thread trace, and a 1-thread trace next to a background spinner.
