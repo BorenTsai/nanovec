@@ -1,0 +1,12 @@
+   Compiling nanovec v0.1.0 (/Users/user/Projects/dbs/nanovec)
+    Finished `release` profile [optimized] target(s) in 1.10s
+14:07 n10000- batch=1 attempted=8 kept=8
+14:45 n100000- batch=1 attempted=8 kept=2
+15:11 n100000- batch=2 attempted=16 kept=3
+15:41 n100000- batch=3 attempted=24 kept=3
+16:11 n100000- batch=4 attempted=32 kept=10
+16:39 n1000000- batch=1 attempted=8 kept=0
+17:29 n1000000- batch=2 attempted=16 kept=3
+18:01 n1000000- batch=3 attempted=24 kept=3
+18:33 n1000000- batch=4 attempted=32 kept=3
+19:04 n1000000- batch=5 attempted=40 kept=3

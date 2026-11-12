@@ -1,5 +1,5 @@
 //! Timing binary for V-02..V-05: each group runs its engines in one process so configs pair up.
-//! Usage: engines <v02|v03|v04|v05|v06> <n_base> <n_queries> [dim]; prefix `taskpolicy -c background` for E-cores.
+//! Usage: engines <v02|v03|v04|v05|v06> <sift|syn> <n_base> <n_queries> [dim]; prefix `taskpolicy -c background` for E-cores.
 use nanovec::bench::{end, run_config, start};
 use nanovec::data::Vecs;
 use nanovec::exec::morsel::{search_morsel, search_static};
@@ -9,7 +9,10 @@ use nanovec::kernels::{l2sq_auto, l2sq_neon, l2sq_scalar, Kernel};
 use std::collections::BinaryHeap;
 
 const K: usize = 10;
-const KERNELS: [(&str, Kernel); 3] = [("scalar", l2sq_scalar), ("auto", l2sq_auto), ("neon", l2sq_neon)];
+const SCALAR: (&str, Kernel) = ("scalar", l2sq_scalar);
+const AUTO: (&str, Kernel) = ("auto", l2sq_auto);
+const NEON: (&str, Kernel) = ("neon", l2sq_neon);
+const KERNELS: [(&str, Kernel); 3] = [SCALAR, AUTO, NEON];
 const BATCHES: [usize; 7] = [1, 16, 256, 1024, 4096, 16384, 65536];
 
 /// V-02 baseline without operators: the same kernel call and top-k heap in one plain loop.
@@ -23,8 +26,8 @@ fn direct(base: &Vecs<f32>, q: &[f32], kernel: Kernel, k: usize) -> Vec<u32> {
 
 fn main() -> std::io::Result<()> {
     let args: Vec<String> = std::env::args().skip(1).collect();
-    let group = args.first().expect("usage: engines <group> <n_base> <n_queries> [dim]").clone();
-    let r = start(&args[1..])?;
+    let group = args.first().expect("usage: engines <group> <sift|syn> <n_base> <n_queries> [dim]").clone();
+    let r = start(&args[1..], K)?;
     let b = &r.base;
     match group.as_str() {
         "v02" => {
@@ -43,11 +46,11 @@ fn main() -> std::io::Result<()> {
             }
         }
         "v04" => {
-            for (kn, kernel) in &KERNELS[1..] {
-                run_config(&format!("pull-volcano {kn} chunk=row"), &r, K, |q| volcano::search(b, q, *kernel, K));
+            for (kn, kernel) in [AUTO, NEON] {
+                run_config(&format!("pull-volcano {kn} chunk=row"), &r, K, |q| volcano::search(b, q, kernel, K));
                 for c in [1, 16, 1024, 16384] {
-                    run_config(&format!("pull-vectorized {kn} chunk={c}"), &r, K, |q| vectorized::search(b, q, *kernel, K, c));
-                    run_config(&format!("push {kn} chunk={c}"), &r, K, |q| push::search(b, q, *kernel, K, c));
+                    run_config(&format!("pull-vectorized {kn} chunk={c}"), &r, K, |q| vectorized::search(b, q, kernel, K, c));
+                    run_config(&format!("push {kn} chunk={c}"), &r, K, |q| push::search(b, q, kernel, K, c));
                 }
             }
         }
@@ -61,12 +64,13 @@ fn main() -> std::io::Result<()> {
         }
         "v06" => {
             // Batch/chunk 1024 and 8 threads × 16384-row morsels until V-03/V-05 pick better values.
-            let d = b.dim;
-            for (kn, kernel) in [KERNELS[0], KERNELS[2]] {
-                run_config(&format!("volcano {kn} d={d}"), &r, K, |q| volcano::search(b, q, kernel, K));
-                run_config(&format!("vectorized {kn} d={d}"), &r, K, |q| vectorized::search(b, q, kernel, K, 1024));
-                run_config(&format!("push {kn} d={d}"), &r, K, |q| push::search(b, q, kernel, K, 1024));
-                run_config(&format!("morsel8 {kn} d={d}"), &r, K, |q| search_morsel(b, q, kernel, K, 8, 16384));
+            // Labels carry the dataset, so SIFT d=128 rows can't be mistaken for the synthetic d=128 control.
+            let at = format!("set={} d={}", args[1], b.dim);
+            for (kn, kernel) in [SCALAR, NEON] {
+                run_config(&format!("volcano {kn} {at}"), &r, K, |q| volcano::search(b, q, kernel, K));
+                run_config(&format!("vectorized {kn} {at}"), &r, K, |q| vectorized::search(b, q, kernel, K, 1024));
+                run_config(&format!("push {kn} {at}"), &r, K, |q| push::search(b, q, kernel, K, 1024));
+                run_config(&format!("morsel8 {kn} {at}"), &r, K, |q| search_morsel(b, q, kernel, K, 8, 16384));
             }
         }
         g => panic!("unknown group {g}"),

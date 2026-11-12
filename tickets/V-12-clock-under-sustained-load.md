@@ -1,0 +1,21 @@
+# V-12: P-core clock under sustained load (fanless M2 Air)
+Status: in-progress | Milestone: M1 | Depends on: V-01
+
+## Question
+Stage 1 lost the 1M rung: 37 of 40 runs drifted from the 830 ns marker to plateaus near 1176, 1280 and 1657 ns. How fast does a core slow down under sustained load, and how long does it take to recover? The answer sets how long a timed process can run and how long to rest between runs.
+
+## Refined
+- `src/bin/clock.rs`: keep T threads busy (1 and 8) for S seconds with the marker kernel; thread 0 records the marker every ~0.6 s. Then rest, taking a short probe every 10 s, to trace recovery.
+- Start from an idle machine (load < 6, nothing timed in the last 10 min). On AC power with Low Power Mode off.
+
+## Hypotheses
+- The plateaus are discrete DVFS steps (830 ns ≈ 3.5 GHz; 1657 ns = 2× slower), entered after tens of seconds of load and held while the chassis is hot.
+- 8 busy threads reach the slow plateaus sooner than 1.
+
+## Acceptance criteria
+- [ ] Raw traces in `results/V-12/` (1 and 8 threads)
+- [ ] Answer: time to the first plateau, the plateau levels, recovery time; the run budget and rest gap for gated runs
+
+## Work log
+- 2026-11-13: filed by the architect after stage 1 stopped at the 1M rung (3 of 40 kept)
+- 2026-11-13: first trace ran on battery with Low Power Mode on (the laptop was unplugged overnight; the ad-hoc command skipped the AC check). Moved to `results/V-12/not-representative-lpm/`. What it does show: under LPM the marker is pinned at ~1435 ns for 1 thread (flat for 300 s), and is ~1.6–2.5k ns noisy with 8 threads. Fix: `bench.sh` now refuses to start any run off AC / with LPM on. Rerun on AC.

@@ -23,3 +23,6 @@
 - 2026-11-11: M1 stage 1 (V-02..V-05 timing) started on AC, Low Power Mode off.
 - 2026-11-11: M2 tickets V-07 (IVF-Flat), V-08 (PQ/IVF-PQ), V-09 (HNSW), V-10 (engines on indexes), V-11 (Pareto + GloVe + reference check) filed. V-06 prep simplicity PASS (6 optional cleanups, deferred until timing ends).
 - 2026-11-11: V-06 prep correctness FAIL (float synthetic data can trip the exact-recall assert and abort stage 2, plus 4 low findings); fixes queued for after stage 1.
+- 2026-11-12: M1 stage 1 stopped at V-02 1M: 10K kept 8/8, 100K 10/32, 1M 3/40. Markers plateau at ~1176/1280/1657 ns in 240 s processes on this fanless Air. gated.sh died under set -e (now prints UNDERKEPT, exits 0).
+- 2026-11-12: V-12 filed (clock under sustained load). First trace NOT REPRESENTATIVE (battery + LPM); bench.sh now aborts off AC.
+- 2026-11-12: V-06 prep fixes applied by implementer (integer synthetic data, sift|syn arg, prefix guard, stage guard, UNDERKEPT); build/clippy clean, 14 tests pass.

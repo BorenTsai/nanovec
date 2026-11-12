@@ -1,0 +1,18 @@
+Wed Nov 11 14:04:42 EST 2026
+Now drawing from 'AC Power'
+ -InternalBattery-0 (id=REDACTED)	9%; charging; (no estimate) present: true
+ lowpowermode         0
+14:04  up 50 days, 10 mins, 7 users, load averages: 5.07 4.09 3.52
+{ 5.07 4.09 3.52 }
+{ 5.13 4.17 3.56 }
+{ 5.05 4.21 3.59 }
+{ 4.90 4.21 3.60 }
+{ 6.10 4.55 3.74 }
+{ 5.67 4.55 3.75 }
+{ 5.59 4.61 3.79 }
+{ 5.38 4.63 3.82 }
+Wed Nov 11 14:07:21 EST 2026
+Now drawing from 'AC Power'
+ -InternalBattery-0 (id=REDACTED)	13%; charging; 2:13 remaining present: true
+ lowpowermode         0
+14:07  up 50 days, 12 mins, 7 users, load averages: 4.78 4.53 3.80

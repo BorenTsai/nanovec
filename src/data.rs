@@ -105,7 +105,8 @@ pub fn ground_truth(base: &Vecs<f32>, queries: &Vecs<f32>, k: usize) -> Vecs<u32
     Vecs { dim: k.min(base.n()), data }
 }
 
-/// `n` seeded pseudo-random vectors with coordinates uniform in [0, 1), from a splitmix64 stream.
+/// `n` seeded pseudo-random vectors with integer coordinates 0..=127 (splitmix64), so every
+/// squared distance up to d = 768 is an integer below 2^24 and every kernel computes it exactly.
 pub fn synthetic(n: usize, dim: usize, seed: u64) -> Vecs<f32> {
     let mut x = seed;
     let data = (0..n * dim)
@@ -114,7 +115,7 @@ pub fn synthetic(n: usize, dim: usize, seed: u64) -> Vecs<f32> {
             let mut z = x;
             z = (z ^ (z >> 30)).wrapping_mul(0xBF58_476D_1CE4_E5B9);
             z = (z ^ (z >> 27)).wrapping_mul(0x94D0_49BB_1331_11EB);
-            ((z ^ (z >> 31)) >> 40) as f32 / (1u64 << 24) as f32
+            ((z ^ (z >> 31)) >> 57) as f32
         })
         .collect();
     Vecs { dim, data }
@@ -141,7 +142,7 @@ mod tests {
         let (a, b) = (synthetic(300, 7, 42), synthetic(300, 7, 42));
         assert_eq!(a.data, b.data);
         assert_ne!(a.data, synthetic(300, 7, 43).data);
-        assert!(a.data.iter().all(|&x| (0.0..1.0).contains(&x)));
+        assert!(a.data.iter().all(|&x| x.fract() == 0.0 && (0.0..128.0).contains(&x)));
         // Against a full sort by a plain sum of squares (ties broken by id).
         let q = synthetic(5, 7, 7);
         let gt = ground_truth(&a, &q, 10);

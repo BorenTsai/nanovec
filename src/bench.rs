@@ -102,22 +102,26 @@ pub fn load_rung(n: usize, nq: usize) -> std::io::Result<Rung> {
     Ok(Rung { base, queries, gt })
 }
 
-/// A synthetic rung (seeded uniform vectors) with exact top-10 ground truth computed by brute force.
-pub fn synthetic_rung(n: usize, nq: usize, dim: usize) -> Rung {
+/// A synthetic rung (seeded integer vectors) with exact top-k ground truth computed by brute force.
+pub fn synthetic_rung(n: usize, nq: usize, dim: usize, k: usize) -> Rung {
     let (base, queries) = (synthetic(n, dim, 1), synthetic(nq, dim, 2));
-    let gt = ground_truth(&base, &queries, 10);
+    let gt = ground_truth(&base, &queries, k);
     Rung { base, queries, gt }
 }
 
-/// Common start of a timing binary: loads the rung named by `<n_base> <n_queries> [dim]` in `args`
-/// (SIFT for dim 128, synthetic otherwise), requests P-cores, prints the header and the start marker.
-pub fn start(args: &[String]) -> std::io::Result<Rung> {
-    let usage = "expected <n_base> <n_queries> [dim]";
-    let num = |i: usize| args.get(i).map(|a| a.parse::<usize>().expect(usage));
-    let (n, nq, dim) = (num(0).expect(usage), num(1).expect(usage), num(2).unwrap_or(128));
+/// Common start of a timing binary: loads `sift <n> <nq>` or `syn <n> <nq> <dim>` from `args` (synthetic
+/// ground truth is top-`k`), requests P-cores, prints the header and the start clock marker.
+pub fn start(args: &[String], k: usize) -> std::io::Result<Rung> {
+    let usage = "expected sift <n_base> <n_queries> | syn <n_base> <n_queries> <dim>";
+    let num = |i: usize| args.get(i).map(|a| a.parse::<usize>().expect(usage)).expect(usage);
+    let (set, n, nq) = (args.first().expect(usage).as_str(), num(1), num(2));
     let qos = request_p_cores();
-    let r = if dim == 128 { load_rung(n, nq)? } else { synthetic_rung(n, nq, dim) };
-    println!("qos_user_interactive_rc={qos} n={n} nq={nq} d={dim}");
+    let r = match set {
+        "sift" => load_rung(n, nq)?,
+        "syn" => synthetic_rung(n, nq, num(3), k),
+        _ => panic!("{usage}"),
+    };
+    println!("qos_user_interactive_rc={qos} set={set} n={n} nq={nq} d={}", r.base.dim);
     print_marker(&r.base.data, "start");
     Ok(r)
 }

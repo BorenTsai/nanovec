@@ -1,0 +1,8 @@
+Now drawing from 'Battery Power'
+ -InternalBattery-0 (id=REDACTED)	100%; discharging; 20:00 remaining present: true
+ lowpowermode         1
+ 2:00  up 50 days, 12:06, 7 users, load averages: 3.76 6.49 5.24
+10:55  up 50 days, 21:01, 7 users, load averages: 2.33 3.33 4.37
+Now drawing from 'Battery Power'
+ -InternalBattery-0 (id=REDACTED)	100%; discharging; 10:06 remaining present: true
+11:03  up 50 days, 21:09, 7 users, load averages: 2.92 6.75 6.45

@@ -106,15 +106,9 @@ pub fn dot_neon(a: &[f32], b: &[f32]) -> f32 {
 mod tests {
     use super::*;
 
-    // Deterministic values in [-1, 1) from a 64-bit LCG, so tests need no rand crate.
+    // Non-dyadic values (synthetic integers scaled by 0.1) so kernels really round differently.
     fn vec(seed: u64, n: usize) -> Vec<f32> {
-        let mut x = seed.wrapping_mul(6364136223846793005).wrapping_add(1442695040888963407);
-        (0..n)
-            .map(|_| {
-                x = x.wrapping_mul(6364136223846793005).wrapping_add(1442695040888963407);
-                (x >> 40) as f32 / (1u64 << 23) as f32 - 1.0
-            })
-            .collect()
+        crate::data::synthetic(1, n, seed).data.iter().map(|x| x * 0.1 - 6.3).collect()
     }
 
     #[test]
