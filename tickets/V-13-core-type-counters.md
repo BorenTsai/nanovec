@@ -35,6 +35,7 @@ Can every timed cell report exactly how much of it ran on performance cores, and
     - So the counters separate the two cases cleanly, which is a first hint for validation 1. They also hint, for validation 3, that the dependent-fmadd marker takes ~2.8k cycles on P vs ~3.1k on E per 768-d distance. That is not yet measured on AC.
 
 ## Review
+- **Answer-evidence correctness review (2026-11-14):** quoted ranges corrected to per-rep values (cal-p marker 806–946, p_share min 0.976; cal-e 1,284–10,495; kern-e scalar 2,277–3,958 ns), with per-sample medians labelled as such. The "~80% P rotation" and "4-thread clock drop" are labelled as inferred.
 - **Correctness: PASS, with 2 low findings.**
   - (a) `clock`'s `cycles_per_dist` divided process-wide cycles by one thread's distances, which is wrong for T > 1. It was removed from `clock`, and validation 3 now uses the single-threaded `kernels` `cycles_per_dist` under default vs `taskpolicy -c background`.
   - (b) `table.py --min-pshare` silently passed through lines without `p_share`. It now exits nonzero, naming the file.
@@ -47,10 +48,10 @@ Can every timed cell report exactly how much of it ran on performance cores, and
 
 ## Answer / Evidence (architect's first read; reviewers to check)
 Runs: `scripts/v13.sh`, all 14 power snapshots AC + LPM 0; raw in `results/V-13/`.
-- **p_share separates core types exactly.** `cal-p`: marker 807 ns median (806–833), p_share 0.998–1.000. `cal-e` (`taskpolicy -c background`): marker 1,305–7,278 ns, p_share 0.000 on every sample.
-- **4 busy threads stay on P-cores but slow down ~9%.** `t4`: every thread 881 ns median, p_share median 1.0. The P-cluster clock drops with 4 active cores (807 → 881 ns ≈ 3.50 → 3.21 GHz). The marker gate (±10%) is borderline for 4-thread cells; p_share alone wouldn't see this.
-- **5 threads are time-sliced, not pinned.** `t5`: all 5 threads ~938 ns, p_share median 0.842. The V-12 prediction "one thread at ~1200 ns" was wrong; the aggregate ≈ 0.8 was right. macOS rotates threads so each gets ~80% P time (0.8 × 881 + 0.2 × ~1,150 ≈ 935).
-- **Cycles are clock-independent within a core type, not across types.** Scalar l2sq d=768 (L1): P 2,824 cycles / 807.7 ns (= 3.50 GHz); E 3,143 cycles, ns 1,836–2,900 (E clock varies under background QoS). SIMD differs far more: NEON l2sq d=128 in L1 is 27.1 cycles on P vs 59.2 on E (2.2×), consistent with narrower SIMD on E-cores (NOT VERIFIED: microarchitecture). So cycles can correct for P-core clock changes but cannot rescue a run that landed on E-cores.
+- **p_share separates core types exactly.** `cal-p`: marker 807 ns median; per rep 806–946 ns (per-sample medians 806–833); p_share per rep 0.976–1.000. `cal-e` (`taskpolicy -c background`): marker per rep 1,284–10,495 ns (per-sample medians 1,305–7,278), p_share 0.000 on every rep.
+- **4 busy threads stay on P-cores but slow down ~9%.** `t4`: every thread 881 ns median, p_share median 1.0. Inferred, not measured directly: the P-cluster clock drops with 4 active cores (807 → 881 ns ≈ 3.50 → 3.21 GHz, assuming constant cycles per distance). The marker gate (±10%) is borderline for 4-thread cells; p_share alone wouldn't see this.
+- **5 threads are time-sliced, not pinned.** `t5`: all 5 threads ~938 ns, p_share median 0.842. The V-12 prediction "one thread at ~1200 ns" was wrong; the aggregate ≈ 0.8 was right. Inferred, not observed per thread: macOS rotates threads so each gets ~80% P time (0.8 × 881 + 0.2 × ~1,150 ≈ 935).
+- **Cycles are clock-independent within a core type, not across types.** Scalar l2sq d=768 (L1): P 2,824 cycles / 807.7 ns (= 3.50 GHz); E 3,143 cycles (median; per rep 3,111–3,365), ns per rep 2,277–3,958 (`kern-e_run1.txt`; the E clock varies under background QoS). SIMD differs far more: NEON l2sq d=128 in L1 is 27.1 cycles on P vs 59.2 on E (2.2×), consistent with narrower SIMD on E-cores (NOT VERIFIED: microarchitecture). So cycles can correct for P-core clock changes but cannot rescue a run that landed on E-cores.
 - **V-02 10K run** (`v02_run1.txt`): markers 807/810 ns and p_share 1.0 in every cell, so the two gates agree.
 
 Decision: keep the marker as the process gate; report p_share and cycles_per_row with every cell; use `table.py --min-pshare 0.99` for single-threaded tables from now on. For V-05, report p_share per thread count instead of filtering (it is the thing being measured past 4 threads).
