@@ -1,5 +1,5 @@
 # V-13: per-cell P-core share and cycles from rusage counters
-Status: in-progress (priority: before stage 1 resumes) | Milestone: M1 | Depends on: V-12
+Status: closed (priority: before stage 1 resumes) | Milestone: M1 | Depends on: V-12
 
 ## Question
 Can every timed cell report exactly how much of it ran on performance cores, and how many CPU cycles it took, so that core placement is measured instead of inferred from the clock marker? The laptop is shared with other work, and that sets the clock speed and core placement for each run.

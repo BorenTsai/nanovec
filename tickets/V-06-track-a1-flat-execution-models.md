@@ -1,5 +1,5 @@
 # V-06: Track A1. Flat scan across all four execution models (M1 checkpoint report)
-Status: in-review | Milestone: M1 | Depends on: V-02..V-05
+Status: closed | Milestone: M1 | Depends on: V-02..V-05
 
 ## Question
 For an exact vector scan, where does per-row overhead dominate, where does SIMD dominate, and where does memory bandwidth cap everything? Which execution model should a vector database use for scans, and why?

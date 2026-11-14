@@ -1,5 +1,5 @@
 # V-12: P-core clock under sustained load (fanless M2 Air)
-Status: in-review | Milestone: M1 | Depends on: V-01
+Status: closed | Milestone: M1 | Depends on: V-01
 
 ## Question
 Stage 1 lost the 1M rung: 37 of 40 runs drifted from the 830 ns marker to plateaus near 1176, 1280 and 1657 ns. How fast does a core slow down under sustained load, and how long does it take to recover? The answer sets how long a timed process can run and how long to rest between runs.
@@ -60,7 +60,7 @@ Observations:
   - Scalar streaming DRAM holds **3.40 GHz** for 5 min.
   - Alternating: neon windows 2.6–2.7, scalar windows 3.25–3.28, so the cap is shared state.
 - Reading (NOT VERIFIED: power and temperature need `powermetrics`, which needs sudo): a slow-acting power/thermal limit set by recent power draw. High-power work (SIMD + DRAM, or many cores) reaches it; single-thread scalar work does not.
-- **The low-GHz reps in V-04/V-06 are sustained-regime behaviour, not other programs.** In V-06 they appear after a process's earlier high-power work, which is not always NEON. In `n100000-syn-d768-1_run1.txt` the first NEON cell is already at 2.87 → 2.30 GHz after <2 s of NEON; before it ran ~11 s of morsel4 and ~8 s of morsel8 scalar on 4–8 cores. So the trigger is cumulative high-power work in the process (NEON or multi-core), not NEON time alone.
+- **The low-GHz reps in V-04/V-06 are sustained-regime behaviour, not other programs.** In V-06 they appear after a process's earlier high-power work, which is not always NEON. In `n100000-syn-d768-1_run1.txt` the first NEON cell is already at 2.87 → 2.30 GHz after <2 s of NEON; before it ran ~3 min of single-thread scalar cells at 3.40 GHz, then ~16 s of morsel4 and ~11 s of morsel8 scalar on 4–8 cores. So the trigger is cumulative high-power work in the process (NEON or multi-core), not NEON time alone.
 - **Run budget:** a NEON cell measures the full-clock ("burst") regime only on a rested chip, with no sustained high-power work before it in the same process. Sustained throughput must be measured explicitly over ≥60 s; the stream test is that measurement for a 1-thread scan.
 - **Policy:**
   - Engines are compared in cycles per row (clock-independent).

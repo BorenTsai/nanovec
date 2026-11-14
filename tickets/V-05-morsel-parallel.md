@@ -1,5 +1,5 @@
 # V-05: morsel-driven parallel execution
-Status: in-review | Milestone: M1 | Depends on: V-04
+Status: closed | Milestone: M1 | Depends on: V-04
 
 ## Question
 How does a vector scan scale across cores when work is split into small morsels handed out dynamically, compared with a static split?

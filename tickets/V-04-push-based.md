@@ -1,5 +1,5 @@
 # V-04: push-based engine
-Status: in-review | Milestone: M1 | Depends on: V-03
+Status: closed | Milestone: M1 | Depends on: V-03
 
 ## Question
 Does reversing control flow (the source pushes into the consumers, instead of the root pulling) change anything for vector scans, at row and at batch granularity?
