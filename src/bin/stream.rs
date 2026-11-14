@@ -2,7 +2,7 @@
 //! every 5 s window; prints effective GHz (cycles/ns), GB/s and P-core share per window. Usage: stream <mb> <secs> <k>[,<k>..]
 use nanovec::bench::{request_p_cores, Counters};
 use nanovec::data::synthetic;
-use nanovec::kernels::{l2sq_auto, l2sq_neon, l2sq_scalar, Kernel};
+use nanovec::kernels::{l2sq_neon, l2sq_scalar, Kernel};
 use std::hint::black_box;
 use std::time::{Duration, Instant};
 
@@ -18,7 +18,6 @@ fn main() {
         .map(|k| -> (&str, Kernel) {
             match k {
                 "scalar" => ("scalar", l2sq_scalar),
-                "auto" => ("auto", l2sq_auto),
                 "neon" => ("neon", l2sq_neon),
                 _ => panic!("{usage}"),
             }
