@@ -1,0 +1,132 @@
+# $ python3 -I scripts/v06-summary.py results/V-06
+n,set,d,model,kernel,threads,kept_runs,ns_per_row,ns_n,cycles_per_row,p_share,gb_per_s,note
+10000,sift,128,volcano,scalar,1,8,98.464,38,333.16,1.000,5.20,single-thread: ns at >=3.3 GHz
+10000,sift,128,vectorized,scalar,1,8,92.397,39,314.56,1.000,5.54,single-thread: ns at >=3.3 GHz
+10000,sift,128,push,scalar,1,8,92.335,38,313.92,1.000,5.55,single-thread: ns at >=3.3 GHz
+10000,sift,128,morsel4,scalar,4,8,34.380,40,337.53,0.999,14.89,multi-thread: unfiltered; cycles summed over threads
+10000,sift,128,morsel8,scalar,8,8,31.873,40,394.30,0.808,16.06,multi-thread: unfiltered; cycles summed over threads
+10000,sift,128,volcano,neon,1,8,14.229,38,48.37,1.000,35.98,single-thread: ns at >=3.3 GHz
+10000,sift,128,vectorized,neon,1,8,10.375,40,35.27,1.000,49.35,single-thread: ns at >=3.3 GHz
+10000,sift,128,push,neon,1,8,10.351,38,35.21,1.000,49.46,single-thread: ns at >=3.3 GHz
+10000,sift,128,morsel4,neon,4,8,6.571,40,58.65,0.996,77.92,multi-thread: unfiltered; cycles summed over threads
+10000,sift,128,morsel8,neon,8,8,9.119,40,90.19,0.908,56.15,multi-thread: unfiltered; cycles summed over threads
+10000,syn,128,volcano,scalar,1,8,98.541,40,335.20,1.000,5.20,single-thread: ns at >=3.3 GHz
+10000,syn,128,vectorized,scalar,1,8,92.200,40,313.94,1.000,5.55,single-thread: ns at >=3.3 GHz
+10000,syn,128,push,scalar,1,8,92.254,40,313.98,1.000,5.55,single-thread: ns at >=3.3 GHz
+10000,syn,128,morsel4,scalar,4,8,34.380,40,337.30,1.000,14.89,multi-thread: unfiltered; cycles summed over threads
+10000,syn,128,morsel8,scalar,8,8,32.001,40,392.31,0.815,16.00,multi-thread: unfiltered; cycles summed over threads
+10000,syn,128,volcano,neon,1,8,14.119,39,48.09,1.000,36.26,single-thread: ns at >=3.3 GHz
+10000,syn,128,vectorized,neon,1,8,10.338,40,35.20,1.000,49.53,single-thread: ns at >=3.3 GHz
+10000,syn,128,push,neon,1,8,10.324,38,35.16,1.000,49.59,single-thread: ns at >=3.3 GHz
+10000,syn,128,morsel4,neon,4,8,6.535,40,58.35,0.998,78.35,multi-thread: unfiltered; cycles summed over threads
+10000,syn,128,morsel8,neon,8,8,8.999,40,88.19,0.920,56.90,multi-thread: unfiltered; cycles summed over threads
+10000,syn,32,volcano,scalar,1,8,20.200,40,68.75,1.000,6.34,single-thread: ns at >=3.3 GHz
+10000,syn,32,vectorized,scalar,1,8,14.985,40,51.02,1.000,8.54,single-thread: ns at >=3.3 GHz
+10000,syn,32,push,scalar,1,8,14.971,40,50.97,1.000,8.55,single-thread: ns at >=3.3 GHz
+10000,syn,32,morsel4,scalar,4,8,8.458,40,71.81,0.998,15.13,multi-thread: unfiltered; cycles summed over threads
+10000,syn,32,morsel8,scalar,8,8,10.700,40,101.40,0.923,11.96,multi-thread: unfiltered; cycles summed over threads
+10000,syn,32,volcano,neon,1,8,6.495,40,22.08,1.000,19.71,single-thread: ns at >=3.3 GHz
+10000,syn,32,vectorized,neon,1,8,4.358,40,14.85,1.000,29.37,single-thread: ns at >=3.3 GHz
+10000,syn,32,push,neon,1,8,4.351,40,14.82,1.000,29.42,single-thread: ns at >=3.3 GHz
+10000,syn,32,morsel4,neon,4,8,5.253,40,38.31,0.992,24.37,multi-thread: unfiltered; cycles summed over threads
+10000,syn,32,morsel8,neon,8,8,8.506,40,76.20,0.847,15.05,multi-thread: unfiltered; cycles summed over threads
+10000,syn,384,volcano,scalar,1,8,386.203,40,1345.60,1.000,3.98,single-thread: ns at >=3.3 GHz
+10000,syn,384,vectorized,scalar,1,8,370.758,40,1293.94,1.000,4.14,single-thread: ns at >=3.3 GHz
+10000,syn,384,push,scalar,1,8,370.216,40,1294.31,1.000,4.15,single-thread: ns at >=3.3 GHz
+10000,syn,384,morsel4,scalar,4,8,128.911,40,1321.88,1.000,11.92,multi-thread: unfiltered; cycles summed over threads
+10000,syn,384,morsel8,scalar,8,8,92.136,40,1427.65,0.706,16.67,multi-thread: unfiltered; cycles summed over threads
+10000,syn,384,volcano,neon,1,8,33.085,38,112.62,1.000,46.43,single-thread: ns at >=3.3 GHz
+10000,syn,384,vectorized,neon,1,8,29.001,39,98.72,1.000,52.96,single-thread: ns at >=3.3 GHz
+10000,syn,384,push,neon,1,8,29.047,40,98.82,1.000,52.88,single-thread: ns at >=3.3 GHz
+10000,syn,384,morsel4,neon,4,8,13.634,40,127.38,0.998,112.66,multi-thread: unfiltered; cycles summed over threads
+10000,syn,384,morsel8,neon,8,8,15.752,40,186.83,0.812,97.51,multi-thread: unfiltered; cycles summed over threads
+10000,syn,768,volcano,scalar,1,8,846.740,40,2888.18,1.000,3.63,single-thread: ns at >=3.3 GHz
+10000,syn,768,vectorized,scalar,1,8,831.932,39,2832.81,1.000,3.69,single-thread: ns at >=3.3 GHz
+10000,syn,768,push,scalar,1,8,832.073,40,2832.69,1.000,3.69,single-thread: ns at >=3.3 GHz
+10000,syn,768,morsel4,scalar,4,8,276.750,40,2870.47,1.000,11.10,multi-thread: unfiltered; cycles summed over threads
+10000,syn,768,morsel8,scalar,8,8,193.417,40,2989.72,0.700,15.88,multi-thread: unfiltered; cycles summed over threads
+10000,syn,768,volcano,neon,1,8,61.798,40,210.38,1.000,49.71,single-thread: ns at >=3.3 GHz
+10000,syn,768,vectorized,neon,1,8,57.444,39,195.42,1.000,53.48,single-thread: ns at >=3.3 GHz
+10000,syn,768,push,neon,1,8,57.497,40,195.66,1.000,53.43,single-thread: ns at >=3.3 GHz
+10000,syn,768,morsel4,neon,4,8,52.772,40,573.28,0.998,58.21,multi-thread: unfiltered; cycles summed over threads
+10000,syn,768,morsel8,neon,8,8,50.590,40,812.66,0.688,60.72,multi-thread: unfiltered; cycles summed over threads
+100000,sift,128,volcano,scalar,1,8,97.160,40,330.47,1.000,5.27,single-thread: ns at >=3.3 GHz
+100000,sift,128,vectorized,scalar,1,8,92.141,38,313.60,1.000,5.56,single-thread: ns at >=3.3 GHz
+100000,sift,128,push,scalar,1,8,92.123,40,313.52,1.000,5.56,single-thread: ns at >=3.3 GHz
+100000,sift,128,morsel4,scalar,4,8,25.693,40,317.59,1.000,19.93,multi-thread: unfiltered; cycles summed over threads
+100000,sift,128,morsel8,scalar,8,8,18.489,40,376.28,0.603,27.69,multi-thread: unfiltered; cycles summed over threads
+100000,sift,128,volcano,neon,1,8,13.938,40,47.44,1.000,36.73,single-thread: ns at >=3.3 GHz
+100000,sift,128,vectorized,neon,1,8,10.514,40,35.78,1.000,48.70,single-thread: ns at >=3.3 GHz
+100000,sift,128,push,neon,1,8,10.505,40,35.75,1.000,48.74,single-thread: ns at >=3.3 GHz
+100000,sift,128,morsel4,neon,4,8,8.355,40,102.56,0.999,61.28,multi-thread: unfiltered; cycles summed over threads
+100000,sift,128,morsel8,neon,8,8,8.788,40,173.35,0.601,58.26,multi-thread: unfiltered; cycles summed over threads
+100000,syn,128,volcano,scalar,1,8,97.906,40,333.07,1.000,5.23,single-thread: ns at >=3.3 GHz
+100000,syn,128,vectorized,scalar,1,8,92.149,38,313.59,1.000,5.56,single-thread: ns at >=3.3 GHz
+100000,syn,128,push,scalar,1,8,92.095,40,313.46,1.000,5.56,single-thread: ns at >=3.3 GHz
+100000,syn,128,morsel4,scalar,4,8,25.654,40,317.13,1.000,19.96,multi-thread: unfiltered; cycles summed over threads
+100000,syn,128,morsel8,scalar,8,8,18.514,40,376.14,0.605,27.65,multi-thread: unfiltered; cycles summed over threads
+100000,syn,128,volcano,neon,1,8,14.015,40,47.62,1.000,36.53,single-thread: ns at >=3.3 GHz
+100000,syn,128,vectorized,neon,1,8,10.514,40,35.78,1.000,48.70,single-thread: ns at >=3.3 GHz
+100000,syn,128,push,neon,1,8,10.514,40,35.75,1.000,48.70,single-thread: ns at >=3.3 GHz
+100000,syn,128,morsel4,neon,4,8,8.372,40,102.73,0.999,61.16,multi-thread: unfiltered; cycles summed over threads
+100000,syn,128,morsel8,neon,8,8,8.780,40,173.42,0.597,58.31,multi-thread: unfiltered; cycles summed over threads
+100000,syn,32,volcano,scalar,1,8,20.783,40,70.72,1.000,6.16,single-thread: ns at >=3.3 GHz
+100000,syn,32,vectorized,scalar,1,8,14.976,40,50.97,1.000,8.55,single-thread: ns at >=3.3 GHz
+100000,syn,32,push,scalar,1,8,14.979,40,50.99,1.000,8.55,single-thread: ns at >=3.3 GHz
+100000,syn,32,morsel4,scalar,4,8,4.501,40,53.48,1.000,28.44,multi-thread: unfiltered; cycles summed over threads
+100000,syn,32,morsel8,scalar,8,8,3.812,40,70.60,0.621,33.58,multi-thread: unfiltered; cycles summed over threads
+100000,syn,32,volcano,neon,1,8,6.168,38,20.99,1.000,20.75,single-thread: ns at >=3.3 GHz
+100000,syn,32,vectorized,neon,1,8,4.216,40,14.36,1.000,30.36,single-thread: ns at >=3.3 GHz
+100000,syn,32,push,neon,1,8,4.210,40,14.33,1.000,30.40,single-thread: ns at >=3.3 GHz
+100000,syn,32,morsel4,neon,4,8,1.564,40,17.21,0.998,81.84,multi-thread: unfiltered; cycles summed over threads
+100000,syn,32,morsel8,neon,8,8,1.899,40,24.90,0.735,67.40,multi-thread: unfiltered; cycles summed over threads
+100000,syn,384,volcano,scalar,1,8,394.052,40,1340.45,1.000,3.90,single-thread: ns at >=3.3 GHz
+100000,syn,384,vectorized,scalar,1,8,379.968,40,1292.92,1.000,4.04,single-thread: ns at >=3.3 GHz
+100000,syn,384,push,scalar,1,8,380.071,40,1293.36,1.000,4.04,single-thread: ns at >=3.3 GHz
+100000,syn,384,morsel4,scalar,4,8,103.989,40,1298.02,1.000,14.77,multi-thread: unfiltered; cycles summed over threads
+100000,syn,384,morsel8,scalar,8,8,65.484,40,1388.01,0.587,23.46,multi-thread: unfiltered; cycles summed over threads
+100000,syn,384,volcano,neon,1,8,33.097,39,112.66,1.000,46.41,single-thread: ns at >=3.3 GHz
+100000,syn,384,vectorized,neon,1,8,29.644,35,100.89,1.000,51.81,single-thread: ns at >=3.3 GHz
+100000,syn,384,push,neon,1,8,29.643,23,100.03,1.000,51.82,single-thread: ns at >=3.3 GHz
+100000,syn,384,morsel4,neon,4,8,24.276,40,298.22,1.000,63.27,multi-thread: unfiltered; cycles summed over threads
+100000,syn,384,morsel8,neon,8,8,24.734,40,494.38,0.504,62.10,multi-thread: unfiltered; cycles summed over threads
+100000,syn,768,volcano,scalar,1,8,852.137,40,2886.13,1.000,3.61,single-thread: ns at >=3.3 GHz
+100000,syn,768,vectorized,scalar,1,8,833.602,40,2834.15,1.000,3.69,single-thread: ns at >=3.3 GHz
+100000,syn,768,push,scalar,1,8,833.760,40,2834.58,1.000,3.68,single-thread: ns at >=3.3 GHz
+100000,syn,768,morsel4,scalar,4,8,227.183,40,2840.56,0.998,13.52,multi-thread: unfiltered; cycles summed over threads
+100000,syn,768,morsel8,scalar,8,8,156.627,40,2944.27,0.538,19.61,multi-thread: unfiltered; cycles summed over threads
+100000,syn,768,volcano,neon,1,8,nan,0,208.55,1.000,nan,single-thread: clock-dependent (no rep >=3.3 GHz); compare cycles
+100000,syn,768,vectorized,neon,1,8,nan,0,192.36,1.000,nan,single-thread: clock-dependent (no rep >=3.3 GHz); compare cycles
+100000,syn,768,push,neon,1,8,nan,0,192.29,1.000,nan,single-thread: clock-dependent (no rep >=3.3 GHz); compare cycles
+100000,syn,768,morsel4,neon,4,8,51.114,40,311.51,0.512,60.10,multi-thread: unfiltered; cycles summed over threads
+100000,syn,768,morsel8,neon,8,8,48.677,40,660.23,0.395,63.11,multi-thread: unfiltered; cycles summed over threads
+1000000,sift,128,volcano,scalar,1,7,96.791,35,329.29,1.000,5.29,single-thread: ns at >=3.3 GHz
+1000000,sift,128,vectorized,scalar,1,7,92.352,34,314.18,1.000,5.54,single-thread: ns at >=3.3 GHz
+1000000,sift,128,push,scalar,1,7,92.287,34,313.98,1.000,5.55,single-thread: ns at >=3.3 GHz
+1000000,sift,128,morsel4,scalar,4,7,24.683,35,315.34,1.000,20.74,multi-thread: unfiltered; cycles summed over threads
+1000000,sift,128,morsel8,scalar,8,7,17.916,35,375.50,0.563,28.58,multi-thread: unfiltered; cycles summed over threads
+1000000,sift,128,volcano,neon,1,7,14.013,35,47.69,1.000,36.54,single-thread: ns at >=3.3 GHz
+1000000,sift,128,vectorized,neon,1,7,10.575,28,35.93,1.000,48.42,single-thread: ns at >=3.3 GHz
+1000000,sift,128,push,neon,1,7,10.564,17,35.74,1.000,48.47,single-thread: ns at >=3.3 GHz
+1000000,sift,128,morsel4,neon,4,7,7.928,35,71.12,1.000,64.58,multi-thread: unfiltered; cycles summed over threads
+1000000,sift,128,morsel8,neon,8,7,8.018,35,140.51,0.458,63.86,multi-thread: unfiltered; cycles summed over threads
+1000000,syn,128,volcano,scalar,1,8,97.475,39,331.20,1.000,5.25,single-thread: ns at >=3.3 GHz
+1000000,syn,128,vectorized,scalar,1,8,92.291,40,314.08,1.000,5.55,single-thread: ns at >=3.3 GHz
+1000000,syn,128,push,scalar,1,8,92.256,40,313.93,1.000,5.55,single-thread: ns at >=3.3 GHz
+1000000,syn,128,morsel4,scalar,4,8,25.177,40,315.18,1.000,20.34,multi-thread: unfiltered; cycles summed over threads
+1000000,syn,128,morsel8,scalar,8,8,18.701,40,376.63,0.552,27.38,multi-thread: unfiltered; cycles summed over threads
+1000000,syn,128,volcano,neon,1,8,13.998,21,47.77,1.000,36.58,single-thread: ns at >=3.3 GHz
+1000000,syn,128,vectorized,neon,1,8,10.600,19,35.63,1.000,48.30,single-thread: ns at >=3.3 GHz
+1000000,syn,128,push,neon,1,8,10.590,10,35.26,1.000,48.35,single-thread: ns at >=3.3 GHz
+1000000,syn,128,morsel4,neon,4,8,7.962,40,54.38,1.000,64.31,multi-thread: unfiltered; cycles summed over threads
+1000000,syn,128,morsel8,neon,8,8,10.440,40,133.69,0.132,49.04,multi-thread: unfiltered; cycles summed over threads
+1000000,syn,32,volcano,scalar,1,8,19.842,40,67.52,1.000,6.45,single-thread: ns at >=3.3 GHz
+1000000,syn,32,vectorized,scalar,1,8,14.923,40,50.79,1.000,8.58,single-thread: ns at >=3.3 GHz
+1000000,syn,32,push,scalar,1,8,14.916,39,50.76,1.000,8.58,single-thread: ns at >=3.3 GHz
+1000000,syn,32,morsel4,scalar,4,8,4.053,40,51.44,1.000,31.58,multi-thread: unfiltered; cycles summed over threads
+1000000,syn,32,morsel8,scalar,8,8,3.069,40,65.60,0.583,41.71,multi-thread: unfiltered; cycles summed over threads
+1000000,syn,32,volcano,neon,1,8,6.084,37,20.70,1.000,21.04,single-thread: ns at >=3.3 GHz
+1000000,syn,32,vectorized,neon,1,8,4.189,40,14.25,1.000,30.56,single-thread: ns at >=3.3 GHz
+1000000,syn,32,push,neon,1,8,4.180,35,14.22,1.000,30.62,single-thread: ns at >=3.3 GHz
+1000000,syn,32,morsel4,neon,4,8,2.028,40,25.46,1.000,63.12,multi-thread: unfiltered; cycles summed over threads
+1000000,syn,32,morsel8,neon,8,8,2.143,40,43.96,0.595,59.73,multi-thread: unfiltered; cycles summed over threads
