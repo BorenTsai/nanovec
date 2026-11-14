@@ -16,6 +16,7 @@ nanovec is a small lab for measuring vector-database trade-offs: indexes, execut
    Each timed cell runs for **≥100 ms** and is repeated **≥5 times in the same process** as well as across processes. Report the median and spread. A result that disappears in a different harness is an artifact, not a finding.
    Timed runs require **AC power with Low Power Mode off**, and `scripts/bench.sh` waits for a 1-minute load average below 6 before each run (a coarse filter; the clock marker below is the real gate).
    QoS doesn't guarantee P-cores. Every timed process prints a clock marker (a scalar dependent-FMA loop). Runs whose marker is >10% off the P-core reference are discarded and counted in the ticket, never averaged in. Save `pmset -g batt` and `pmset -g | grep lowpowermode` with the results. Numbers taken otherwise are labelled NOT REPRESENTATIVE.
+   The marker gates the process; counters gate each rep. A clock drop between two passing markers is invisible to the marker, so single-threaded cells are tabulated with `scripts/table.py --min-pshare 0.99 --min-ghz 3.3` (idle P-core: 3.50 GHz, `results/V-13`), and the dropped reps are counted.
 3. **Scale ladder:** 10K → 100K → 1M vectors, SIFT1M before GloVe-100. Move up a rung only once the smaller one is correct and its peak RSS and disk use have been checked against the machine (16 GB RAM, already swapping; disk is limited). Never jump straight to 1M.
 4. Recall is always measured against exact ground truth for the same subset.
 

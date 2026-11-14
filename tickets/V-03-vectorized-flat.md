@@ -26,6 +26,8 @@ How much faster is batch-at-a-time pull execution than volcano on the same plan,
 - 2026-11-10 (review fixes): `search` now asserts `query.len() == base.dim`; before, a wrong-length query silently cut rows at the wrong stride. Test `wrong_query_length_panics` covers it, and the same fix and test went into `push.rs`. `flat()` is now an out-of-line plan builder (`#[inline(never)]`, also added to volcano's `flat`), so all engines keep their operator calls virtual and batch size is the only difference: at batch 1, both vectorized and volcano make two virtual calls plus one kernel call per row (`results/V-03/asm_calls.txt`). The distance buffer is sized `batch.min(n)`. The recall line in `run_config` was split. 12/12 tests pass. Still untimed (on battery). **[Wrong: corrected in the 2026-11-10 entry on `black_box`, below.]**
 - 2026-11-10 (second review, `black_box`): `#[inline(never)]` on `flat()` did **not** prevent devirtualization. LLVM still knew the concrete type and inlined `Distance::next_batch` into `search`, so batch 1 made one virtual call per row against volcano's two. My earlier statements here and in `src/exec/NOTES.md` were wrong: I recorded them without reading the disassembly line by line. The fix is that all engines (volcano, vectorized, push, morsel's per-worker pipeline) now wrap the plan in `std::hint::black_box` (`#[inline(never)]` removed). Line by line, `scripts/calls.sh` now prints each indirect call together with the load of its target (`results/V-03/asm_calls.txt`): vectorized makes two vtable calls per batch (`Distance::next_batch`, then `Scan::next_batch`, each at vtable slot 0x18) plus one kernel call per row (`Distance.kernel` field at +0x38). Volcano makes two vtable calls per row (slot 0x18 each) plus the kernel. All timing binaries are now one, `src/bin/engines.rs <v02|v03|v04|v05> <n> <nq>`. Each group runs its engines in one process; prefix `taskpolicy -c background` for E-cores. Shared setup is in `bench::start`/`bench::end`, and the recall = 1.0 assert is in `bench::run_config`. The `batch.min(n)` clamp now lives inside each `flat()`. `src/bin/vectorized.rs` → `engines v03`. 13/13 tests pass. **Timing command:** `scripts/gated.sh results/V-03 n<rung> /usr/bin/time -l target/release/engines v03 <n> <nq>`.
 ## Review
+- **Gated-answer review (2026-11-14). Correctness: PASS. Simplicity: PASS.**
+- **Architect decisions:** add the one-line caveat (marker-gated only, but corroborated in cycles by V-04), show batch columns {1, 16, 1024} only, and delete the table CSVs.
 
 ## Answer / Evidence
 ### Gated results (2026-11-12, AC power, Low Power Mode off)
@@ -33,19 +35,18 @@ Commands: `scripts/gated.sh results/V-03 n<N>- /usr/bin/time -l target/release/e
 
 **Kept / attempted:** 10K 8/8, 100K 6/8, 1M 5/8. recall@10 = 1.000000 on every line.
 
-ns/row, medians (n = 5 reps × kept processes):
+**Caveat:** marker-gated only, with no per-rep counters, so a mid-process clock drop can't be excluded. The main ratios are corroborated in cycles by V-04 (`results/V-04/table_{100000,1000000}.txt`): volcano NEON 47.5–48.1 vs batch-1024 35.2–35.7 cycles/row is ≈1.35×, and batch 1 is 14–17% above volcano (54.7 vs 47.8, 55.6 vs 47.5).
 
-| kernel | config | 10K | 100K | 1M |
+ns/row, medians (n = 5 reps × kept processes). Batch columns {1, 16, 1024}; all batch sizes are in `results/V-03/table_*.txt`.
+
+| kernel | engine | 10K | 100K | 1M |
 |---|---|---|---|---|
 | scalar | volcano | 99.70 | 97.52 | 96.86 |
-| scalar | vectorized b=1 | 99.42 | 98.61 | 98.47 |
-| scalar | vectorized b=1024 | 92.99 | 92.23 | 92.34 |
+| scalar | vectorized b=1 / b=1024 | 99.42 / 92.99 | 98.61 / 92.23 | 98.47 / 92.34 |
 | auto | volcano | 17.18 | 16.40 | 17.13 |
-| auto | b=1 / 16 / 256 / 1024 | 17.93 / 12.23 / 11.75 / 11.75 | 17.61 / 12.31 / 12.04 / 12.01 | 17.68 / 12.31 / 11.87 / 11.86 |
-| auto | b=4096 / 16384 / 65536 | 11.68 / 11.64 / 11.62 | 12.18 / 12.21 / 12.18 | 12.00 / 11.96 / 11.83 |
+| auto | vectorized b=1 / 16 / 1024 | 17.93 / 12.23 / 11.75 | 17.61 / 12.31 / 12.01 | 17.68 / 12.31 / 11.86 |
 | neon | volcano | 14.70 | 14.84 | 14.84 |
-| neon | b=1 / 16 / 256 / 1024 | 16.35 / 10.67 / 10.41 / 10.38 | 17.09 / 11.84 / 11.32 / 11.31 | 16.99 / 11.30 / 11.02 / 11.22 |
-| neon | b=4096 / 16384 / 65536 | 10.34 / 10.33 / 10.33 | 11.29 / 11.24 / 11.27 | 11.13 / 11.17 / 11.12 |
+| neon | vectorized b=1 / 16 / 1024 | 16.35 / 10.67 / 10.38 | 17.09 / 11.84 / 11.31 | 16.99 / 11.30 / 11.22 |
 
 Key lines (`results/V-03/table_100000.txt`):
 ```

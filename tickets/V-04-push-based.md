@@ -24,44 +24,51 @@ Does reversing control flow (the source pushes into the consumers, instead of th
 - 2026-11-10 (with the V-03 review fixes): `push::search` asserts the query dimension, with a test. `push::flat()` is an out-of-line builder, so the call structure is two virtual calls per chunk plus one kernel call per row, the mirror of vectorized pull (`results/V-04/asm_calls.txt`). **[Wrong: corrected in the 2026-11-10 entry on `black_box`, below.]**
 - 2026-11-10 (V-03/V-04 review, `black_box`): the push plan is now `black_box(flat(..))` too. Line by line (`results/V-03/asm_calls.txt`): per chunk, `push::search` makes a vtable call into `Distance::push` (slot 0x18), which makes a vtable call into `TopK::push` (slot 0x18) plus one kernel call per row. `finish` is slot 0x20 and tail-calls down. That is two virtual calls per chunk, the mirror of vectorized's two per batch. All timing binaries are now one, `src/bin/engines.rs <v02|v03|v04|v05> <n> <nq>`. Each group runs its engines in one process; prefix `taskpolicy -c background` for E-cores. Shared setup is in `bench::start`/`bench::end`, and the recall = 1.0 assert is in `bench::run_config`. The `batch.min(n)` clamp now lives inside each `flat()`. `src/bin/pushpull.rs` → `engines v04`. `results/V-04/asm_calls.txt` was removed in favour of the shared file. **Timing command:** `scripts/gated.sh results/V-04 n<rung> /usr/bin/time -l target/release/engines v04 <n> <nq>`.
 ## Review
+- **Correctness: FAIL.** The 1M processes ran at a median of 2.74–2.99 GHz between two passing markers, so the "1M slower" note mistook clock speed for memory bandwidth, and the chunk-1 claims ("+9%", "push faster than volcano at 100K") came from clock-mixed reps.
+- **Simplicity: PASS.**
+- **Architect decisions:**
+  - Add `table.py --min-ghz X` (per-rep effective clock = cycles/ns, the same keep-mask as `--min-pshare`, plus a derived `ghz` metric). Policy for single-threaded cells: `--min-pshare 0.99 --min-ghz 3.3`.
+  - Recompute 100K/1M with both filters and show cycles/row. State the 1M anomaly as clock (cycles 35.2–35.7 at both rungs); batched pairs within 1% in cycles; chunk 1: push ≈ volcano and 12% cheaper than pull-vectorized(1) on NEON, about 2.5% on auto.
+  - Drop the "+9%" and "push faster than volcano" claims. Cut the unmeasured part to one line pointing to V-05, and put the 10K no-counter note in the table caption.
+  - Delete the table CSVs. All done in "V-02..V-04: review fixes".
 
 ## Answer / Evidence
 ### Gated results (AC power, Low Power Mode off)
-Command: `scripts/gated.sh results/V-04 n<N>- /usr/bin/time -l target/release/engines v04 sift <N> <nq>`, with nq = 1,000 at 10K and 100K and **nq = 20 at 1M**. Each process runs volcano, then pull-vectorized and push at the same chunk size, so the pull vs push pairs are **within one process**. Power: `results/V-04/power_n*-1.txt`, AC with `lowpowermode 0`.
-- **10K** (2026-11-12): `results/V-04/table_10000.txt` (`python3 -I scripts/table.py …`), from before V-13, so no p_share. Kept 8/8.
-- **100K and 1M** (2026-11-13/14, after V-13): `results/V-04/table_{100000,1000000}.txt` (`python3 -I scripts/table.py --min-pshare 0.99 …`). Kept 8/8 at each rung by the marker. Of 720 reps per rung, **9 (100K) and 10 (1M) were dropped for p_share < 0.99** (`min_pshare=0.99 reps=720 dropped_below_min_pshare=9` / `=10`). Every remaining cell has median p_share 1.00.
-- **Archive:** the first 100K attempt, under heat, is in `results/V-04/attempt1-underkept/` with 4/31 kept (`python3 -I scripts/table.py results/V-04/attempt1-underkept/n100000-*_run*.txt`) and is not used.
+Command: `scripts/gated.sh results/V-04 n<N>- /usr/bin/time -l target/release/engines v04 sift <N> <nq>`, with nq = 1,000 at 10K and 100K and **nq = 20 at 1M**. Each process runs volcano, then pull-vectorized and push at the same chunk size, so pull vs push pairs share a process. Power: `results/V-04/power_n*-1.txt`, AC with `lowpowermode 0`.
+
+**Filtering.**
+- Processes are gated by the clock marker: 8/8 kept at every rung. The archived first 100K attempt (`results/V-04/attempt1-underkept/`) kept 4/31 and is not used.
+- At 100K and 1M, single reps are also gated by counters (`python3 -I scripts/table.py --min-pshare 0.99 --min-ghz 3.3 …` → `results/V-04/table_{100000,1000000}.txt`):
+  - 100K: of 720 reps, **9 dropped for p_share and 283 for clock below 3.3 GHz** (428 kept).
+  - 1M: **10 for p_share and 576 for clock** (134 kept).
+  - Kept reps run at a median of 3.40 GHz.
+  - In the 1M processes most reps ran at 2.6–3.0 GHz between two passing markers (`table.py --min-pshare 0.99` alone shows a ghz median of 2.6–3.0 for most cells). The marker can't see such a mid-process drop.
 - recall@10 = 1.000000 on every line.
 
-Matched granularity, ns/row medians, pull-vectorized / push (push vs pull):
+Matched granularity. Each cell is median ns/row / median cycles/row (n kept reps). Pull is pull-vectorized at the same chunk. **The 10K row has no counters** (run before V-13), so it shows ns/row, marker-gated only (`results/V-04/table_10000.txt`).
 
-| rung | kernel | volcano (pull, row) | chunk 1 | chunk 16 | chunk 1024 | chunk 16384 |
-|---|---|---|---|---|---|---|
-| 10K | auto | 17.67 | 18.20 / 18.44 (+1%) | 12.63 / 12.57 (−0%) | 12.14 / 12.43 (+2%) | 12.40 / 12.50 (+1%) |
-| 10K | neon | 15.20 | 17.45 / 15.83 (−9%) | 11.73 / 11.71 (−0%) | 11.44 / 11.44 (0%) | 11.43 / 11.47 (+0%) |
-| 100K | auto | 16.44 | 17.63 / 17.15 (−3%) | 12.23 / 12.12 (−1%) | 11.80 / 11.71 (−1%) | 11.92 / 13.03 (+9%) |
-| 100K | neon | 15.39 | 16.35 / 14.29 (−13%) | 10.78 / 10.78 (0%) | 11.20 / 10.74 (−4%) | 10.53 / 10.70 (+2%) |
-| 1M | auto | 16.33 | 17.93 / 19.49 (+9%) | 14.38 / 14.95 (+4%) | 15.13 / 14.79 (−2%) | 14.15 / 13.86 (−2%) |
-| 1M | neon | 16.42 | 18.53 / 16.80 (−9%) | 12.45 / 12.66 (+2%) | 12.46 / 12.41 (−0%) | 12.46 / 12.50 (+0%) |
+| rung | kernel | volcano (row) | pull c=1 | push c=1 | pull c=16 | push c=16 | pull c=1024 | push c=1024 | pull c=16384 | push c=16384 |
+|---|---|---|---|---|---|---|---|---|---|---|
+| 10K | auto | 17.67 | 18.20 | 18.44 | 12.63 | 12.57 | 12.14 | 12.43 | 12.40 | 12.50 |
+| 10K | neon | 15.20 | 17.45 | 15.83 | 11.73 | 11.71 | 11.44 | 11.44 | 11.43 | 11.47 |
+| 100K | auto | 16.37 / 55.6 (34) | 17.59 / 59.8 (24) | 17.12 / 58.2 (25) | 12.19 / 41.5 (24) | 12.10 / 41.2 (25) | 11.74 / 39.9 (25) | 11.70 / 39.8 (25) | 11.68 / 39.7 (22) | 11.68 / 39.7 (19) |
+| 100K | neon | 14.05 / 47.8 (20) | 16.08 / 54.7 (20) | 14.19 / 48.2 (25) | 10.69 / 36.4 (24) | 10.69 / 36.3 (23) | 10.49 / 35.7 (20) | 10.48 / 35.7 (25) | 10.46 / 35.6 (24) | 10.47 / 35.6 (24) |
+| 1M | auto | 16.25 / 55.2 (35) | 17.62 / 59.9 (23) | 17.22 / 58.5 (9) | 12.32 / 42.0 (5) | 12.17 / 41.3 (5) | 11.71 / 39.9 (5) | 11.67 / 39.7 (5) | 11.74 / 39.9 (5) | 11.67 / 39.7 (5) |
+| 1M | neon | 13.96 / 47.5 (5) | 16.32 / 55.6 (5) | 14.32 / 48.6 (5) | 10.71 / 36.4 (5) | 10.65 / 36.2 (5) | 10.44 / 35.5 (5) | 10.42 / 35.5 (5) | — (0 reps ≥ 3.3 GHz) | 10.82 / 36.6 (2) |
 
 Key lines (`results/V-04/table_100000.txt`):
 ```
-pull-vectorized neon chunk=1 n=100000 recall10=1.000000 | ns_per_row | n=39 | 16.350 (16.022-22.731)
-push neon chunk=1 n=100000 recall10=1.000000 | ns_per_row | n=40 | 14.285 (14.136-19.163)
-pull-vectorized neon chunk=1024 n=100000 recall10=1.000000 | ns_per_row | n=40 | 11.201 (10.466-15.974)
-push neon chunk=1024 n=100000 recall10=1.000000 | ns_per_row | n=40 | 10.742 (10.426-12.820)
+pull-volcano neon chunk=row n=100000 recall10=1.000000 | cycles_per_row | n=20 | 47.779 (46.905-52.566)
+pull-vectorized neon chunk=1 n=100000 recall10=1.000000 | cycles_per_row | n=20 | 54.679 (54.519-55.631)
+push neon chunk=1 n=100000 recall10=1.000000 | cycles_per_row | n=25 | 48.246 (48.021-48.694)
 ```
 
 **Answers.**
-- **At batch granularity (chunk ≥ 16), push vs pull makes no consistent difference.** 17 of the 18 pairs are within ±4% (the exception: 100K auto 16384, +9% for push), and the sign flips from cell to cell.
-- **At row granularity (chunk 1), the direction matters by up to ~13%, depending on the kernel, with no general winner.**
-  - NEON: push is 9–13% faster than pull-vectorized(1) at every rung (15.83 vs 17.45, 14.29 vs 16.35, 16.80 vs 18.53). At 100K it is also faster than volcano (14.29 vs 15.39), with the same two virtual calls per row (`results/V-03/asm_calls.txt`).
-  - Auto: +1%, −3% and +9%.
-  - Both engines make the same calls (two virtual calls plus a kernel call per row). The difference is in loop shape and register use around them; that cause is **NOT VERIFIED** (no counters for it).
-- **Batching dominates direction.** Going from chunk 1 to chunk 16 saves 4–6 ns/row in both directions, more than any push vs pull difference.
-- **1M note.** The 1M batch cells (12.4 ns NEON) are slower than the same configs in V-03's 1M run (11.0–11.2 ns, `results/V-03/table_1000000.txt`), with much wider spreads (e.g. pull-vectorized auto 1024: 11.68–18.15). These are different processes on a different day, so this is a **cross-process caveat**, not an engine effect. p_share was 1.00, so it is not E-core placement. Shared memory bandwidth with other work is a plausible cause but **NOT VERIFIED**. The pull vs push comparison stays valid because the pairs share a process.
-- **When push vs pull would matter (reasoning, not measured here).**
-  - This plan is a single straight pipeline with one consumer per operator. The calls are the same either way, so only control-flow direction differs, and that is in the noise once batched.
-  - Push should start to matter when a pipeline **branches**. With one scan feeding several consumers, for example a vector top-k plus a filter/aggregate, or several queries sharing one scan, push can hand each batch to all consumers while it is hot in cache. Pull needs a buffered or shared iterator, or rescans.
-  - It should also matter for **multi-way sources**, such as morsel-driven parallel scans (V-05), where the scheduler, not the root, decides what runs next.
-  - **None of these were measured in V-04.**
+- **The 1M anomaly is clock speed, not memory bandwidth.** Unfiltered, the 1M batch cells looked slower (≈ 12.4 ns NEON). In cycles they match 100K: NEON pull batch-1024 is 35.7 vs 35.5 cycles/row with both filters, and 35.6 vs 35.2 with the p_share filter only. With the 3.3 GHz filter the ns match too (10.49 vs 10.44).
+- **At batch granularity (chunk ≥ 16), push vs pull makes no difference.** In cycles every pair is within 1%, except 1M auto chunk 16 (41.3 vs 42.0, 1.6%, n = 5; 41.2 vs 41.5 with the p_share filter only).
+- **At chunk 1, push ≈ volcano, and both are cheaper than pull-vectorized(1).**
+  - NEON: push is 48.2 / 48.6 cycles/row against volcano's 47.8 / 47.5 (+1–2%) and pull-vectorized(1)'s 54.7 / 55.6. Push is **12% cheaper than pull at chunk 1** (100K: 1 − 48.2/54.7 = 11.8%; 1M: 12.6%).
+  - Auto: push is 2.3–2.7% below pull-vectorized(1) (58.2 vs 59.8, 58.5 vs 59.9) but 5–6% above volcano (55.6, 55.2).
+  - All three make two virtual calls plus one kernel call per row (`results/V-03/asm_calls.txt`). Why push(1) on NEON costs what volcano does while pull-vectorized(1) costs 12% more is **NOT VERIFIED** (instructions per row weren't recorded).
+- **Batching dominates direction.** Chunk 1 → 16 saves 3.5–5.9 ns/row (filtered 100K/1M plus 10K; e.g. push NEON 14.19 → 10.69, pull auto 17.59 → 12.19), far more than any push vs pull difference.
+- **When push vs pull would matter** (branching pipelines, shared scans, morsel scheduling) is reasoning, not measured here; see V-05.
