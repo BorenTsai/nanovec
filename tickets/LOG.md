@@ -45,3 +45,4 @@
 - 2026-11-14: V-06 answer drafted for the M1 checkpoint (summary.csv via scripts/v06-summary.py); in review.
 - 2026-11-14: V-12 conclusion: after ~20-40 s of sustained NEON the P-core clock is capped by work type (DRAM-NEON 2.3-2.4, L1-NEON 3.0-3.1, scalar 3.40). Low-GHz reps = sustained regime, not pollution. Status in-review.
 - 2026-11-14: V-12 conclusion revised per correctness review (trigger = cumulative high-power work incl. multi-core, ns +38% not -28%, rests NOT VERIFIED).
+- 2026-11-14: Final M1 fixes: stream.rs auto arm removed; table.py --csv removed; v06-summary helpers (summary.csv unchanged); V-05 policy (no --min-ghz on spawning cells, ghz/T exception); V-06 burst vs sustained, 2-thread ceiling, review bullet moved.

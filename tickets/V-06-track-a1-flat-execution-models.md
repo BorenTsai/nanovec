@@ -16,11 +16,11 @@ For an exact vector scan, where does per-row overhead dominate, where does SIMD 
 
 ## Work log
 - 2026-11-10 (sweep prep, untimed; the machine is on battery with Low Power Mode on):
-  - **Synthetic data.** `data::synthetic(n, dim, seed)` produces splitmix64 floats uniform in [0, 1); no new dependency. It is generated in memory at run time, so it needs no disk. `bench::synthetic_rung` builds base (seed 1) and queries (seed 2) and computes exact top-10 ground truth with the existing brute force (`data::ground_truth`). `bench::start` takes an optional `dim`: 128 means SIFT, anything else synthetic.
-  - **Test.** `synthetic_is_deterministic_and_ground_truth_is_exact`: the same seed gives identical data, a different seed gives different data, values are in [0, 1), and the ground truth equals a full sort by a plain sum of squares. 14/14 tests pass.
+  - **Synthetic data.** `data::synthetic(n, dim, seed)` produces splitmix64 values (originally floats uniform in [0, 1); since the review, integers 0..127, `data.rs` `>> 57`); no new dependency. It is generated in memory at run time, so it needs no disk. `bench::synthetic_rung` builds base (seed 1) and queries (seed 2) and computes exact top-10 ground truth with the existing brute force (`data::ground_truth`). `bench::start` takes an optional `dim`: 128 means SIFT, anything else synthetic.
+  - **Test.** `synthetic_is_deterministic_and_ground_truth_is_exact`: the same seed gives identical data, a different seed gives different data, values are in [0, 1) (now: integers 0..127), and the ground truth equals a full sort by a plain sum of squares. 14/14 tests pass.
   - **Ladder and memory.** 10K → 100K → 1M. At 1M, d = 384 and 768 are skipped: 1.5 GB and 3 GB of base would have to sit in RAM on a 16 GB machine that is already swapping. Disk is not the constraint (29 GiB free per `df -h`; nothing is written).
   - **Sweep.** `engines v06 <n> <nq> <d>` runs {volcano, vectorized (batch 1024), push (chunk 1024), morsel with 8 threads (morsel 16384)} × {scalar, NEON} for one (rung, d) in one process, with 100 queries per rung. Batch, chunk and morsel sizes are placeholders until the V-03/V-05 sweeps pick better ones.
-  - **Tables.** `scripts/table.py --csv` emits `key,metric,n,median,min,max` with a derived `gb_per_s = 4·d / ns_per_row` when the key has `d=`, and a `# runs= kept= discarded=` header.
+  - **Tables.** `scripts/table.py --csv` emits `key,metric,n,median,min,max` with a derived `gb_per_s = 4·d / ns_per_row` when the key has `d=`, and a `# runs= kept= discarded=` header. (The `--csv` flag was removed in the final M1 fixes; `scripts/v06-summary.py` now builds `results/V-06/summary.csv`.)
   - **Runner.** `scripts/m1.sh` runs, in order: the V-02/V-03/V-04/V-05 gated batches at 10K (1,000 queries), 100K (1,000) and 1M (100); then one ungated, qualitative V-05 E-core set (`taskpolicy -c background`, 5 runs, 100K); then the V-06 sweep. It checks `pmset` (AC power, Low Power Mode off) before starting and before each rung, and stops if the power state changes.
   - **Estimated m1.sh runtime:** about 6 h if every batch keeps ≥5 of its first 8 runs: V-02 ~75 min, V-03 ~95, V-04 ~35, V-05 ~40 (with the E set), V-06 ~105. Load waits and discarded batches add to that.
 
@@ -29,6 +29,8 @@ For an exact vector scan, where does per-row overhead dominate, where does SIMD 
   - Simplicity: PASS. Optional: m1.sh stage guard; gb_per_s in both table modes; name kernels instead of KERNELS[0]/[2]; pass k into synthetic_rung; label d=128 as SIFT; reuse data::synthetic in the kernels test.
   - Correctness: FAIL. (1) uniform float synthetic data lets scalar/NEON round differently from l2sq_auto, so a near-tie trips run_config's recall==1.0 assert and set -e aborts m1.sh; (2) dim==128 silently means SIFT; (3) gated.sh counts stale batch files after a restart; (4) unknown m1.sh stage runs everything; (5) gated.sh exits 0 when <5 of 40 runs are kept.
 - Architect: fix all five before stage 2. Synthetic coordinates become integers 0..127 (sums < 2^24, every kernel exact). An explicit dataset argument (sift|syn), so a synthetic d=128 control exists. gated.sh refuses to start over existing files with its prefix. m1.sh rejects unknown stages. gated.sh prints UNDERKEPT to stderr and the log but continues, so one starved cell can't kill an overnight run. Scripts are edited only after stage 1 ends, because they are in use.
+- Re-review (correctness) of b27467a: PASS. Note acted on: stage-1 V-02 files moved to `results/V-02/stage1-thermal/` so the prefix guard doesn't block the restart; they stay as V-12 evidence (kept 8/8, 10/32, 3/40).
+- **Final M1 fixes (2026-11-14):** the re-review bullet moved here. The duplicate "which model" Answer bullet was dropped in favour of the Properties list. Single-thread GB/s and ns are labelled as burst figures, with V-12's sustained ones beside them. "~4 threads reach the ceiling" is corrected (V-05: 2 threads reach 63 GB/s at 1M). The synthetic data is described as integers 0..127.
 
 ## Answer / Evidence
 ### Draft answer (implementer, 2026-11-14), for the M1 checkpoint review
@@ -65,17 +67,16 @@ Throughput at 100K, d = 128 (SIFT; ns/row and GB/s):
   - Push and vectorized are identical in cycles at batch 1024 (all d).
 - **Where SIMD dominates: everywhere above tiny d.** Scalar → NEON under the vectorized model is 3.5× at d = 32, 8.8× at d = 128, 12.8× at d = 384 and 14.7× at d = 768. That gain is larger than any model effect.
 - **Where memory bandwidth caps everything: once SIMD, batching and parallelism are in.**
-  - One vectorized NEON thread streams at 48–52 GB/s for d ≥ 128 (100K: 48.7 at d = 128, 51.8 at d = 384). That matches V-01's single-thread streaming ~50 GB/s (V-01 ticket, cross-process).
-  - Four morsel threads reach 60–65 GB/s and stop.
+  - **Burst** (reps at ≥ 3.3 GHz): one vectorized NEON thread streams at 48–52 GB/s for d ≥ 128 (100K: 48.7 at d = 128, 51.8 at d = 384), matching V-01's single-thread ~50 GB/s (cross-process).
+  - **Sustained:** V-12's 300 s single-thread NEON stream over 512 MB settles at 37–39 GB/s after ~20–40 s (2.3–2.4 GHz). Expect ns/row about +38% over the burst figures for long single-thread scans, and the volcano/vectorized ns in `summary.csv` are burst too.
+  - Morsel threads reach 60–65 GB/s and stop. V-05 shows 2 threads already reach ~63 GB/s at 1M; V-06 ran only 4 and 8.
   - Eight threads add nothing for NEON: p_share falls to 0.4–0.6 and ns/row is flat or worse (d = 128 100K: 8.36 → 8.79). Synthetic 1M d = 128 morsel8 NEON fell to p_share 0.13 and 10.44 ns.
   - Eight threads **do** help the compute-bound scalar kernel (100K d = 128: morsel4 25.7 → morsel8 18.5 ns/row), because E-cores add arithmetic, not bandwidth.
   - Exception: 100K d = 32 morsel4 NEON reaches 81.8 GB/s, because its 12.8 MB base is near the 16 MiB L2. That it was served from cache is **NOT VERIFIED**.
 - **Data distribution doesn't matter for Flat:** SIFT and synthetic d = 128 agree within 1% in cycles/row in every single-thread cell at 100K (e.g. volcano NEON 47.4 vs 47.6, vectorized NEON 35.8 vs 35.8).
-- **Which execution model a vector database should use for scans:** batch-at-a-time (vectorized pull or push; they are equivalent here) with batches of ≳ 256 rows, explicit SIMD kernels, and morsel-driven parallelism over P-cores until memory bandwidth saturates (4 threads on this M2). Volcano is acceptable only where the per-row work is large (d ≥ 384) or the kernel is scalar.
 
 **Properties a scan engine must have** (from these measurements):
 1. **SIMD distance kernels:** 3.5–14.7× at d = 32–768. This is the largest single factor.
-2. **Batch-at-a-time execution:** it removes 25–32% of per-row cost at d ≤ 128 with SIMD (volcano 1.33–1.46×). Batches of a few hundred rows are enough (V-03); larger ones gain nothing.
-3. **Parallel scans sized to bandwidth, not cores:** ~4 P-core threads reach the ~60–65 GB/s ceiling, and more threads, or E-cores, add only for compute-bound kernels.
+2. **Batch-at-a-time execution** (vectorized pull or push; equivalent here): it removes 25–32% of per-row cost at d ≤ 128 with SIMD (volcano 1.33–1.46×). Batches of a few hundred rows are enough (V-03); larger ones gain nothing. Volcano is acceptable only when per-row work is large (d ≥ 384) or the kernel is scalar.
+3. **Parallel scans sized to bandwidth, not cores:** 2 P-core threads already reach ~63 GB/s at 1M (V-05) and 4 reach the ~60–65 GB/s ceiling. More threads, or E-cores, add only for compute-bound kernels.
 4. **Clock-aware measurement:** per-rep P-core share and cycles. Effective clock on this fanless machine varies with the workload's own SIMD/DRAM intensity (V-12), so wall time alone misattributes clock effects to engines.
-- Re-review (correctness) of b27467a: PASS. Note acted on: stage-1 V-02 files moved to `results/V-02/stage1-thermal/` so the prefix guard doesn't block the restart; they stay as V-12 evidence (kept 8/8, 10/32, 3/40).
