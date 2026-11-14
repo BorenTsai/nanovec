@@ -44,3 +44,4 @@
 - 2026-11-14: V-05 answer drafted (gated tables, T=1 filtered, tiny-n spawn+join+merge baseline 32–77 µs/query, E-clamped qualitative); in review.
 - 2026-11-14: V-06 answer drafted for the M1 checkpoint (summary.csv via scripts/v06-summary.py); in review.
 - 2026-11-14: V-12 conclusion: after ~20-40 s of sustained NEON the P-core clock is capped by work type (DRAM-NEON 2.3-2.4, L1-NEON 3.0-3.1, scalar 3.40). Low-GHz reps = sustained regime, not pollution. Status in-review.
+- 2026-11-14: V-12 conclusion revised per correctness review (trigger = cumulative high-power work incl. multi-core, ns +38% not -28%, rests NOT VERIFIED).

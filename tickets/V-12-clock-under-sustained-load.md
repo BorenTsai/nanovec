@@ -53,14 +53,18 @@ Observations:
 - **Alternating neon/scalar on 512 MB:** in minute 0 both run at about 3.40 (the first neon window below 3.3 is t = 45 s, at 3.23). From minute 1 the **neon windows run at 2.6–2.7 GHz and the scalar windows at 3.25–3.28**. So the scalar windows don't stay at 3.40, but they sit only ~4% below it, while the neon windows sit ~20% below. The neon windows here are higher than in the pure-neon run (2.6–2.7 vs 2.3–2.4).
 - p_share ≥ 0.98 in every window of every run (raw files), so these are P-core clock changes, not E-core placement.
 
-### Conclusion (architect, 2026-11-14)
-- **Neither hypothesis alone.** The drop is not instant (it isn't (b)), and it hits work unevenly (it isn't one heat cap on everything). What the data shows: after **~20–40 s of sustained single-thread NEON work**, the P-core clock is capped, and the cap depends on the work. NEON streaming DRAM settles at **2.3–2.4 GHz** (52 → 37–39 GB/s, -28%). NEON in L1 settles at **3.0–3.1**. Scalar streaming DRAM stays at **3.40** for 5 minutes. When the two alternate, the cap is shared: neon windows run at 2.6–2.7 and scalar at 3.25–3.28.
-- Reading (NOT VERIFIED: power and temperature need `powermetrics`, which needs sudo): a slow-acting power/thermal limit that sets the clock from the recent power draw. High-power work (SIMD plus DRAM traffic) gets the lowest clock; low-power scalar work rarely reaches the limit.
-- **The low-GHz reps in V-04/V-06 at 1M and at 100K d=768 are the workload's own sustained behaviour, not pollution from other programs.** Within a process, they appear once cumulative NEON time passes ~20 s, which matches the per-cell pattern.
-- **Run budget:** a timed NEON cell measures the full-clock ("burst") regime only if the chip has been idle beforehand and the cell's sustained NEON work stays under ~20 s. A sustained regime has to be measured explicitly over ≥60 s (the stream test is that measurement for a 1-thread scan).
+### Conclusion (architect, 2026-11-14; revised after correctness review)
+- **Neither hypothesis alone.** The drop is not instant (so not (b)), and it does not hit all work equally (so not one heat cap). In the stream test (`results/V-12/stream-*_run1.txt`), after **~20–40 s of sustained single-thread NEON work** the P-core clock is capped, and the cap depends on the current work:
+  - NEON streaming DRAM settles at **2.3–2.4 GHz**: 52 → 37–39 GB/s, so throughput −28% and ns/row about +38%.
+  - NEON in L1 settles at **3.0–3.1 GHz**.
+  - Scalar streaming DRAM holds **3.40 GHz** for 5 min.
+  - Alternating: neon windows 2.6–2.7, scalar windows 3.25–3.28, so the cap is shared state.
+- Reading (NOT VERIFIED: power and temperature need `powermetrics`, which needs sudo): a slow-acting power/thermal limit set by recent power draw. High-power work (SIMD + DRAM, or many cores) reaches it; single-thread scalar work does not.
+- **The low-GHz reps in V-04/V-06 are sustained-regime behaviour, not other programs.** In V-06 they appear after a process's earlier high-power work, which is not always NEON. In `n100000-syn-d768-1_run1.txt` the first NEON cell is already at 2.87 → 2.30 GHz after <2 s of NEON; before it ran ~11 s of morsel4 and ~8 s of morsel8 scalar on 4–8 cores. So the trigger is cumulative high-power work in the process (NEON or multi-core), not NEON time alone.
+- **Run budget:** a NEON cell measures the full-clock ("burst") regime only on a rested chip, with no sustained high-power work before it in the same process. Sustained throughput must be measured explicitly over ≥60 s; the stream test is that measurement for a 1-thread scan.
 - **Policy:**
   - Engines are compared in cycles per row (clock-independent).
-  - Single-thread ns is reported as burst (`--min-ghz 3.3`).
-  - The sustained number for a DRAM-bound NEON scan is −28% ns/row, ~37–39 GB/s, from this ticket.
-  - Rest gaps stay at 60 s between processes (the 10 s end-marker rest is enough for the marker gate; recovery after 300 s is within the 120 s rests used here: each later run's first windows start at 3.38–3.40).
-- **Database property:** on fanless hardware, the throughput an index can sustain is lower than its burst throughput, and SIMD scans pay the most. Benchmark for ≥1 minute before quoting sustained QPS.
+  - Single-thread ns is reported as "burst" (`--min-ghz 3.3`), with V-12's sustained figure alongside.
+  - `--min-ghz` is invalid for cells that spawn threads per query: spawn/join wait adds wall time with no counted cycles (V-05 review: 10K T=1 effective 3.05–3.19 GHz).
+  - Rests: after a 300 s run, 120 s was enough (later runs' first windows at 3.38–3.50 GHz). The 10 s end-marker rest is NOT VERIFIED as sufficient beyond the V-05 1M rerun passing with it.
+- **Database property:** on fanless hardware, sustained throughput is below burst, and SIMD scans pay the most (−28% here). Benchmark for ≥1 minute before quoting sustained QPS.
