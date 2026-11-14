@@ -1,0 +1,33 @@
+$ python3 -I scripts/v12-stream-minutes.py results/V-12/stream-{512neon,512scalar,l1neon,512alt}_run1.txt
+== results/V-12/stream-512neon_run1.txt
+minute 0 neon   windows=11 ghz median=2.65 (min 2.04 max 3.40) gb_per_s median=42.47
+minute 1 neon   windows=12 ghz median=2.42 (min 2.31 max 2.63) gb_per_s median=38.92
+minute 2 neon   windows=12 ghz median=2.38 (min 2.27 max 2.47) gb_per_s median=38.28
+minute 3 neon   windows=12 ghz median=2.35 (min 2.17 max 2.43) gb_per_s median=37.80
+minute 4 neon   windows=12 ghz median=2.32 (min 2.20 max 2.36) gb_per_s median=37.34
+minute 5 neon   windows= 1 ghz median=2.42 (min 2.42 max 2.42) gb_per_s median=38.97
+== results/V-12/stream-512scalar_run1.txt
+minute 0 scalar windows=11 ghz median=3.40 (min 3.35 max 3.50) gb_per_s median=5.66
+minute 1 scalar windows=12 ghz median=3.40 (min 3.38 max 3.40) gb_per_s median=5.65
+minute 2 scalar windows=12 ghz median=3.40 (min 3.38 max 3.40) gb_per_s median=5.65
+minute 3 scalar windows=12 ghz median=3.40 (min 3.34 max 3.40) gb_per_s median=5.64
+minute 4 scalar windows=12 ghz median=3.40 (min 3.35 max 3.40) gb_per_s median=5.64
+minute 5 scalar windows= 1 ghz median=3.40 (min 3.40 max 3.40) gb_per_s median=5.65
+== results/V-12/stream-l1neon_run1.txt
+minute 0 neon   windows=12 ghz median=3.39 (min 2.89 max 3.40) gb_per_s median=60.76
+minute 1 neon   windows=12 ghz median=3.02 (min 2.93 max 3.08) gb_per_s median=54.14
+minute 2 neon   windows=12 ghz median=3.06 (min 2.89 max 3.14) gb_per_s median=54.92
+minute 3 neon   windows=12 ghz median=3.09 (min 3.01 max 3.23) gb_per_s median=55.36
+minute 4 neon   windows=12 ghz median=3.07 (min 2.91 max 3.25) gb_per_s median=55.06
+== results/V-12/stream-512alt_run1.txt
+minute 0 neon   windows= 6 ghz median=3.38 (min 2.79 max 3.40) gb_per_s median=51.78
+minute 0 scalar windows= 5 ghz median=3.40 (min 3.38 max 3.40) gb_per_s median=5.64
+minute 1 neon   windows= 6 ghz median=2.69 (min 2.56 max 2.87) gb_per_s median=43.34
+minute 1 scalar windows= 6 ghz median=3.27 (min 3.22 max 3.31) gb_per_s median=5.44
+minute 2 neon   windows= 6 ghz median=2.74 (min 2.61 max 2.89) gb_per_s median=43.95
+minute 2 scalar windows= 6 ghz median=3.28 (min 3.03 max 3.33) gb_per_s median=5.45
+minute 3 neon   windows= 6 ghz median=2.66 (min 2.52 max 2.84) gb_per_s median=42.71
+minute 3 scalar windows= 6 ghz median=3.27 (min 3.15 max 3.31) gb_per_s median=5.44
+minute 4 neon   windows= 6 ghz median=2.63 (min 2.57 max 2.70) gb_per_s median=42.23
+minute 4 scalar windows= 6 ghz median=3.25 (min 3.15 max 3.31) gb_per_s median=5.39
+minute 5 scalar windows= 1 ghz median=3.26 (min 3.26 max 3.26) gb_per_s median=5.41

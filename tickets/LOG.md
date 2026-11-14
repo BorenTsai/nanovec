@@ -40,3 +40,4 @@
 - 2026-11-14: V-02..V-04 review fixes in af5984b (--min-ghz; V-04 1M keeps 134/720 reps). Architect hold: 1M clock drop may be self-heating from DRAM streaming; V-12 streaming trace queued after V-06.
 - 2026-11-14: V-06 sweep done (all cells kept >=7/8, 0 UNDERKEPT). V-12 refined: clock drop is NEON-DRAM-specific; stream test filed.
 - 2026-11-14: reviews. Simplicity: V-02..V-04 PASS, V-06 arm PASS, V-13 + m1/gated FAIL (header comments >2 lines). Correctness: V-02..V-04 PASS, V-13 PASS, V-06 data PASS w/ gaps, V-05 1M PASS w/ disclosures. Architect decision: single-thread cells compared in cycles, ns filtered by --min-ghz; morsel cells unfiltered, ns + p_share, cycles never compared to single-thread; spawn+merge baseline added to V-05.
+- 2026-11-14: V-12 stream test: 4 × 300 s single-thread runs (512 MB neon/scalar, 16 KB neon, alternating); evidence filled, conclusion left to architect.
