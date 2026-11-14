@@ -45,7 +45,7 @@ Command: `scripts/gated.sh results/V-04 n<N>- /usr/bin/time -l target/release/en
   - In the 1M processes most reps ran at 2.6–3.0 GHz between two passing markers (`table.py --min-pshare 0.99` alone shows a ghz median of 2.6–3.0 for most cells). The marker can't see such a mid-process drop.
 - recall@10 = 1.000000 on every line.
 
-Matched granularity. Each cell is median ns/row / median cycles/row (n kept reps). Pull is pull-vectorized at the same chunk. **The 10K row has no counters** (run before V-13), so it shows ns/row, marker-gated only (`results/V-04/table_10000.txt`).
+Matched granularity. Each cell is median ns/row / median cycles/row (n kept reps). **At 1M, run2 supplies 80 of the 134 kept reps** (per file: 10, 80, 12, 12, 10, 5, 3, 2, from `table.py --min-pshare 0.99 --min-ghz 3.3` on each `n1000000-1_run*.txt`), so the n = 5 cells come from one process. Pull is pull-vectorized at the same chunk. **The 10K row has no counters** (run before V-13), so it shows ns/row, marker-gated only (`results/V-04/table_10000.txt`).
 
 | rung | kernel | volcano (row) | pull c=1 | push c=1 | pull c=16 | push c=16 | pull c=1024 | push c=1024 | pull c=16384 | push c=16384 |
 |---|---|---|---|---|---|---|---|---|---|---|
