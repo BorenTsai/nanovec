@@ -63,14 +63,16 @@ fn main() -> std::io::Result<()> {
             }
         }
         "v06" => {
-            // Batch/chunk 1024 and 8 threads × 16384-row morsels until V-03/V-05 pick better values.
+            // Batch/chunk 1024: flat from 256 up (V-03/V-04). Morsels 1024 at 4 and 8 threads: P-only vs P+E (V-05).
             // Labels carry the dataset, so SIFT d=128 rows can't be mistaken for the synthetic d=128 control.
             let at = format!("set={} d={}", args[1], b.dim);
             for (kn, kernel) in [SCALAR, NEON] {
                 run_config(&format!("volcano {kn} {at}"), &r, K, |q| volcano::search(b, q, kernel, K));
                 run_config(&format!("vectorized {kn} {at}"), &r, K, |q| vectorized::search(b, q, kernel, K, 1024));
                 run_config(&format!("push {kn} {at}"), &r, K, |q| push::search(b, q, kernel, K, 1024));
-                run_config(&format!("morsel8 {kn} {at}"), &r, K, |q| search_morsel(b, q, kernel, K, 8, 16384));
+                for t in [4, 8] {
+                    run_config(&format!("morsel{t} {kn} {at}"), &r, K, |q| search_morsel(b, q, kernel, K, t, 1024));
+                }
             }
         }
         g => panic!("unknown group {g}"),
