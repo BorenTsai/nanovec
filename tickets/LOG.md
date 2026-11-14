@@ -38,3 +38,4 @@
 - 2026-11-14: V-02..V-04 answers from gated runs (V-04 100K/1M with --min-pshare 0.99); set to in-review.
 - 2026-11-14: V-02..V-04 review fixes: table.py --min-ghz + ghz metric (policy --min-pshare 0.99 --min-ghz 3.3 in CLAUDE.md); V-04 recomputed (1M anomaly = clock, push vs pull in cycles); V-02 superseded files deleted; caveats on V-02/V-03.
 - 2026-11-14: V-02..V-04 review fixes in af5984b (--min-ghz; V-04 1M keeps 134/720 reps). Architect hold: 1M clock drop may be self-heating from DRAM streaming; V-12 streaming trace queued after V-06.
+- 2026-11-14: V-06 sweep done (all cells kept >=7/8, 0 UNDERKEPT). V-12 refined: clock drop is NEON-DRAM-specific; stream test filed.
