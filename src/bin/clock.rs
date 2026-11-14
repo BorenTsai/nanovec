@@ -1,6 +1,6 @@
 //! V-12/V-13: marker ns over time while T threads stay busy for S seconds, then during rest (a probe every 10 s).
-//! Every busy thread prints its own marker; p_share and cycles are process-wide per sample.
-use nanovec::bench::{counter_fields, join, kernel_cell, request_p_cores};
+//! Every busy thread prints its own marker ns; p_share is process-wide (all threads) per sample.
+use nanovec::bench::{join, kernel_cell, request_p_cores};
 use nanovec::kernels::l2sq_scalar;
 use std::sync::atomic::{AtomicBool, Ordering::Relaxed};
 use std::time::{Duration, Instant};
@@ -11,9 +11,9 @@ fn main() {
     println!("qos_user_interactive_rc={} threads={threads} busy_s={busy} rest_s={rest}", request_p_cores());
     let block: Vec<f32> = (0..8192).map(|i| (i % 97) as f32).collect();
     let probe = |phase: &str, thread: usize, t0: Instant| {
-        let (passes, ns, cs) = kernel_cell(l2sq_scalar, &block[..768], &block[..768 * 10], 768);
-        let c = counter_fields(&cs, (10 * passes) as f64, "dist");
-        println!("{phase} t={:.1} thread={thread} ns={} {c}", t0.elapsed().as_secs_f64(), join(&ns));
+        let (_, ns, cs) = kernel_cell(l2sq_scalar, &block[..768], &block[..768 * 10], 768);
+        let ps: Vec<f64> = cs.iter().map(|c| c.p_share()).collect();
+        println!("{phase} t={:.1} thread={thread} ns={} p_share={}", t0.elapsed().as_secs_f64(), join(&ns), join(&ps));
     };
     let (t0, stop) = (Instant::now(), AtomicBool::new(false));
     std::thread::scope(|s| {

@@ -28,12 +28,14 @@ for path in paths:
             continue
         key = " ".join(t for t in toks if t not in lists and not t.startswith("passes="))
         parsed = {t.split("=")[0]: [float(x) for x in t.split("=")[1].split(",")] for t in lists}
-        keep = [True] * len(next(iter(parsed.values())))
-        if min_pshare is not None and "p_share" in parsed:
+        keep = None
+        if min_pshare is not None:
+            if "p_share" not in parsed:
+                sys.exit(f"--min-pshare: {path} has a data line without p_share: {line[:80]}")
             keep = [p >= min_pshare for p in parsed["p_share"]]
             reps_all, reps_dropped = reps_all + len(keep), reps_dropped + keep.count(False)
         for name, xs in parsed.items():
-            vals[(key, name)] += [x for x, k in zip(xs, keep) if k]
+            vals[(key, name)] += xs if keep is None else [x for x, k in zip(xs, keep) if k]
 print(f"{'# ' if csv else ''}runs={len(paths)} kept={kept} discarded={len(paths) - kept}")
 if min_pshare is not None:
     print(f"{'# ' if csv else ''}min_pshare={min_pshare} reps={reps_all} dropped_below_min_pshare={reps_dropped}")

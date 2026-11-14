@@ -49,14 +49,10 @@ struct RusageInfoV6 {
 const _: () = assert!(std::mem::size_of::<RusageInfoV6>() == 16 + 56 * 8); // header: uuid + 47 fields + 9 reserved
 
 /// Process-wide CPU counters (all threads) from `proc_pid_rusage(getpid(), RUSAGE_INFO_V6)`.
-#[derive(Clone, Copy, Debug, Default, PartialEq)]
+#[derive(Clone, Copy, Debug)]
 pub struct Counters {
     pub cycles: u64,
     pub pcycles: u64,
-    pub instructions: u64,
-    pub pinstructions: u64,
-    pub user_time: u64,
-    pub user_ptime: u64,
 }
 
 impl Counters {
@@ -65,26 +61,12 @@ impl Counters {
         let rc = unsafe { proc_pid_rusage(getpid(), 6, ri.as_mut_ptr()) };
         assert_eq!(rc, 0, "proc_pid_rusage(RUSAGE_INFO_V6) failed");
         let ri = unsafe { ri.assume_init() };
-        Counters {
-            cycles: ri.ri_cycles,
-            pcycles: ri.ri_pcycles,
-            instructions: ri.ri_instructions,
-            pinstructions: ri.ri_pinstructions,
-            user_time: ri.ri_user_time,
-            user_ptime: ri.ri_user_ptime,
-        }
+        Counters { cycles: ri.ri_cycles, pcycles: ri.ri_pcycles }
     }
 
     /// Counts accumulated since `before`.
     pub fn since(self, before: Counters) -> Counters {
-        Counters {
-            cycles: self.cycles - before.cycles,
-            pcycles: self.pcycles - before.pcycles,
-            instructions: self.instructions - before.instructions,
-            pinstructions: self.pinstructions - before.pinstructions,
-            user_time: self.user_time - before.user_time,
-            user_ptime: self.user_ptime - before.user_ptime,
-        }
+        Counters { cycles: self.cycles - before.cycles, pcycles: self.pcycles - before.pcycles }
     }
 
     /// Share of cycles spent on P-cores (0 when no cycles were counted).
@@ -93,11 +75,11 @@ impl Counters {
     }
 }
 
-/// `p_share=…` and `cycles_per_<unit>=…` lists for one cell; `units` is the work per rep (rows or distances).
-pub fn counter_fields(cs: &[Counters], units: f64, unit: &str) -> String {
+/// `p_share=…` and `cycles_per_<per>=…` lists for one cell; `work_per_rep` counts `per` units (rows or distances).
+pub fn counter_fields(cs: &[Counters], work_per_rep: f64, per: &str) -> String {
     let ps: Vec<f64> = cs.iter().map(Counters::p_share).collect();
-    let cyc: Vec<f64> = cs.iter().map(|c| c.cycles as f64 / units).collect();
-    format!("p_share={} cycles_per_{unit}={}", join(&ps), join(&cyc))
+    let cyc: Vec<f64> = cs.iter().map(|c| c.cycles as f64 / work_per_rep).collect();
+    format!("p_share={} cycles_per_{per}={}", join(&ps), join(&cyc))
 }
 
 /// Requests QOS_CLASS_USER_INTERACTIVE (P-cores preferred, not guaranteed); returns the rc.
@@ -242,11 +224,11 @@ mod tests {
         let x: f32 = (0..2_000_000).map(|i| black_box(i as f32).sqrt()).sum();
         black_box(x);
         let b = Counters::now();
-        for (lo, hi) in [(a.cycles, b.cycles), (a.pcycles, b.pcycles), (a.instructions, b.instructions)] {
+        for (lo, hi) in [(a.cycles, b.cycles), (a.pcycles, b.pcycles)] {
             assert!(hi >= lo, "counters must not go backwards");
         }
         let d = b.since(a);
-        assert!(d.cycles > 0 && d.instructions > 0, "work must show up in the counters: {d:?}");
+        assert!(d.cycles > 0, "work must show up in the counters: {d:?}");
         assert!(d.pcycles <= d.cycles && (0.0..=1.0).contains(&d.p_share()));
     }
 
