@@ -1,0 +1,12 @@
+00:14 n100000- batch=1 attempted=8 kept=8
+00:34 n1000000- batch=1 attempted=8 kept=8
+00:36 n10000- batch=1 attempted=8 kept=8
+00:52 n100000- batch=1 attempted=8 kept=8
+00:55 n1000000- batch=1 attempted=8 kept=0
+00:58 n1000000- batch=2 attempted=16 kept=0
+01:03 n1000000- batch=3 attempted=24 kept=1
+01:06 n1000000- batch=4 attempted=32 kept=1
+01:09 n1000000- batch=5 attempted=40 kept=1
+UNDERKEPT results/V-05/n1000000- kept=1 attempted=40
+UNDERKEPT results/V-05/n1000000- kept=1 attempted=40
+stage1b: done

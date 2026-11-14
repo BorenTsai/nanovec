@@ -192,7 +192,9 @@ pub fn start(args: &[String], k: usize) -> std::io::Result<Rung> {
     Ok(r)
 }
 
+/// Rests 10 s first, so the marker sees the machine's state rather than the workload's after-effects (V-12/V-05).
 pub fn end(r: &Rung) {
+    std::thread::sleep(std::time::Duration::from_secs(10));
     print_marker(&r.base.data, "end");
 }
 

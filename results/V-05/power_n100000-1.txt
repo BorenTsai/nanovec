@@ -1,0 +1,18 @@
+Sat Nov 14 00:36:54 PST 2026
+Now drawing from 'AC Power'
+ -InternalBattery-0 (id=REDACTED)	100%; charged; 0:00 remaining present: true
+ lowpowermode         0
+ 0:36  up 52 days, 13:42, 7 users, load averages: 4.45 3.44 3.29
+{ 4.45 3.44 3.29 }
+{ 5.57 3.93 3.48 }
+{ 6.06 4.45 3.73 }
+{ 5.05 4.47 3.82 }
+{ 5.64 4.74 3.99 }
+{ 6.74 5.24 4.27 }
+{ 6.17 5.22 4.37 }
+{ 6.09 5.30 4.49 }
+Sat Nov 14 00:52:22 PST 2026
+Now drawing from 'AC Power'
+ -InternalBattery-0 (id=REDACTED)	100%; charged; 0:00 remaining present: true
+ lowpowermode         0
+ 0:52  up 52 days, 13:58, 7 users, load averages: 5.43 5.08 4.49
