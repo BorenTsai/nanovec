@@ -1,0 +1,15 @@
+    Finished `release` profile [optimized] target(s) in 0.11s
+01:53 n10000-sift- batch=1 attempted=8 kept=8
+01:56 n10000-syn-d32- batch=1 attempted=8 kept=8
+01:59 n10000-syn-d128- batch=1 attempted=8 kept=8
+02:02 n10000-syn-d384- batch=1 attempted=8 kept=8
+02:07 n10000-syn-d768- batch=1 attempted=8 kept=8
+02:13 n100000-sift- batch=1 attempted=8 kept=8
+02:16 n100000-syn-d32- batch=1 attempted=8 kept=8
+02:21 n100000-syn-d128- batch=1 attempted=8 kept=8
+02:37 n100000-syn-d384- batch=1 attempted=8 kept=8
+03:09 n100000-syn-d768- batch=1 attempted=8 kept=8
+03:18 n1000000-sift- batch=1 attempted=8 kept=7
+03:21 n1000000-syn-d32- batch=1 attempted=8 kept=8
+03:30 n1000000-syn-d128- batch=1 attempted=8 kept=8
+m1.sh: done
