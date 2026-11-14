@@ -1,0 +1,28 @@
+[bench-lock] acquired after 0s
+qos_user_interactive_rc=0 set=sift n=10000 nq=1000 d=128
+marker start ns_per_dist=834.010,835.244,834.100,836.733,848.398
+volcano scalar n=10000 passes=1 recall10=1.000000 ns_per_row=100.465,102.603,101.500,98.362,102.265 qps=995.367,974.627,985.221,1016.652,977.851 p50_us=978.792,1034.917,987.959,972.875,991.125 p99_us=1134.833,1164.167,1176.791,1152.166,1187.708
+direct scalar n=10000 passes=1 recall10=1.000000 ns_per_row=93.341,93.763,92.854,93.853,93.298 qps=1071.336,1066.524,1076.961,1065.496,1071.830 p50_us=928.625,930.084,927.125,929.041,928.792 p99_us=987.458,981.459,958.125,1033.792,968.208
+volcano auto n=10000 passes=1 recall10=1.000000 ns_per_row=18.049,16.980,17.383,18.195,17.177 qps=5540.398,5889.291,5752.660,5496.137,5821.839 p50_us=186.791,163.666,164.625,187.250,164.084 p99_us=198.833,196.708,198.584,199.583,198.667
+direct auto n=10000 passes=1 recall10=1.000000 ns_per_row=12.559,12.569,12.553,12.557,12.561 qps=7962.685,7955.900,7966.013,7963.879,7961.295 p50_us=124.959,125.000,124.917,124.958,124.917 p99_us=136.458,135.708,135.000,134.709,136.250
+volcano neon n=10000 passes=1 recall10=1.000000 ns_per_row=14.011,14.023,14.294,14.025,14.022 qps=7137.432,7130.926,6996.138,7130.165,7131.902 p50_us=139.417,139.417,141.542,139.417,139.375 p99_us=154.042,154.416,156.583,151.542,152.459
+direct neon n=10000 passes=1 recall10=1.000000 ns_per_row=10.031,10.040,10.053,10.053,10.229 qps=9969.070,9960.117,9947.619,9947.443,9776.213 p50_us=99.791,99.833,99.916,99.834,100.041 p99_us=110.125,109.166,110.708,116.875,118.542
+marker end ns_per_dist=835.507,835.020,834.044,836.466,834.067
+       19.49 real        19.48 user         0.00 sys
+             9633792  maximum resident set size
+                   0  average shared memory size
+                   0  average unshared data size
+                   0  average unshared stack size
+                 787  page reclaims
+                   0  page faults
+                   0  swaps
+                   0  block input operations
+                   0  block output operations
+                   0  messages sent
+                   0  messages received
+                   0  signals received
+                   6  voluntary context switches
+                 158  involuntary context switches
+        190494982033  instructions retired
+         66033908008  cycles elapsed
+             9192512  peak memory footprint

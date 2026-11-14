@@ -28,3 +28,4 @@
 - 2026-11-12: V-06 prep fixes applied by implementer (integer synthetic data, sift|syn arg, prefix guard, stage guard, UNDERKEPT); build/clippy clean, 14 tests pass.
 - 2026-11-12: V-06 prep fixes re-review PASS (correctness). Stage-1 V-02 files archived to results/V-02/stage1-thermal/.
 - 2026-11-12: V-12 AC trace: 1 thread keeps full clock for 300 s; 8 threads ~1200 ns at once. m1.sh 1M rungs now nq=20. Charger unplugged 11:56 during t8.
+- 2026-11-13: V-12 reinterpretation: ~1200 ns ≈ E-core clock (M2 4P+4E), not all-core DVFS. Artifact v4 updated.
