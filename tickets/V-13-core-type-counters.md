@@ -1,5 +1,5 @@
 # V-13: per-cell P-core share and cycles from rusage counters
-Status: todo (priority: before stage 1 resumes) | Milestone: M1 | Depends on: V-12
+Status: in-progress (priority: before stage 1 resumes) | Milestone: M1 | Depends on: V-12
 
 ## Question
 Can every timed cell report exactly how much of it ran on performance cores, and how many CPU cycles it took, so that core placement is measured instead of inferred from the clock marker? The laptop is shared with other work, and that sets the clock speed and core placement for each run.
@@ -17,9 +17,19 @@ Can every timed cell report exactly how much of it ran on performance cores, and
 4. Re-run one V-02 10K process and check it reports p_share ≈ 1.0 when its markers pass.
 
 ## Acceptance criteria
-- [ ] Unit test: counters are monotonic and p_share is in [0, 1]
+- [x] Unit test: counters are monotonic and p_share is in [0, 1]
 - [ ] Raw output for validation 1–4 in `results/V-13/`, with power state
 - [ ] Answer: does p_share agree with the marker on every run in validation 1–2; can it replace the marker gate (per rep instead of per process); is cycles_per_row stable across P/E for compute-bound cells and not for streaming ones
 
 ## Work log
 - 2026-11-14: filed by the architect, at the user's request, as top priority. Code and unit tests can be done on battery; validation needs AC.
+- 2026-11-14 (code; on battery, so no validation timing):
+  - **FFI.** `src/bench.rs`: `RusageInfoV6`, a field-for-field copy of `rusage_info_v6` from the SDK's `sys/resource.h` (source and size check in `src/NOTES.md`), read by `Counters::now()` through `proc_pid_rusage(getpid(), 6)`. `Counters` holds cycles, pcycles, instructions, pinstructions, user_time and user_ptime, with `since()` and `p_share()`.
+  - **Per-cell lists.** `reps()` now records counter deltas per rep. `run_config` appends `p_share=` and `cycles_per_row=`; the V-01 `kernels` lines append `p_share=` and `cycles_per_dist=`. The marker line is unchanged, so the gate parser still works.
+  - **`table.py --min-pshare X`** drops single reps whose p_share < X from every list on that line and prints `reps= dropped_below_min_pshare=`. The marker gate is unchanged.
+  - **`clock.rs`.** Every busy thread prints its own `thread=i` marker sample, with the process-wide `p_share` / `cycles_per_dist` of that sample.
+  - **Tests.** `counters_are_monotonic_and_p_share_is_a_fraction`. 15/15 tests pass; build and clippy are clean.
+  - **Untimed smoke test, NOT REPRESENTATIVE (battery, 88%, Low Power Mode off; output only here, not in results/).** Each run printed 4 samples × 5 reps; per-rep ranges below are over all 20 reps.
+    - `target/release/clock 1 3 0`: `ns` 809–874, `p_share` 0.978–1.000 (median 1.000), `cycles_per_dist` 2824–2860.
+    - `taskpolicy -c background target/release/clock 1 3 0`: `ns` 2027–3406, `p_share` 0.000 in all 20 reps, `cycles_per_dist` 3067–3155.
+    - So the counters separate the two cases cleanly, which is a first hint for validation 1. They also hint, for validation 3, that the dependent-fmadd marker takes ~2.8k cycles on P vs ~3.1k on E per 768-d distance. That is not yet measured on AC.

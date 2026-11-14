@@ -1,5 +1,5 @@
 //! V-01 microbenchmark: ns per distance and GB/s for each kernel, L1-resident block vs streaming from DRAM.
-use nanovec::bench::{join, kernel_cell, print_marker, request_p_cores};
+use nanovec::bench::{counter_fields, join, kernel_cell, print_marker, request_p_cores};
 use nanovec::data::read_fvecs;
 use nanovec::kernels::*;
 use std::path::Path;
@@ -22,8 +22,9 @@ fn main() -> std::io::Result<()> {
         let l1 = &base[..L1_BYTES / 4 / d * d];
         for (metric, name, f) in KERNELS {
             for (cond, block) in [("l1", l1), ("stream", stream)] {
-                let (passes, ns) = kernel_cell(f, &q, block, d);
-                println!("{metric} {name} d={d} {cond} passes={passes} bytes_per_dist={} ns_per_dist={}", 4 * d, join(&ns));
+                let (passes, ns, cs) = kernel_cell(f, &q, block, d);
+                let c = counter_fields(&cs, (block.len() / d * passes) as f64, "dist");
+                println!("{metric} {name} d={d} {cond} passes={passes} bytes_per_dist={} ns_per_dist={} {c}", 4 * d, join(&ns));
             }
         }
     }

@@ -22,6 +22,82 @@ pub fn recall_at_k(base: &Vecs<f32>, query: &[f32], found: &[u32], truth: &[u32]
 
 extern "C" {
     fn pthread_set_qos_class_self_np(qos: u32, relpri: i32) -> i32;
+    fn proc_pid_rusage(pid: i32, flavor: i32, buffer: *mut RusageInfoV6) -> i32;
+    fn getpid() -> i32;
+}
+
+/// `struct rusage_info_v6` from the macOS SDK's `sys/resource.h`, field for field (see src/NOTES.md).
+#[repr(C)]
+struct RusageInfoV6 {
+    ri_uuid: [u8; 16],
+    ri_user_time: u64, ri_system_time: u64, ri_pkg_idle_wkups: u64, ri_interrupt_wkups: u64,
+    ri_pageins: u64, ri_wired_size: u64, ri_resident_size: u64, ri_phys_footprint: u64,
+    ri_proc_start_abstime: u64, ri_proc_exit_abstime: u64, ri_child_user_time: u64,
+    ri_child_system_time: u64, ri_child_pkg_idle_wkups: u64, ri_child_interrupt_wkups: u64,
+    ri_child_pageins: u64, ri_child_elapsed_abstime: u64, ri_diskio_bytesread: u64,
+    ri_diskio_byteswritten: u64, ri_cpu_time_qos_default: u64, ri_cpu_time_qos_maintenance: u64,
+    ri_cpu_time_qos_background: u64, ri_cpu_time_qos_utility: u64, ri_cpu_time_qos_legacy: u64,
+    ri_cpu_time_qos_user_initiated: u64, ri_cpu_time_qos_user_interactive: u64,
+    ri_billed_system_time: u64, ri_serviced_system_time: u64, ri_logical_writes: u64,
+    ri_lifetime_max_phys_footprint: u64, ri_instructions: u64, ri_cycles: u64, ri_billed_energy: u64,
+    ri_serviced_energy: u64, ri_interval_max_phys_footprint: u64, ri_runnable_time: u64, ri_flags: u64,
+    ri_user_ptime: u64, ri_system_ptime: u64, ri_pinstructions: u64, ri_pcycles: u64, ri_energy_nj: u64,
+    ri_penergy_nj: u64, ri_secure_time_in_system: u64, ri_secure_ptime_in_system: u64,
+    ri_neural_footprint: u64, ri_lifetime_max_neural_footprint: u64, ri_interval_max_neural_footprint: u64,
+    ri_reserved: [u64; 9],
+}
+const _: () = assert!(std::mem::size_of::<RusageInfoV6>() == 16 + 56 * 8); // header: uuid + 47 fields + 9 reserved
+
+/// Process-wide CPU counters (all threads) from `proc_pid_rusage(getpid(), RUSAGE_INFO_V6)`.
+#[derive(Clone, Copy, Debug, Default, PartialEq)]
+pub struct Counters {
+    pub cycles: u64,
+    pub pcycles: u64,
+    pub instructions: u64,
+    pub pinstructions: u64,
+    pub user_time: u64,
+    pub user_ptime: u64,
+}
+
+impl Counters {
+    pub fn now() -> Counters {
+        let mut ri = std::mem::MaybeUninit::<RusageInfoV6>::zeroed();
+        let rc = unsafe { proc_pid_rusage(getpid(), 6, ri.as_mut_ptr()) };
+        assert_eq!(rc, 0, "proc_pid_rusage(RUSAGE_INFO_V6) failed");
+        let ri = unsafe { ri.assume_init() };
+        Counters {
+            cycles: ri.ri_cycles,
+            pcycles: ri.ri_pcycles,
+            instructions: ri.ri_instructions,
+            pinstructions: ri.ri_pinstructions,
+            user_time: ri.ri_user_time,
+            user_ptime: ri.ri_user_ptime,
+        }
+    }
+
+    /// Counts accumulated since `before`.
+    pub fn since(self, before: Counters) -> Counters {
+        Counters {
+            cycles: self.cycles - before.cycles,
+            pcycles: self.pcycles - before.pcycles,
+            instructions: self.instructions - before.instructions,
+            pinstructions: self.pinstructions - before.pinstructions,
+            user_time: self.user_time - before.user_time,
+            user_ptime: self.user_ptime - before.user_ptime,
+        }
+    }
+
+    /// Share of cycles spent on P-cores (0 when no cycles were counted).
+    pub fn p_share(&self) -> f64 {
+        if self.cycles == 0 { 0.0 } else { self.pcycles as f64 / self.cycles as f64 }
+    }
+}
+
+/// `p_share=…` and `cycles_per_<unit>=…` lists for one cell; `units` is the work per rep (rows or distances).
+pub fn counter_fields(cs: &[Counters], units: f64, unit: &str) -> String {
+    let ps: Vec<f64> = cs.iter().map(Counters::p_share).collect();
+    let cyc: Vec<f64> = cs.iter().map(|c| c.cycles as f64 / units).collect();
+    format!("p_share={} cycles_per_{unit}={}", join(&ps), join(&cyc))
 }
 
 /// Requests QOS_CLASS_USER_INTERACTIVE (P-cores preferred, not guaranteed); returns the rc.
@@ -29,17 +105,25 @@ pub fn request_p_cores() -> i32 {
     unsafe { pthread_set_qos_class_self_np(0x21, 0) }
 }
 
-/// Doubles `passes` until `run(passes)` reports MIN_SECS (also a warm-up), then returns REPS results.
-pub fn reps<T>(mut run: impl FnMut(usize) -> (f64, T)) -> (usize, Vec<T>) {
+/// Doubles `passes` until `run(passes)` reports MIN_SECS (also a warm-up), then returns REPS results
+/// with each rep's counter deltas.
+pub fn reps<T>(mut run: impl FnMut(usize) -> (f64, T)) -> (usize, Vec<T>, Vec<Counters>) {
     let mut passes = 1;
     while run(passes).0 < MIN_SECS {
         passes *= 2;
     }
-    (passes, (0..REPS).map(|_| run(passes).1).collect())
+    let (mut out, mut cs) = (Vec::with_capacity(REPS), Vec::with_capacity(REPS));
+    for _ in 0..REPS {
+        let before = Counters::now();
+        out.push(run(passes).1);
+        cs.push(Counters::now().since(before));
+    }
+    (passes, out, cs)
 }
 
-/// ns per distance of `f(q, row)` over every d-sized row of `block` (REPS values) and the passes used.
-pub fn kernel_cell(f: Kernel, q: &[f32], block: &[f32], d: usize) -> (usize, Vec<f64>) {
+/// ns per distance of `f(q, row)` over every d-sized row of `block` (REPS values), the passes used and
+/// each rep's counters.
+pub fn kernel_cell(f: Kernel, q: &[f32], block: &[f32], d: usize) -> (usize, Vec<f64>, Vec<Counters>) {
     let (f, rows) = (black_box(f), block.len() / d);
     reps(|passes| {
         let t = Instant::now();
@@ -58,7 +142,7 @@ pub fn kernel_cell(f: Kernel, q: &[f32], block: &[f32], d: usize) -> (usize, Vec
 /// Clock marker: l2sq_scalar on a 32 KiB block at d=768 is one dependent fmadd per element, so it tracks clock.
 pub fn print_marker(data: &[f32], when: &str) {
     let d = 768;
-    let (_, ns) = kernel_cell(l2sq_scalar, &data[data.len() - d..], &data[..MARKER_FLOATS / d * d], d);
+    let (_, ns, _) = kernel_cell(l2sq_scalar, &data[data.len() - d..], &data[..MARKER_FLOATS / d * d], d);
     println!("marker {when} ns_per_dist={}", join(&ns));
 }
 
@@ -136,20 +220,35 @@ pub fn run_config(label: &str, r: &Rung, k: usize, mut search: impl FnMut(&[f32]
     let recall_q = |q: usize, found: &[u32]| recall_at_k(&r.base, r.queries.row(q), found, r.gt.row(q), k);
     let recall = (0..nq).map(|q| recall_q(q, &search(r.queries.row(q)))).sum::<f64>() / nq as f64;
     assert_eq!(recall, 1.0, "{label}: exact search must have recall 1.0");
-    let (passes, lats) = reps(|p| time_queries(&r.queries, p, &mut search));
+    let (passes, lats, cs) = reps(|p| time_queries(&r.queries, p, &mut search));
     let stat = |f: &dyn Fn(&[f64]) -> f64| join(&lats.iter().map(|l| f(l)).collect::<Vec<_>>());
     println!(
-        "{label} n={n} passes={passes} recall{k}={recall:.6} ns_per_row={} qps={} p50_us={} p99_us={}",
+        "{label} n={n} passes={passes} recall{k}={recall:.6} ns_per_row={} qps={} p50_us={} p99_us={} {}",
         stat(&|l| l.iter().sum::<f64>() / l.len() as f64 / n as f64),
         stat(&|l| l.len() as f64 * 1e9 / l.iter().sum::<f64>()),
         stat(&|l| quantile(l, 0.5) / 1e3),
         stat(&|l| quantile(l, 0.99) / 1e3),
+        counter_fields(&cs, (passes * nq * n) as f64, "row"),
     );
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn counters_are_monotonic_and_p_share_is_a_fraction() {
+        let a = Counters::now();
+        let x: f32 = (0..2_000_000).map(|i| black_box(i as f32).sqrt()).sum();
+        black_box(x);
+        let b = Counters::now();
+        for (lo, hi) in [(a.cycles, b.cycles), (a.pcycles, b.pcycles), (a.instructions, b.instructions)] {
+            assert!(hi >= lo, "counters must not go backwards");
+        }
+        let d = b.since(a);
+        assert!(d.cycles > 0 && d.instructions > 0, "work must show up in the counters: {d:?}");
+        assert!(d.pcycles <= d.cycles && (0.0..=1.0).contains(&d.p_share()));
+    }
 
     // 2-d points; query origin -> squared distances: id0 0, id1 1, id2 4, id3 4, id4 9, id5 10
     fn base() -> Vecs<f32> {
