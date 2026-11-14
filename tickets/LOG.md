@@ -32,3 +32,4 @@
 - 2026-11-13: V-13 filed (P-core share + cycles per cell via rusage v6), prioritized ahead of resuming stage 1.
 - 2026-11-14: V-13 code: rusage v6 counters (p_share, cycles per row/dist) per rep, table.py --min-pshare, per-thread clock markers; validation pending AC.
 - 2026-11-14: V-13 review fixes (Counters cut to cycles/pcycles, clock without cycles_per_dist, --min-pshare fails on lines without p_share).
+- 2026-11-13: V-13 validation on AC: p_share 1.0 vs 0.0 (P vs background); 4 threads p=1.0 at 881 ns; 5 threads time-sliced p=0.84. Marker stays; p_share + cycles reported. V-04 100K attempt 1 archived (4/31 kept).

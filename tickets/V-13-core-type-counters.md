@@ -44,3 +44,13 @@ Can every timed cell report exactly how much of it ran on performance cores, and
   - Renamed `counter_fields(cs, work_per_rep, per)`.
   - `table.py` uses `keep = None` and filters only when it is set.
 - **Architect:** apply all of the above as one commit, "V-13: review fixes", with build, clippy (all targets) and tests clean, and no timing (on battery).
+
+## Answer / Evidence (architect's first read; reviewers to check)
+Runs: `scripts/v13.sh`, all 14 power snapshots AC + LPM 0; raw in `results/V-13/`.
+- **p_share separates core types exactly.** `cal-p`: marker 807 ns median (806–833), p_share 0.998–1.000. `cal-e` (`taskpolicy -c background`): marker 1,305–7,278 ns, p_share 0.000 on every sample.
+- **4 busy threads stay on P-cores but slow down ~9%.** `t4`: every thread 881 ns median, p_share median 1.0. The P-cluster clock drops with 4 active cores (807 → 881 ns ≈ 3.50 → 3.21 GHz). The marker gate (±10%) is borderline for 4-thread cells; p_share alone wouldn't see this.
+- **5 threads are time-sliced, not pinned.** `t5`: all 5 threads ~938 ns, p_share median 0.842. The V-12 prediction "one thread at ~1200 ns" was wrong; the aggregate ≈ 0.8 was right. macOS rotates threads so each gets ~80% P time (0.8 × 881 + 0.2 × ~1,150 ≈ 935).
+- **Cycles are clock-independent within a core type, not across types.** Scalar l2sq d=768 (L1): P 2,824 cycles / 807.7 ns (= 3.50 GHz); E 3,143 cycles, ns 1,836–2,900 (E clock varies under background QoS). SIMD differs far more: NEON l2sq d=128 in L1 is 27.1 cycles on P vs 59.2 on E (2.2×), consistent with narrower SIMD on E-cores (NOT VERIFIED: microarchitecture). So cycles can correct for P-core clock changes but cannot rescue a run that landed on E-cores.
+- **V-02 10K run** (`v02_run1.txt`): markers 807/810 ns and p_share 1.0 in every cell, so the two gates agree.
+
+Decision: keep the marker as the process gate; report p_share and cycles_per_row with every cell; use `table.py --min-pshare 0.99` for single-threaded tables from now on. For V-05, report p_share per thread count instead of filtering (it is the thing being measured past 4 threads).
