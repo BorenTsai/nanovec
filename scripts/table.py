@@ -1,12 +1,10 @@
 # Median (min-max) of every comma-list metric per row key, over runs whose clock markers pass. Notes: scripts/NOTES.md.
-# Usage: python3 -I scripts/table.py [--csv] [--no-marker-gate] [--min-pshare X] [--min-ghz X] <run files>
+# Usage: python3 -I scripts/table.py [--no-marker-gate] [--min-pshare X] [--min-ghz X] <run files>
 import sys, statistics, collections
-args, csv, gate, min_pshare, min_ghz = sys.argv[1:], False, True, None, None
+args, gate, min_pshare, min_ghz = sys.argv[1:], True, None, None
 while args and args[0].startswith("--"):
     opt = args.pop(0)
-    if opt == "--csv":
-        csv = True
-    elif opt == "--no-marker-gate":
+    if opt == "--no-marker-gate":
         gate = False
     elif opt == "--min-pshare":
         min_pshare = float(args.pop(0))
@@ -23,7 +21,7 @@ for path in paths:
     lines = open(path).read().splitlines()
     marks = [statistics.median(float(x) for x in l.split("=")[1].split(",")) for l in lines if l.startswith("marker ")]
     ok = not gate or len(marks) == 2 and all(abs(m / REF_NS - 1) <= 0.10 for m in marks)
-    print(f"{'# ' if csv else ''}{path} markers_ns={[round(m, 1) for m in marks]} {'kept' if ok else 'DISCARDED'}")
+    print(f"{path} markers_ns={[round(m, 1) for m in marks]} {'kept' if ok else 'DISCARDED'}")
     if not ok:
         continue
     kept += 1
@@ -50,19 +48,17 @@ for path in paths:
             keep = [k and x >= lo for k, x in zip(keep, parsed[field])]
         for name, xs in parsed.items():
             vals[(key, name)] += xs if keep is None else [x for x, k in zip(xs, keep) if k]
-print(f"{'# ' if csv else ''}runs={len(paths)} kept={kept} discarded={len(paths) - kept}")
+print(f"runs={len(paths)} kept={kept} discarded={len(paths) - kept}")
 if reps_all:
-    print(f"{'# ' if csv else ''}min_pshare={min_pshare} min_ghz={min_ghz} reps={reps_all} "
+    print(f"min_pshare={min_pshare} min_ghz={min_ghz} reps={reps_all} "
           f"dropped_below_min_pshare={drops['p_share']} dropped_below_min_ghz={drops['ghz']} "
           f"kept_reps={reps_all - sum(drops.values())}")
 dims = {key: int(t[2:]) for key, _ in vals for t in key.split() if t.startswith("d=")}
 for (key, name), v in list(vals.items()):
     if name == "ns_per_row" and key in dims:
         vals[(key, "gb_per_s")] = [4 * dims[key] / x for x in v]
-if csv:
-    print("key,metric,n,median,min,max")
 for (key, name), v in vals.items():
     if not v:
         continue
     m, lo, hi = statistics.median(v), min(v), max(v)
-    print(f"{key},{name},{len(v)},{m:.3f},{lo:.3f},{hi:.3f}" if csv else f"{key} | {name} | n={len(v)} | {m:.3f} ({lo:.3f}-{hi:.3f})")
+    print(f"{key} | {name} | n={len(v)} | {m:.3f} ({lo:.3f}-{hi:.3f})")
