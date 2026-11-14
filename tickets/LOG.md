@@ -35,3 +35,4 @@
 - 2026-11-13: V-13 validation on AC: p_share 1.0 vs 0.0 (P vs background); 4 threads p=1.0 at 881 ns; 5 threads time-sliced p=0.84. Marker stays; p_share + cycles reported. V-04 100K attempt 1 archived (4/31 kept).
 - 2026-11-13: stage 1 resumed (same args as m1.sh): V-04 n=100000/1000000, V-05 all rungs, V-05 e100k; log results/m1_stage1b.log
 - 2026-11-14: stage 1b: V-04 100K 8/8, 1M 8/8; V-05 10K 8/8, 100K 8/8, 1M 1/40. V-05 1M: start markers ~830, end markers 1000-1120 right after 8-thread cells whose 5 reps are stable (8.0-8.2 ns/row). End marker measured post-load after-effects; bench::end now rests 10 s first. V-05 1M attempt archived, rerun.
+- 2026-11-14: V-02..V-04 answers from gated runs (V-04 100K/1M with --min-pshare 0.99); set to in-review.

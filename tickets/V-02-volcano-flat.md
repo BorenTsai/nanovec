@@ -35,6 +35,43 @@ What does the classic iterator model cost per row on a vector scan?
 ## Review
 
 ## Answer / Evidence
+### Gated results (2026-11-12, AC power, Low Power Mode off); these supersede everything below this section
+Commands: `scripts/gated.sh results/V-02 n<N>- /usr/bin/time -l target/release/engines v02 sift <N> <nq>`, with nq = 1,000 at 10K and 100K and **nq = 20 at 1M** (V-12: a 1M process must stay short to keep the clock). This binary includes the review fixes: `push_topk` inlined in both `direct` and `TopK`, and the plan wrapped in `black_box`. Tables: `results/V-02/table_{10000,100000,1000000}.txt` (+ `.csv`). Power state: `power_n*-1.txt`, AC with `lowpowermode 0` before and after.
+
+**Kept / attempted (clock-marker gate):** 10K 8/8, 100K 8/8, 1M 7/8 (`runs=` lines in the tables). The earlier stage-1 attempt under sustained heat is archived in `results/V-02/stage1-thermal/`: 10K 8/8, 100K 10/32, 1M 3/40 (`python3 -I scripts/table.py results/V-02/stage1-thermal/n<N>-*_run*.txt`). Correctness: recall@10 = 1.000000 on every line (asserted in `run_config`).
+
+Medians over kept processes × 5 reps (n = 40, 40 and 35 per cell); min–max is in the tables. Units: ns/row, QPS, µs.
+
+| rung | kernel | volcano ns/row | direct ns/row | volcano − direct | volcano QPS | direct QPS | volcano p50 / p99 | direct p50 / p99 |
+|---|---|---|---|---|---|---|---|---|
+| 10K | scalar | 99.26 | 93.14 | +6.1 | 1,007 | 1,074 | 975 / 1,165 | 928 / 971 |
+| 10K | auto | 17.43 | 12.50 | +4.9 | 5,738 | 7,999 | 169 / 199 | 124 / 137 |
+| 10K | neon | 14.14 | 10.00 | +4.1 | 7,070 | 10,001 | 140 / 156 | 99 / 111 |
+| 100K | scalar | 97.59 | 92.28 | +5.3 | 102.5 | 108.4 | 9,649 / 10,763 | 9,216 / 9,457 |
+| 100K | auto | 16.64 | 12.34 | +4.3 | 601 | 810 | 1,611 / 1,922 | 1,232 / 1,284 |
+| 100K | neon | 14.31 | 10.37 | +3.9 | 699 | 964 | 1,426 / 1,587 | 1,032 / 1,105 |
+| 1M | scalar | 97.58 | 92.59 | +5.0 | 10.25 | 10.80 | 97,561 / 101,700 | 92,389 / 94,093 |
+| 1M | auto | 18.63 | 12.63 | +6.0 | 53.7 | 79.2 | 18,113 / 19,499 | 12,637 / 13,690 |
+| 1M | neon | 14.62 | 10.68 | +3.9 | 68.4 | 93.7 | 14,392 / 16,234 | 10,542 / 11,421 |
+
+Key lines (`results/V-02/table_100000.txt`):
+```
+volcano neon n=100000 recall10=1.000000 | ns_per_row | n=40 | 14.310 (13.842-20.322)
+direct neon n=100000 recall10=1.000000 | ns_per_row | n=40 | 10.374 (10.099-13.657)
+```
+
+**Answer: what the classic iterator model costs per row.**
+- **Volcano adds ~4–6 ns per row** over a plain loop with the same kernel call and the same top-k heap: NEON +3.9–4.1, auto +4.3–6.0, scalar +5.0–6.1. That is two virtual `next()` calls plus moving a `Row` (call structure verified in `results/V-02/asm_calls.txt` and `results/V-03/asm_calls.txt`).
+- With SIMD kernels that is **26–32% of volcano's time**: NEON 4.1/14.14, 3.9/14.31, 3.9/14.62; auto 4.9/17.43, 4.3/16.64, 6.0/18.63. With the scalar kernel it is 5–6%, because ~92 ns of arithmetic per row hides it.
+- **The kernel effect is larger than the model effect.** Under volcano, scalar → NEON is 97.6 → 14.3 ns/row at 100K (6.8×). Volcano → direct with NEON is 14.3 → 10.4 (1.38×).
+- **Against V-01's raw kernel** (d = 128 gated medians in the V-01 ticket, from `results/V-01/table_g.txt`; a different process and day): NEON 7.95 ns (L1) / 10.01 ns (streaming), auto 10.03 / 10.81, scalar 90.4 / 90.6.
+  - `direct` NEON at 100K/1M (10.37 / 10.68 ns, ≈ 48–49 GB/s) is at V-01's streaming ceiling.
+  - Volcano NEON (14.3–14.6 ns, ≈ 35–36 GB/s) is not: volcano is bound by per-row overhead, not memory.
+- **Rung barely matters** (5 MB → 51 MB → 512 MB of base): every volcano cell is within 7% of its 10K value, and the largest move is auto at 1M (18.63 vs 17.43).
+- **Tail:** volcano scalar p99 is 1,165 µs vs p50 975 µs at 10K (+20%), against +5% for direct scalar. The cause is **NOT VERIFIED** (see the review-fixes entry).
+- The earlier sections below come from before the review fixes or from the battery period, and are superseded.
+
+### Earlier (superseded)
 **Correctness.** recall@10 is exactly 1.0 for volcano and direct × {scalar, auto, NEON} at 10K and 100K (1,000 queries) and at 1M (first 100 queries). The binary asserts it and prints `recall10=1.000000` on every line (`results/V-02/n*_run*.txt`). Tests: `results/V-02/tests.txt` (8/8).
 
 **SUPERSEDED, pending re-timing on AC** (the `direct` baseline then called `push_topk` out of line, which biased volcano − direct). **Per row and per query** (`results/V-02/table_10k.txt`, `table_100k.txt`). Medians over the gated processes × 5 in-process reps (n = 40 at 10K, 35 at 100K); min–max is in the tables. AC power, Low Power Mode off, QoS USER_INTERACTIVE. Both clock markers were within 10% of 830 ns for every kept process. SIFT d = 128, k = 10, `l2sq`.

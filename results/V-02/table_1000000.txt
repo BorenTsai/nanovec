@@ -1,0 +1,34 @@
+$ python3 -I scripts/table.py results/V-02/n1000000-*_run*.txt
+results/V-02/n1000000-1_run1.txt markers_ns=[833.5, 833.7] kept
+results/V-02/n1000000-1_run2.txt markers_ns=[831.3, 833.1] kept
+results/V-02/n1000000-1_run3.txt markers_ns=[834.1, 858.4] kept
+results/V-02/n1000000-1_run4.txt markers_ns=[836.2, 1203.6] DISCARDED
+results/V-02/n1000000-1_run5.txt markers_ns=[887.3, 881.4] kept
+results/V-02/n1000000-1_run6.txt markers_ns=[833.8, 831.9] kept
+results/V-02/n1000000-1_run7.txt markers_ns=[889.1, 833.1] kept
+results/V-02/n1000000-1_run8.txt markers_ns=[832.3, 865.1] kept
+runs=8 kept=7 discarded=1
+volcano scalar n=1000000 recall10=1.000000 | ns_per_row | n=35 | 97.584 (96.025-120.142)
+volcano scalar n=1000000 recall10=1.000000 | qps | n=35 | 10.248 (8.323-10.414)
+volcano scalar n=1000000 recall10=1.000000 | p50_us | n=35 | 97560.875 (96153.625-105157.542)
+volcano scalar n=1000000 recall10=1.000000 | p99_us | n=35 | 101699.541 (96754.833-561240.667)
+direct scalar n=1000000 recall10=1.000000 | ns_per_row | n=35 | 92.592 (89.823-218.449)
+direct scalar n=1000000 recall10=1.000000 | qps | n=35 | 10.800 (4.578-11.133)
+direct scalar n=1000000 recall10=1.000000 | p50_us | n=35 | 92388.833 (89791.584-104120.167)
+direct scalar n=1000000 recall10=1.000000 | p99_us | n=35 | 94093.208 (90371.250-939188.833)
+volcano auto n=1000000 recall10=1.000000 | ns_per_row | n=35 | 18.634 (16.092-79.065)
+volcano auto n=1000000 recall10=1.000000 | qps | n=35 | 53.666 (12.648-62.143)
+volcano auto n=1000000 recall10=1.000000 | p50_us | n=35 | 18113.083 (16088.666-32699.708)
+volcano auto n=1000000 recall10=1.000000 | p99_us | n=35 | 19499.291 (16171.167-707330.208)
+direct auto n=1000000 recall10=1.000000 | ns_per_row | n=35 | 12.632 (12.321-23.342)
+direct auto n=1000000 recall10=1.000000 | qps | n=35 | 79.163 (42.840-81.159)
+direct auto n=1000000 recall10=1.000000 | p50_us | n=35 | 12636.875 (12326.375-20723.583)
+direct auto n=1000000 recall10=1.000000 | p99_us | n=35 | 13690.375 (12383.750-71997.709)
+volcano neon n=1000000 recall10=1.000000 | ns_per_row | n=35 | 14.622 (13.892-17.318)
+volcano neon n=1000000 recall10=1.000000 | qps | n=35 | 68.388 (57.742-71.986)
+volcano neon n=1000000 recall10=1.000000 | p50_us | n=35 | 14391.542 (13893.833-17388.875)
+volcano neon n=1000000 recall10=1.000000 | p99_us | n=35 | 16234.333 (13950.917-26163.709)
+direct neon n=1000000 recall10=1.000000 | ns_per_row | n=35 | 10.677 (10.027-17.414)
+direct neon n=1000000 recall10=1.000000 | qps | n=35 | 93.663 (57.424-99.727)
+direct neon n=1000000 recall10=1.000000 | p50_us | n=35 | 10541.625 (10025.666-13413.792)
+direct neon n=1000000 recall10=1.000000 | p99_us | n=35 | 11420.584 (10099.291-81810.250)

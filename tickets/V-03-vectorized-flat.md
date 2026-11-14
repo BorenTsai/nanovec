@@ -1,5 +1,5 @@
 # V-03: vectorized (pull, batch at a time) engine + Flat search
-Status: in-progress | Milestone: M1 | Depends on: V-02
+Status: in-review | Milestone: M1 | Depends on: V-02
 
 ## Question
 How much faster is batch-at-a-time pull execution than volcano on the same plan, and why?
@@ -10,9 +10,9 @@ How much faster is batch-at-a-time pull execution than volcano on the same plan,
 - Batch-size sweep: 1, 16, 256, 1024, 4096, 16384, 65536. Compare against cache sizes: P-core L1d 128 KiB, L2 ~6 MiB effective (T-01). One SIFT vector is 512 B.
 
 ## Acceptance criteria
-- [ ] recall@10 = 1.0
-- [ ] Batch-size sweep at 100K and 1M, with the optimum explained using cache sizes
-- [ ] Speedup over V-02 per rung, split into kernel effect vs execution-model effect
+- [x] recall@10 = 1.0
+- [x] Batch-size sweep at 100K and 1M, with the optimum explained using cache sizes
+- [x] Speedup over V-02 per rung, split into kernel effect vs execution-model effect
 
 ## Work log
 - 2026-11-10 (untimed; the machine is on battery with Low Power Mode on):
@@ -28,3 +28,46 @@ How much faster is batch-at-a-time pull execution than volcano on the same plan,
 ## Review
 
 ## Answer / Evidence
+### Gated results (2026-11-12, AC power, Low Power Mode off)
+Commands: `scripts/gated.sh results/V-03 n<N>- /usr/bin/time -l target/release/engines v03 sift <N> <nq>`, with nq = 1,000 at 10K and 100K and **nq = 20 at 1M**. Each process runs volcano and then vectorized at every batch size, so volcano vs vectorized is **paired within a process**. Tables: `results/V-03/table_{10000,100000,1000000}.txt` (+ `.csv`). Power: `power_n*-1.txt`, AC with `lowpowermode 0`.
+
+**Kept / attempted:** 10K 8/8, 100K 6/8, 1M 5/8. recall@10 = 1.000000 on every line.
+
+ns/row, medians (n = 5 reps × kept processes):
+
+| kernel | config | 10K | 100K | 1M |
+|---|---|---|---|---|
+| scalar | volcano | 99.70 | 97.52 | 96.86 |
+| scalar | vectorized b=1 | 99.42 | 98.61 | 98.47 |
+| scalar | vectorized b=1024 | 92.99 | 92.23 | 92.34 |
+| auto | volcano | 17.18 | 16.40 | 17.13 |
+| auto | b=1 / 16 / 256 / 1024 | 17.93 / 12.23 / 11.75 / 11.75 | 17.61 / 12.31 / 12.04 / 12.01 | 17.68 / 12.31 / 11.87 / 11.86 |
+| auto | b=4096 / 16384 / 65536 | 11.68 / 11.64 / 11.62 | 12.18 / 12.21 / 12.18 | 12.00 / 11.96 / 11.83 |
+| neon | volcano | 14.70 | 14.84 | 14.84 |
+| neon | b=1 / 16 / 256 / 1024 | 16.35 / 10.67 / 10.41 / 10.38 | 17.09 / 11.84 / 11.32 / 11.31 | 16.99 / 11.30 / 11.02 / 11.22 |
+| neon | b=4096 / 16384 / 65536 | 10.34 / 10.33 / 10.33 | 11.29 / 11.24 / 11.27 | 11.13 / 11.17 / 11.12 |
+
+Key lines (`results/V-03/table_100000.txt`):
+```
+volcano neon batch=row n=100000 recall10=1.000000 | ns_per_row | n=30 | 14.844 (14.426-17.429)
+vectorized neon batch=1 n=100000 recall10=1.000000 | ns_per_row | n=30 | 17.087 (16.601-20.946)
+vectorized neon batch=1024 n=100000 recall10=1.000000 | ns_per_row | n=30 | 11.313 (11.013-12.401)
+```
+
+**Answers.**
+- **Sanity check "batch 1 ≈ volcano": partly confirmed.** The two make the same calls per row (two virtual calls plus one kernel call; `results/V-03/asm_calls.txt`).
+  - Scalar: equal within 1.7% (99.42 vs 99.70, 98.61 vs 97.52, 98.47 vs 96.86).
+  - SIMD kernels: batch 1 is **slower than volcano**. Auto is 3–7% slower (17.93 vs 17.18, 17.61 vs 16.40, 17.68 vs 17.13); NEON is 11–15% slower (16.35 vs 14.70, 17.09 vs 14.84, 16.99 vs 14.84).
+  - So per row, the batch machinery costs more than volcano's `Row` copy: a `Batch` struct, the distance-buffer `clear`/`extend`, and the `first_id + i` fold. The cause is **NOT VERIFIED**; that is my reading of the code.
+- **Speedup over volcano** (same process; best batch vs volcano):
+  - NEON 14.70 → 10.33 (1.42×) at 10K, 14.84 → 11.24 (1.32×) at 100K, 14.84 → 11.02 (1.35×) at 1M.
+  - Auto 17.18 → 11.62 (1.48×), 16.40 → 12.01 (1.37×), 17.13 → 11.83 (1.45×).
+  - Scalar volcano → batch 1024: 1.05–1.07× (99.70 → 92.99, 97.52 → 92.23, 96.86 → 92.34).
+  - PLAN §3's "vectorized should beat volcano by a large factor" is **refuted for this plan**. The gain is 1.3–1.5×, because volcano's overhead (~4–6 ns/row, V-02) sits on top of a ~10 ns/row kernel that is already near the memory ceiling.
+- **Kernel effect vs execution-model effect** (100K, same process): scalar → NEON under volcano is 97.52 → 14.84 (**6.6×, kernel**). Volcano → vectorized b=1024 with NEON is 14.84 → 11.31 (**1.31×, model**). Combined: 97.52 → 11.31 (8.6×). The 1M split is the same within a few percent: 6.5× kernel, 1.35× model at the best batch.
+- **Optimum batch size and caches: the "cache-size optimum" hypothesis is refuted.**
+  - Almost all of the gain comes by batch 16 (8 KiB of rows): NEON at 100K goes from 17.09 (b=1) to 11.84 (b=16).
+  - From 256 (128 KiB, the P-core L1d) to 65536 (32 MiB, beyond the ~6 MiB effective L2 measured in T-01) times stay flat: NEON at 100K is 11.24–11.32 for every b ≥ 256 (1M: 11.02–11.22; 10K: 10.33–10.41).
+  - No cliff appears at the L1d or L2 size because the rows are read once, sequentially (the prefetcher streams them; nothing is re-read from cache). The distance column (4 B/row, 256 KiB at b = 65536) is written and read once per batch.
+  - What batching amortizes is the per-call overhead, and that is gone by b ≈ 256.
+- **Against V-02's plain loop (cross-process caveat: different processes and runs, same day):** V-02 `direct` NEON is 10.00 / 10.37 / 10.68 ns (`results/V-02/table_*.txt`) against vectorized NEON's best of 10.33 / 11.24 / 11.02. Vectorized gets within 3–8% of the plain loop. At 100K/1M (≈ 45–46 GB/s) it is near V-01's ~50 GB/s streaming ceiling (V-01 ticket; also cross-process).
