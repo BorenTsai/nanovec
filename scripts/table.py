@@ -1,11 +1,13 @@
 # Median (min-max) of every comma-list metric per row key, over runs whose clock markers pass. Notes: scripts/NOTES.md.
-# Usage: python3 -I scripts/table.py [--csv] [--min-pshare X] [--min-ghz X] <run files>
+# Usage: python3 -I scripts/table.py [--csv] [--no-marker-gate] [--min-pshare X] [--min-ghz X] <run files>
 import sys, statistics, collections
-args, csv, min_pshare, min_ghz = sys.argv[1:], False, None, None
+args, csv, gate, min_pshare, min_ghz = sys.argv[1:], False, True, None, None
 while args and args[0].startswith("--"):
     opt = args.pop(0)
     if opt == "--csv":
         csv = True
+    elif opt == "--no-marker-gate":
+        gate = False
     elif opt == "--min-pshare":
         min_pshare = float(args.pop(0))
     elif opt == "--min-ghz":
@@ -20,7 +22,7 @@ drops = {f: 0 for f, _, _ in filters}
 for path in paths:
     lines = open(path).read().splitlines()
     marks = [statistics.median(float(x) for x in l.split("=")[1].split(",")) for l in lines if l.startswith("marker ")]
-    ok = len(marks) == 2 and all(abs(m / REF_NS - 1) <= 0.10 for m in marks)
+    ok = not gate or len(marks) == 2 and all(abs(m / REF_NS - 1) <= 0.10 for m in marks)
     print(f"{'# ' if csv else ''}{path} markers_ns={[round(m, 1) for m in marks]} {'kept' if ok else 'DISCARDED'}")
     if not ok:
         continue

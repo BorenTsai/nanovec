@@ -1,0 +1,2 @@
+$ python3 -I scripts/table.py --min-pshare 0.99 --min-ghz 3.3 results/V-05/n10000-1_run*.txt | grep -E 'runs=|threads=1 '   # single-thread cells only
+runs=8 kept=8 discarded=0

@@ -41,3 +41,4 @@
 - 2026-11-14: V-06 sweep done (all cells kept >=7/8, 0 UNDERKEPT). V-12 refined: clock drop is NEON-DRAM-specific; stream test filed.
 - 2026-11-14: reviews. Simplicity: V-02..V-04 PASS, V-06 arm PASS, V-13 + m1/gated FAIL (header comments >2 lines). Correctness: V-02..V-04 PASS, V-13 PASS, V-06 data PASS w/ gaps, V-05 1M PASS w/ disclosures. Architect decision: single-thread cells compared in cycles, ns filtered by --min-ghz; morsel cells unfiltered, ns + p_share, cycles never compared to single-thread; spawn+merge baseline added to V-05.
 - 2026-11-14: V-12 stream test: 4 × 300 s single-thread runs (512 MB neon/scalar, 16 KB neon, alternating); evidence filled, conclusion left to architect.
+- 2026-11-14: V-05 answer drafted (gated tables, T=1 filtered, tiny-n spawn+join+merge baseline 32–77 µs/query, E-clamped qualitative); in review.

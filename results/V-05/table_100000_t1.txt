@@ -1,0 +1,9 @@
+$ python3 -I scripts/table.py --min-pshare 0.99 --min-ghz 3.3 results/V-05/n100000-1_run*.txt | grep -E 'runs=|threads=1 '   # single-thread cells only
+runs=8 kept=8 discarded=0
+morsel neon threads=1 morsel=1024 n=100000 recall10=1.000000 | ns_per_row | n=1 | 10.973 (10.973-10.973)
+morsel neon threads=1 morsel=1024 n=100000 recall10=1.000000 | qps | n=1 | 911.297 (911.297-911.297)
+morsel neon threads=1 morsel=1024 n=100000 recall10=1.000000 | p50_us | n=1 | 1091.208 (1091.208-1091.208)
+morsel neon threads=1 morsel=1024 n=100000 recall10=1.000000 | p99_us | n=1 | 1189.083 (1189.083-1189.083)
+morsel neon threads=1 morsel=1024 n=100000 recall10=1.000000 | p_share | n=1 | 1.000 (1.000-1.000)
+morsel neon threads=1 morsel=1024 n=100000 recall10=1.000000 | cycles_per_row | n=1 | 36.944 (36.944-36.944)
+morsel neon threads=1 morsel=1024 n=100000 recall10=1.000000 | ghz | n=1 | 3.367 (3.367-3.367)
