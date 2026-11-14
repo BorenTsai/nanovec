@@ -1,6 +1,5 @@
 #!/bin/bash
-# Batches of 8 via bench.sh until >=5 runs pass the clock marker or 40 are attempted; refuses to reuse a prefix.
-# Prints UNDERKEPT (stdout and stderr) if fewer than 5 are kept, but exits 0 so one starved cell can't stop a long run.
+# Batches of 8 via bench.sh until >=5 runs pass the marker (or 40 tried); new prefix only; UNDERKEPT but exit 0 if <5.
 # Usage: scripts/gated.sh <dir> <tag-prefix> <cmd...>   (run from the repo root)
 set -euo pipefail
 dir=$1; pre=$2; shift 2; attempted=0; b=0; kept=0
@@ -15,7 +14,6 @@ while [ $attempted -lt 40 ] && [ "$kept" -lt 5 ]; do
   echo "$(date +%H:%M) $pre batch=$b attempted=$attempted kept=$kept"
 done
 if [ "$kept" -lt 5 ]; then
-  echo "UNDERKEPT $dir/$pre kept=$kept attempted=$attempted"
-  echo "UNDERKEPT $dir/$pre kept=$kept attempted=$attempted" >&2
+  echo "UNDERKEPT $dir/$pre kept=$kept attempted=$attempted" | tee /dev/stderr
 fi
 exit 0
