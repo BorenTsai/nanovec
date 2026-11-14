@@ -37,3 +37,4 @@
 - 2026-11-14: stage 1b: V-04 100K 8/8, 1M 8/8; V-05 10K 8/8, 100K 8/8, 1M 1/40. V-05 1M: start markers ~830, end markers 1000-1120 right after 8-thread cells whose 5 reps are stable (8.0-8.2 ns/row). End marker measured post-load after-effects; bench::end now rests 10 s first. V-05 1M attempt archived, rerun.
 - 2026-11-14: V-02..V-04 answers from gated runs (V-04 100K/1M with --min-pshare 0.99); set to in-review.
 - 2026-11-14: V-02..V-04 review fixes: table.py --min-ghz + ghz metric (policy --min-pshare 0.99 --min-ghz 3.3 in CLAUDE.md); V-04 recomputed (1M anomaly = clock, push vs pull in cycles); V-02 superseded files deleted; caveats on V-02/V-03.
+- 2026-11-14: V-02..V-04 review fixes in af5984b (--min-ghz; V-04 1M keeps 134/720 reps). Architect hold: 1M clock drop may be self-heating from DRAM streaming; V-12 streaming trace queued after V-06.
