@@ -1,5 +1,5 @@
 # V-03: vectorized (pull, batch at a time) engine + Flat search
-Status: closed | Milestone: M1 | Depends on: V-02
+Status: done | Milestone: M1 | Depends on: V-02
 
 ## Question
 How much faster is batch-at-a-time pull execution than volcano on the same plan, and why?

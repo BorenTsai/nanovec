@@ -1,5 +1,5 @@
 # V-02: volcano (pull, one row at a time) engine + Flat search
-Status: closed | Milestone: M1 | Depends on: V-01
+Status: done | Milestone: M1 | Depends on: V-01
 
 ## Question
 What does the classic iterator model cost per row on a vector scan?

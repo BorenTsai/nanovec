@@ -49,3 +49,4 @@
 - 2026-11-14: M1 closed: V-02..V-06, V-12, V-13 PASS from both reviewers (final confirmation round). M1 checkpoint with user next.
 - 2026-11-24: M2 started. M1 carry-over added to V-07..V-11 (cycles, burst vs sustained, build timing). V-07 in-progress.
 - 2026-11-24: V-07 code: IVF-Flat (k-means, reordered contiguous lists), tests, run_config_approx, ivf binary; awaiting code review before timing.
+- 2026-11-24: V-14 filed (access-pattern control: contiguous / random independent / dependent; predictions written first). Queued after V-07 timing. M1 ticket status 'closed' -> 'done' per README.

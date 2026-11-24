@@ -1,5 +1,5 @@
 # V-12: P-core clock under sustained load (fanless M2 Air)
-Status: closed | Milestone: M1 | Depends on: V-01
+Status: done | Milestone: M1 | Depends on: V-01
 
 ## Question
 Stage 1 lost the 1M rung: 37 of 40 runs drifted from the 830 ns marker to plateaus near 1176, 1280 and 1657 ns. How fast does a core slow down under sustained load, and how long does it take to recover? The answer sets how long a timed process can run and how long to rest between runs.
