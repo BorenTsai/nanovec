@@ -25,7 +25,18 @@ How much exact-scan work does partitioning remove, and what recall does it cost?
 - Recall loss comes from queries near partition boundaries; it falls as nprobe grows. List-size skew (k-means imbalance) sets the p99.
 
 ## Acceptance criteria
-- [ ] Test: with nprobe = nlist, results equal brute force (ids, ties broken like `data::topk`)
-- [ ] Test: k-means on hand-made clusters recovers them
+- [x] Test: with nprobe = nlist, results equal brute force (ids, ties broken like `data::topk`)
+- [x] Test: k-means on hand-made clusters recovers them
 - [ ] Recall/QPS table per (rung, nlist, nprobe) in `results/V-07/`, gated runs
 - [ ] Answer: ns per scanned vector vs V-01; recall vs nprobe; where IVF beats Flat (Flat from V-06) at recall ≥ 0.9, 0.95, 0.99
+
+## Work log
+- 2026-11-24 (code, untimed; for code review before any timing):
+  - **Index.** `src/ivf.rs`: `kmeans` and `Ivf::{build, probes, search, list_len, bytes}`; notes in `src/NOTES.md`. `data::splitmix64` was factored out of `data::synthetic`; synthetic output is unchanged, since it is the same stream and the same `>> 57`.
+  - **Tests.**
+    - `all_lists_probed_equals_brute_force`: 300 integer points with many ties, nlist ∈ {1, 3, 17}, k ∈ {1, 10, 300}. Ids equal `data::topk` and the scan covers all 300.
+    - `kmeans_recovers_hand_made_clusters`: 4 blobs at the corners of a 1000-side square, radius ≤ 4. Each centroid lands within 5 of a distinct corner.
+    - 17/17 tests pass; build and clippy (all targets) are clean.
+  - **Harness.** `bench::run_config` and the new `bench::run_config_approx(label, r, k, scanned, search)` share one private `measure`. The exact variant asserts recall = 1.0; the approximate one returns recall and prints `ns_per_scanned` / `cycles_per_scanned`. The exact line format is unchanged. `table.py` derives `ghz` for `cycles_per_scanned` too.
+  - **Binary.** `src/bin/ivf.rs <n> <nq>`: SIFT, NEON, k = 10. nlist ∈ {√n/4, √n, 4√n} rounded, with sample = min(64·nlist, n) and 10 iterations, seed 7. Each build prints `build_s`, `index_bytes`, list min/median/max, and the clock marker before and after; that line is not a timed cell and is reported as sustained. Then nprobe ∈ {1, 2, …, 128} ≤ nlist, each a `run_config_approx` cell.
+  - **Pending, after code review:** gated runs 10K → 100K (check peak RSS) → 1M on AC: `scripts/gated.sh results/V-07 n<N>- /usr/bin/time -l target/release/ivf <N> 1000`.

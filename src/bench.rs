@@ -122,10 +122,13 @@ pub fn kernel_cell(f: Kernel, q: &[f32], block: &[f32], d: usize) -> (usize, Vec
 }
 
 /// Clock marker: l2sq_scalar on a 32 KiB block at d=768 is one dependent fmadd per element, so it tracks clock.
-pub fn print_marker(data: &[f32], when: &str) {
+pub fn marker_ns(data: &[f32]) -> Vec<f64> {
     let d = 768;
-    let (_, ns, _) = kernel_cell(l2sq_scalar, &data[data.len() - d..], &data[..MARKER_FLOATS / d * d], d);
-    println!("marker {when} ns_per_dist={}", join(&ns));
+    kernel_cell(l2sq_scalar, &data[data.len() - d..], &data[..MARKER_FLOATS / d * d], d).1
+}
+
+pub fn print_marker(data: &[f32], when: &str) {
+    println!("marker {when} ns_per_dist={}", join(&marker_ns(data)));
 }
 
 pub fn join(xs: &[f64]) -> String {
@@ -199,21 +202,33 @@ pub fn end(r: &Rung) {
 }
 
 /// Measures one exact-search config: asserts recall@k = 1.0, then REPS timed reps; prints one line.
-pub fn run_config(label: &str, r: &Rung, k: usize, mut search: impl FnMut(&[f32]) -> Vec<u32>) {
-    let (n, nq) = (r.base.n(), r.queries.n());
+pub fn run_config(label: &str, r: &Rung, k: usize, search: impl FnMut(&[f32]) -> Vec<u32>) {
+    let recall = measure(label, r, k, r.base.n() as f64, "row", search);
+    assert_eq!(recall, 1.0, "{label}: exact search must have recall 1.0");
+}
+
+/// Measures one approximate config that scans `scanned` vectors per query on average; returns recall@k.
+pub fn run_config_approx(label: &str, r: &Rung, k: usize, scanned: f64, search: impl FnMut(&[f32]) -> Vec<u32>) -> f64 {
+    measure(label, r, k, scanned, "scanned", search)
+}
+
+/// Mean recall@k over all queries, then REPS timed reps; per-`per` costs use `work` units per query.
+fn measure(label: &str, r: &Rung, k: usize, work: f64, per: &str, mut search: impl FnMut(&[f32]) -> Vec<u32>) -> f64 {
+    let nq = r.queries.n();
     let recall_q = |q: usize, found: &[u32]| recall_at_k(&r.base, r.queries.row(q), found, r.gt.row(q), k);
     let recall = (0..nq).map(|q| recall_q(q, &search(r.queries.row(q)))).sum::<f64>() / nq as f64;
-    assert_eq!(recall, 1.0, "{label}: exact search must have recall 1.0");
     let (passes, lats, cs) = reps(|p| time_queries(&r.queries, p, &mut search));
     let stat = |f: &dyn Fn(&[f64]) -> f64| join(&lats.iter().map(|l| f(l)).collect::<Vec<_>>());
     println!(
-        "{label} n={n} passes={passes} recall{k}={recall:.6} ns_per_row={} qps={} p50_us={} p99_us={} {}",
-        stat(&|l| l.iter().sum::<f64>() / l.len() as f64 / n as f64),
+        "{label} n={} passes={passes} recall{k}={recall:.6} ns_per_{per}={} qps={} p50_us={} p99_us={} {}",
+        r.base.n(),
+        stat(&|l| l.iter().sum::<f64>() / l.len() as f64 / work),
         stat(&|l| l.len() as f64 * 1e9 / l.iter().sum::<f64>()),
         stat(&|l| quantile(l, 0.5) / 1e3),
         stat(&|l| quantile(l, 0.99) / 1e3),
-        counter_fields(&cs, (passes * nq * n) as f64, "row"),
+        counter_fields(&cs, passes as f64 * nq as f64 * work, per),
     );
+    recall
 }
 
 #[cfg(test)]
