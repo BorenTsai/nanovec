@@ -16,6 +16,9 @@ How much memory can compression save, what recall ceiling does it impose, and wh
 - PQ alone has a recall ceiling well below 1.0; re-ranking recovers it at a cost of R random reads into the base (DRAM-latency rung, ~114 ns each when cold, T-01).
 - ADC scanning is table-lookup bound, not FMA bound, so it will **not** get V-01's SIMD speedup unless codes are laid out for SIMD lookup (e.g. 4-bit fast-scan). Measure first; build fast-scan only if earned.
 
+## M1 carry-over (architect, 2026-11-24)
+- Compare in cycles (per distance / per query) alongside ns; single-thread ns is burst (`--min-ghz 3.3`); any QPS used for a capacity claim needs a ≥60 s sustained run (V-12). Multi-thread cells: unfiltered ns + p_share. Build times are sustained, unfiltered.
+
 ## Acceptance criteria
 - [ ] Test: with m = d (1-dim subspaces) and 256 ≥ distinct values per dim on a tiny integer set, ADC distances are exact
 - [ ] Recall/memory/QPS table in `results/V-08/`

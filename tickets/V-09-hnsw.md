@@ -15,6 +15,9 @@ How fast is a graph index in RAM, and what does its access pattern look like? Th
 - Per distance it is slower than a scan: each expansion reads ~M scattered vectors, so ns per distance sits between V-01's L1 cost and the DRAM-latency rung, not at the streaming rung.
 - Dependent chain length (not distance count) predicts latency on slower tiers (Chapter 8's table; tested for real in M4).
 
+## M1 carry-over (architect, 2026-11-24)
+- Compare in cycles (per distance / per query) alongside ns; single-thread ns is burst (`--min-ghz 3.3`); any QPS used for a capacity claim needs a ≥60 s sustained run (V-12). Multi-thread cells: unfiltered ns + p_share. Build times are sustained, unfiltered.
+
 ## Acceptance criteria
 - [ ] Test: on a small set with ef ≥ n, results equal brute force
 - [ ] Test: graph invariants (degree ≤ cap, every node reachable from the entry point on layer 0)

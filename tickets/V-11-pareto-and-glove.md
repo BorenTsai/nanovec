@@ -10,6 +10,9 @@ Which index wins at which recall target, on two datasets with different difficul
 - Build time, index bytes and peak RSS vs n (100K → 1M): Track B2.
 - **Reference check:** one established library (candidate: `hnsw_rs` or `usearch`) built in a separate throwaway crate under `refcheck/`, so nanovec stays dependency-free. Same data, comparable parameters; we compare curve shape and rough position only, never use it as a building block.
 
+## M1 carry-over (architect, 2026-11-24)
+- Compare in cycles (per distance / per query) alongside ns; single-thread ns is burst (`--min-ghz 3.3`); any QPS used for a capacity claim needs a ≥60 s sustained run (V-12). Multi-thread cells: unfiltered ns + p_share. Build times are sustained, unfiltered.
+
 ## Acceptance criteria
 - [ ] Curves (CSV + table) for both datasets in `results/V-11/`; disk use for GloVe recorded
 - [ ] Reference library within a stated factor of our HNSW at equal recall, or the gap explained

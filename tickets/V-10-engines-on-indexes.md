@@ -15,6 +15,9 @@ Does the execution-model result from M1 carry over to real indexes? In particula
 - HNSW gains little from batching because each batch is only M rows and the next batch depends on this one; prefetching the neighbours helps more than batching does.
 - The random/streamed ratio is ~10× at d=128 in DRAM.
 
+## M1 carry-over (architect, 2026-11-24)
+- Compare in cycles (per distance / per query) alongside ns; single-thread ns is burst (`--min-ghz 3.3`); any QPS used for a capacity claim needs a ≥60 s sustained run (V-12). Multi-thread cells: unfiltered ns + p_share. Build times are sustained, unfiltered.
+
 ## Acceptance criteria
 - [ ] Results identical between the engine variants (tests)
 - [ ] Tables in `results/V-10/`; random-vs-streamed table with gated runs

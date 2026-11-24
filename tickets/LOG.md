@@ -47,3 +47,4 @@
 - 2026-11-14: V-12 conclusion revised per correctness review (trigger = cumulative high-power work incl. multi-core, ns +38% not -28%, rests NOT VERIFIED).
 - 2026-11-14: Final M1 fixes: stream.rs auto arm removed; table.py --csv removed; v06-summary helpers (summary.csv unchanged); V-05 policy (no --min-ghz on spawning cells, ghz/T exception); V-06 burst vs sustained, 2-thread ceiling, review bullet moved.
 - 2026-11-14: M1 closed: V-02..V-06, V-12, V-13 PASS from both reviewers (final confirmation round). M1 checkpoint with user next.
+- 2026-11-24: M2 started. M1 carry-over added to V-07..V-11 (cycles, burst vs sustained, build timing). V-07 in-progress.
