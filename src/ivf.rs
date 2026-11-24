@@ -109,11 +109,16 @@ impl Ivf {
         cd.into_iter().map(|(_, c)| c).collect()
     }
 
-    /// Top-k ids (ties by lower id) over the `nprobe` nearest lists, and the number of vectors scanned.
-    pub fn search(&self, q: &[f32], kernel: Kernel, k: usize, nprobe: usize) -> (Vec<u32>, usize) {
+    /// List rows a query scans at `nprobe` (the sum of its probed list lengths).
+    pub fn scanned(&self, q: &[f32], kernel: Kernel, nprobe: usize) -> usize {
+        self.probes(q, kernel, nprobe).iter().map(|&l| self.list_len(l)).sum()
+    }
+
+    /// Top-k ids (ties by lower id) over the `nprobe` nearest lists.
+    pub fn search(&self, q: &[f32], kernel: Kernel, k: usize, nprobe: usize) -> Vec<u32> {
         assert_eq!(q.len(), self.centroids.dim, "query dimension must match the index");
         let d = q.len();
-        let (mut heap, mut dist, mut scanned) = (BinaryHeap::with_capacity(k + 1), Vec::with_capacity(BATCH), 0);
+        let (mut heap, mut dist) = (BinaryHeap::with_capacity(k + 1), Vec::with_capacity(BATCH));
         for l in self.probes(q, kernel, nprobe) {
             let (lo, hi) = (self.offsets[l], self.offsets[l + 1]);
             for s in (lo..hi).step_by(BATCH) {
@@ -124,9 +129,8 @@ impl Ivf {
                     push_topk(&mut heap, k, Cand(x, self.ids[s + i], ()));
                 }
             }
-            scanned += hi - lo;
         }
-        (heap.into_sorted_vec().into_iter().map(|c| c.1).collect(), scanned)
+        heap.into_sorted_vec().into_iter().map(|c| c.1).collect()
     }
 }
 
@@ -146,8 +150,8 @@ mod tests {
             for q in 0..6 {
                 let query: Vec<f32> = (0..4).map(|j| ((q * 5 + j * 3) % 7) as f32).collect();
                 for k in [1, 10, 300] {
-                    let (got, scanned) = idx.search(&query, l2sq_neon, k, nlist);
-                    assert_eq!((got, scanned), (topk(&base, &query, k), 300), "nlist={nlist} k={k}");
+                    assert_eq!(idx.search(&query, l2sq_neon, k, nlist), topk(&base, &query, k), "nlist={nlist} k={k}");
+                    assert_eq!(idx.scanned(&query, l2sq_neon, nlist), 300);
                 }
             }
         }

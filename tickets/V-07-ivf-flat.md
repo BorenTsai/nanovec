@@ -39,4 +39,11 @@ How much exact-scan work does partitioning remove, and what recall does it cost?
     - 17/17 tests pass; build and clippy (all targets) are clean.
   - **Harness.** `bench::run_config` and the new `bench::run_config_approx(label, r, k, scanned, search)` share one private `measure`. The exact variant asserts recall = 1.0; the approximate one returns recall and prints `ns_per_scanned` / `cycles_per_scanned`. The exact line format is unchanged. `table.py` derives `ghz` for `cycles_per_scanned` too.
   - **Binary.** `src/bin/ivf.rs <n> <nq>`: SIFT, NEON, k = 10. nlist ∈ {√n/4, √n, 4√n} rounded, with sample = min(64·nlist, n) and 10 iterations, seed 7. Each build prints `build_s`, `index_bytes`, list min/median/max, and the clock marker before and after; that line is not a timed cell and is reported as sustained. Then nprobe ∈ {1, 2, …, 128} ≤ nlist, each a `run_config_approx` cell.
-  - **Pending, after code review:** gated runs 10K → 100K (check peak RSS) → 1M on AC: `scripts/gated.sh results/V-07 n<N>- /usr/bin/time -l target/release/ivf <N> 1000`.
+- 2026-11-24 (code-review fixes):
+  - `table.py` skips `build ` lines (build_s is never pooled); `scripts/v07-build.py` summarizes them per nlist.
+  - The cost denominator is now **touched = list rows scanned + nlist centroid distances** (`ns_per_touched` / `cycles_per_touched`), with `scanned_per_query` and `nlist` as separate label columns.
+  - `Ivf::scanned()` is the only place scanned rows are counted (`search` returns ids only).
+  - `centroids_per_query` was dropped, and the binary now takes `ivf sift <n> <nq>` like `engines`.
+  - **Control cell in the same process:** `control vectorized neon batch=1024` (cycles/row) vs `control ivf neon nlist=1 nprobe=1` (cycles/touched, n + 1). The bounds-checked id load stays: an unsafe `get_unchecked` variant made no difference in an unsaved 10K smoke run (35.6–35.7 cycles/touched both ways, against 35.3–35.4 cycles/row for vectorized). The gated control cells below are the evidence.
+  - **Declined (architect):** replacing `probes()` with `data::topk`, because it would lose the kernel choice for up to 4,000 centroid distances per query.
+  - 17/17 tests pass; build and clippy (all targets) are clean.

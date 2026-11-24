@@ -28,11 +28,11 @@ for path in paths:
     for line in lines:
         toks = line.split()
         lists = [t for t in toks if "=" in t and "," in t]
-        if not lists or line.startswith("marker "):
+        if not lists or line.startswith(("marker ", "build ")):
             continue
         key = " ".join(t for t in toks if t not in lists and not t.startswith("passes="))
         parsed = {t.split("=")[0]: [float(x) for x in t.split("=")[1].split(",")] for t in lists}
-        per = next((u for u in ("row", "dist", "scanned") if f"cycles_per_{u}" in parsed), None)
+        per = next((u for u in ("row", "dist", "touched") if f"cycles_per_{u}" in parsed), None)
         if per:
             parsed["ghz"] = [c / ns for c, ns in zip(parsed[f"cycles_per_{per}"], parsed[f"ns_per_{per}"])]
         keep = None

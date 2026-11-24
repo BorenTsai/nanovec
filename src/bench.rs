@@ -207,9 +207,10 @@ pub fn run_config(label: &str, r: &Rung, k: usize, search: impl FnMut(&[f32]) ->
     assert_eq!(recall, 1.0, "{label}: exact search must have recall 1.0");
 }
 
-/// Measures one approximate config that scans `scanned` vectors per query on average; returns recall@k.
-pub fn run_config_approx(label: &str, r: &Rung, k: usize, scanned: f64, search: impl FnMut(&[f32]) -> Vec<u32>) -> f64 {
-    measure(label, r, k, scanned, "scanned", search)
+/// Measures one approximate config that touches `touched` vectors per query on average (every vector a
+/// distance is computed for, e.g. centroids + list rows); returns recall@k.
+pub fn run_config_approx(label: &str, r: &Rung, k: usize, touched: f64, search: impl FnMut(&[f32]) -> Vec<u32>) -> f64 {
+    measure(label, r, k, touched, "touched", search)
 }
 
 /// Mean recall@k over all queries, then REPS timed reps; per-`per` costs use `work` units per query.
