@@ -39,7 +39,7 @@ Ways it could be wrong, each worth a finding:
 Compare in cycles alongside ns. Single-thread ns is burst. The dependent pattern is low-power work, so it may hold full clock longer; report GHz per cell.
 
 ## Acceptance criteria
-- [ ] Test: all three patterns over the same row set with the scalar kernel return the same sum of distances for patterns 1 and 2. For pattern 3, a reference loop gives an identical sequence of row ids.
+- [ ] Test: on integer data, patterns 1 and 2 give the same f64 sum of distances (exact, because every distance is an integer). Pattern 3's row-id sequence equals a plain reference loop's.
 - [ ] Gated tables in `results/V-14/` (100K, then 1M SIFT; 250K d=768)
 - [ ] Answer: each prediction marked held / missed by how much, with the cause where the data shows it. In one line, what this implies for HNSW (V-09) and for slower tiers (M4).
 
