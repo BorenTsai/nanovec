@@ -1,6 +1,6 @@
 //! IVF-Flat: k-means centroids and posting lists stored as reordered contiguous copies of the vectors.
 //! Search probes the `nprobe` nearest lists with a batched kernel scan. Notes: src/NOTES.md.
-use crate::data::{splitmix64, Vecs};
+use crate::data::{sample_ids, Vecs};
 use crate::exec::volcano::{push_topk, Cand};
 use crate::kernels::Kernel;
 use std::collections::BinaryHeap;
@@ -25,17 +25,6 @@ fn nearest(cs: &Vecs<f32>, v: &[f32], kernel: Kernel) -> usize {
         }
     }
     best.1
-}
-
-/// First `s` indices of a seeded shuffle of 0..n (partial Fisher-Yates).
-fn sample_ids(n: usize, s: usize, seed: u64) -> Vec<usize> {
-    let (mut idx, mut x): (Vec<usize>, u64) = ((0..n).collect(), seed);
-    for i in 0..s.min(n) {
-        let j = i + (splitmix64(&mut x) % (n - i) as u64) as usize;
-        idx.swap(i, j);
-    }
-    idx.truncate(s.min(n));
-    idx
 }
 
 /// Lloyd's k-means on `sample`: seeded init from `nlist` sample rows, `iters` rounds; empty clusters keep their centroid.

@@ -1,5 +1,5 @@
 # V-14: same scan, three access patterns (where vectorization stops mattering)
-Status: todo | Milestone: M2 | Depends on: V-06, before V-09
+Status: in-progress | Milestone: M2 | Depends on: V-06, before V-09
 
 ## Question
 M1 found "SIMD and batching win" for a contiguous scan. Is that a property of the *access pattern*, not of vector search? Predict, from numbers already measured, how much SIMD and batching still buy when rows are visited in random order, and when each row's address depends on the previous row's result (a graph walk). This explains HNSW (V-09) before we build it.
@@ -39,9 +39,18 @@ Ways it could be wrong, each worth a finding:
 Compare in cycles alongside ns. Single-thread ns is burst. The dependent pattern is low-power work, so it may hold full clock longer; report GHz per cell.
 
 ## Acceptance criteria
-- [ ] Test: on integer data, patterns 1 and 2 give the same f64 sum of distances (exact, because every distance is an integer). Pattern 3's row-id sequence equals a plain reference loop's.
+- [x] Test: on integer data, patterns 1 and 2 give the same f64 sum of distances (exact, because every distance is an integer). Pattern 3's row-id sequence equals a plain reference loop's.
 - [ ] Gated tables in `results/V-14/` (100K, then 1M SIFT; 250K d=768)
 - [ ] Answer: each prediction marked held / missed by how much, with the cause where the data shows it. In one line, what this implies for HNSW (V-09) and for slower tiers (M4).
 
 ## Work log
 - 2026-11-24: filed by the architect at the user's request, as a deliberate counterpoint to M1's "vectorize everything".
+- 2026-11-25 (code, untimed; for review before any timing):
+  - **Code.** `src/access.rs` holds `contiguous`, `random`, `dependent` and `next_row`; notes are in `src/NOTES.md`. `src/bin/access.rs` takes `access sift <n>` or `access syn <n> <dim>`: one query, single thread, {scalar, NEON} × {contiguous b=1, contiguous b=1024, random b=1, random b=1024, dependent}. Each cell is `bench::reps` (≥100 ms × 5) and prints `ns_per_row`, `p_share` and `cycles_per_row`; `d=` in the key lets `table.py` derive GB/s.
+  - **Shared helper.** `data::sample_ids` (moved from `ivf.rs`) gives the seeded permutation. `results/V-07/rebuild_check.txt` shows ivf's deterministic output is unchanged by the move.
+  - **Tests.**
+    - `contiguous_and_random_sum_exactly_the_same`: integer data, scalar and NEON, batch 1 and 1024.
+    - `dependent_walk_matches_a_plain_reference_loop`: same sum and last row as a plain loop, and at least 300 distinct rows visited in 1000 steps over 500 rows.
+    - 19/19 tests pass; build and clippy (all targets) are clean.
+  - **Deviation, needs an architect decision.** The ticket's `next = splitmix64(row ^ dist.to_bits()) % n` is a fixed map of `row` when the query is fixed, so the walk cycles after ~√(πn/2) rows: ~1,250 at 1M, which is cache-resident. The test caught it (≈30 distinct rows at n = 500). `next_row` now also mixes in the step index, so the address still depends on the distance but the rows visited are ~uniform. The Predictions table is untouched.
+  - **Smoke run** (unsaved, on battery, not evidence): the binary runs every cell at 10K.

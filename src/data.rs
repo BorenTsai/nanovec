@@ -113,6 +113,17 @@ pub fn synthetic(n: usize, dim: usize, seed: u64) -> Vecs<f32> {
     Vecs { dim, data }
 }
 
+/// First `s` indices of a seeded shuffle of 0..n (partial Fisher-Yates over a splitmix64 stream).
+pub fn sample_ids(n: usize, s: usize, seed: u64) -> Vec<usize> {
+    let (mut idx, mut x): (Vec<usize>, u64) = ((0..n).collect(), seed);
+    for i in 0..s.min(n) {
+        let j = i + (splitmix64(&mut x) % (n - i) as u64) as usize;
+        idx.swap(i, j);
+    }
+    idx.truncate(s.min(n));
+    idx
+}
+
 /// Next value of a splitmix64 stream with state `x`.
 pub fn splitmix64(x: &mut u64) -> u64 {
     *x = x.wrapping_add(0x9E37_79B9_7F4A_7C15);
