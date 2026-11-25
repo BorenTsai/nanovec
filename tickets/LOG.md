@@ -52,3 +52,5 @@
 - 2026-11-24: V-14 filed (access-pattern control: contiguous / random independent / dependent; predictions written first). Queued after V-07 timing. M1 ticket status 'closed' -> 'done' per README.
 - 2026-11-24: V-07 10K (5/8) and 100K (8/8) gated; 1M blocked (battery).
 - 2026-11-25: V-14 code (access patterns, tests); next_row mixes the step index (fixed-map walk would cycle in ~√n rows) — architect to confirm; awaiting review before timing.
+2026-11-25 V-14 code committed f073ff8 (untimed); architect accepts step-index mixing in next_row; sent to reviewers
+2026-11-25 V-07 1M gated run started (AC, LPM 0)
