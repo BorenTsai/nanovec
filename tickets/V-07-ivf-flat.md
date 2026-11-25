@@ -47,3 +47,14 @@ How much exact-scan work does partitioning remove, and what recall does it cost?
   - **Control cell in the same process:** `control vectorized neon batch=1024` (cycles/row) vs `control ivf neon nlist=1 nprobe=1` (cycles/touched, n + 1). The bounds-checked id load stays: an unsafe `get_unchecked` variant made no difference in an unsaved 10K smoke run (35.6–35.7 cycles/touched both ways, against 35.3–35.4 cycles/row for vectorized). The gated control cells below are the evidence.
   - **Declined (architect):** replacing `probes()` with `data::topk`, because it would lose the kernel choice for up to 4,000 centroid distances per query.
   - 17/17 tests pass; build and clippy (all targets) are clean.
+- 2026-11-24 (gated timing, binary built at efa1171, 16:32:09):
+  - **Source vs binary.** All 10K and 100K runs started after that build. A later source-only edit (moving `sample_ids` from `ivf.rs` to `data.rs` for V-14) was **not rebuilt**, so these runs measured efa1171 exactly. The V-14 code is uncommitted and stays out of the V-07 binary until V-07 timing is done.
+  - **10K:** `scripts/gated.sh results/V-07 n10000- /usr/bin/time -l target/release/ivf sift 10000 1000`, kept 5/8 (3 end markers at 1,055–1,403 ns). Power: AC, `lowpowermode 0`.
+    - Tables: `table_10000.txt` (`--min-pshare 0.99 --min-ghz 3.3`, burst ns: 446 of 550 reps kept) and `table_10000_cycles.txt` (`--min-pshare 0.99`, cycles). Build: `build_10000.txt`.
+    - Control: vectorized 35.33 vs IVF nlist = 1 35.60 cycles per row/touched (+0.8%).
+  - **100K:** same command with 100000, kept 8/8, AC. Peak RSS 155–172 MB (`maximum resident set size` in `n100000-1_run*.txt`), for a 51 MB base + 51 MB copy.
+    - The clock filter drops 811 of 1,000 reps, so ns comes from few reps; compare in cycles (`table_100000_cycles.txt`). Burst ns: `table_100000.txt`.
+    - Control: vectorized 36.92 vs IVF nlist = 1 35.80 cycles (−3%).
+    - Build (`build_100000.txt`, sustained, ungated): nlist 79 / 316 / 1265 take 0.12 / 1.49 / 17.3 s median.
+  - **Projected 1M RSS:** ~1.2 GB (512 MB base + 512 MB copy + 131 MB training sample at nlist 4000). Fine for 16 GB.
+  - **1M: blocked.** At 21:28 `bench.sh` refused to start because the machine is on battery (`stopping n1000000-1 before run 1`); the empty power file was deleted. To run on AC: `scripts/gated.sh results/V-07 n1000000- /usr/bin/time -l target/release/ivf sift 1000000 1000`.

@@ -1,0 +1,4 @@
+$ python3 -I scripts/v07-build.py results/V-07/n10000-*_run*.txt   # all 8 runs (build is not gated)
+nlist=25 runs=8 sample=1600 iters=10 build_s median=0.01 (min 0.01 max 0.01) index_bytes=5173008 lists min/median/max=216/330/820 marker_before_ns=831.3 marker_after_ns=833.2
+nlist=100 runs=8 sample=6400 iters=10 build_s median=0.07 (min 0.07 max 0.15) index_bytes=5212008 lists min/median/max=10/94/281 marker_before_ns=832.8 marker_after_ns=843.1
+nlist=400 runs=8 sample=10000 iters=10 build_s median=0.53 (min 0.52 max 0.57) index_bytes=5368008 lists min/median/max=1/23/83 marker_before_ns=850.8 marker_after_ns=836.4

@@ -1,0 +1,4 @@
+$ python3 -I scripts/v07-build.py results/V-07/n100000-*_run*.txt
+nlist=79 runs=8 sample=5056 iters=10 build_s median=0.12 (min 0.11 max 0.15) index_bytes=51641088 lists min/median/max=113/1262/2989 marker_before_ns=943.0 marker_after_ns=851.7
+nlist=316 runs=8 sample=20224 iters=10 build_s median=1.49 (min 1.19 max 1.69) index_bytes=51764328 lists min/median/max=35/302/971 marker_before_ns=948.2 marker_after_ns=909.5
+nlist=1265 runs=8 sample=80960 iters=10 build_s median=17.31 (min 16.13 max 22.49) index_bytes=52257808 lists min/median/max=1/75/314 marker_before_ns=936.5 marker_after_ns=899.2
