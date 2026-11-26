@@ -47,3 +47,6 @@ How fast is a graph index in RAM, and what does its access pattern look like? Th
   - **Projected memory at 1M.** Adjacency ≈ 95 MB (M = 8), 150 MB (16), 280 MB (32), from 10K × 100, layer 0 dominating at 2M·4 B per node. One graph is alive at a time, so peak RSS ≈ 512 MB base + ≤ 280 MB adjacency + ~10 MB ≈ 0.8 GB. Check at 100K first.
 - **Architect decision (2026-11-25): keep pruned connections, accepted.** This is the paper's `keepPrunedConnections` option. Without it the reachability test fails at M=4. hnswlib's default differs, so recall is not compared against hnswlib numbers.
 - **The 1M plan stays open until 100K build times are measured.** The untimed projection (2.4–3.6 h for 3 values of M × 5 processes) is over budget, so the user decides between options: fewer values of M at 1M, fewer gated processes for the build cell only, or graph save/load.
+- **Architect decision (2026-11-25, from the code review): a new node selects M neighbours on every layer** (paper Alg. 1). 2M on layer 0 is only the shrink cap. That makes it standard apart from keepPruned, the one documented deviation.
+- In the Answer, "chain" means the whole path (greedy steps on the upper layers plus layer-0 pops).
+- Peak RSS is reported next to the visited scratch (4n B). The per-layer `slot` map (4n B per layer) is accepted as is: smaller is not earned yet.

@@ -68,3 +68,5 @@
 2026-11-25 V-09 started (code only)
 - 2026-11-25: V-09 code: HNSW (flat per-layer adjacency, heuristic + keepPruned fill, hop/dist counters), 2 tests, hnsw binary; untimed 10K build 0.76/1.38/3.66 s; 1M build projected over the 2 h budget.
 2026-11-25 V-09 code committed c47d25e (untimed); keepPrunedConnections accepted; 1M plan pending 100K build times; sent to reviewers
+2026-11-25 V-09 simplicity review: FAIL (required: unused pub m field; optional: test-only helpers, Stats derives, single-pass mean, level draw, Cand clone, stale NOTES)
+2026-11-25 V-09 correctness review: PASS (medium: new node linked to cap not M; fixed by architect decision). Follow-ups sent to implementer
