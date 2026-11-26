@@ -56,3 +56,4 @@
 2026-11-25 V-07 1M gated run started (AC, LPM 0)
 2026-11-25 V-14 simplicity review: PASS (optional: private next_row, dependent returns f64, start() arg hack, stale NOTES line)
 2026-11-25 V-14 correctness review: PASS (low: dependent ALU/hash cost needs cache-resident control; random b=1 call shape; 128 B lines not 64 B)
+2026-11-25 V-07 1M gated: kept 6/7, run7 excluded (spanned sleep, ended on battery); Answer written; sent to reviewers

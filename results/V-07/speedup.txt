@@ -1,0 +1,15 @@
+$ python3 -I scripts/v07-speedup.py 10000 results/V-07/table_10000_cycles.txt
+n=10000 flat cycles/query=0.35M
+recall>=0.9: nlist=400 nprobe=16 recall=0.9211 touched=894 cycles/query=0.039M vs_flat=9.1x
+recall>=0.95: nlist=400 nprobe=32 recall=0.9804 touched=1355 cycles/query=0.058M vs_flat=6.1x
+recall>=0.99: nlist=100 nprobe=16 recall=0.9903 touched=1895 cycles/query=0.073M vs_flat=4.8x
+$ python3 -I scripts/v07-speedup.py 100000 results/V-07/table_100000_cycles.txt
+n=100000 flat cycles/query=3.69M
+recall>=0.9: nlist=1265 nprobe=32 recall=0.9513 touched=4207 cycles/query=0.190M vs_flat=19.5x
+recall>=0.95: nlist=1265 nprobe=32 recall=0.9513 touched=4207 cycles/query=0.190M vs_flat=19.5x
+recall>=0.99: nlist=316 nprobe=32 recall=0.9913 touched=11292 cycles/query=0.438M vs_flat=8.4x
+$ python3 -I scripts/v07-speedup.py 1000000 results/V-07/table_1000000_cycles.txt
+n=1000000 flat cycles/query=36.21M
+recall>=0.9: nlist=4000 nprobe=32 recall=0.9119 touched=13368 cycles/query=0.586M vs_flat=61.8x
+recall>=0.95: nlist=4000 nprobe=64 recall=0.9687 touched=22314 cycles/query=1.014M vs_flat=35.7x
+recall>=0.99: nlist=4000 nprobe=128 recall=0.9920 touched=39630 cycles/query=1.799M vs_flat=20.1x

@@ -27,8 +27,8 @@ How much exact-scan work does partitioning remove, and what recall does it cost?
 ## Acceptance criteria
 - [x] Test: with nprobe = nlist, results equal brute force (ids, ties broken like `data::topk`)
 - [x] Test: k-means on hand-made clusters recovers them
-- [ ] Recall/QPS table per (rung, nlist, nprobe) in `results/V-07/`, gated runs
-- [ ] Answer: ns per scanned vector vs V-01; recall vs nprobe; where IVF beats Flat (Flat from V-06) at recall ≥ 0.9, 0.95, 0.99
+- [x] Recall/QPS table per (rung, nlist, nprobe) in `results/V-07/`, gated runs
+- [x] Answer: ns per scanned vector vs V-01; recall vs nprobe; where IVF beats Flat (Flat from V-06) at recall ≥ 0.9, 0.95, 0.99
 
 ## Work log
 - 2026-11-24 (code, untimed; for code review before any timing):
@@ -58,3 +58,38 @@ How much exact-scan work does partitioning remove, and what recall does it cost?
     - Build (`build_100000.txt`, sustained, ungated): nlist 79 / 316 / 1265 take 0.12 / 1.49 / 17.3 s median.
   - **Projected 1M RSS:** ~1.2 GB (512 MB base + 512 MB copy + 131 MB training sample at nlist 4000). Fine for 16 GB.
   - **1M: blocked.** At 21:28 `bench.sh` refused to start because the machine is on battery (`stopping n1000000-1 before run 1`); the empty power file was deleted. To run on AC: `scripts/gated.sh results/V-07 n1000000- /usr/bin/time -l target/release/ivf sift 1000000 1000`.
+- 2026-11-25 (1M gated, binary efa1171 unchanged; `rebuild_check.txt` shows the V-14 source move doesn't change output):
+  - `scripts/gated.sh results/V-07 n1000000- /usr/bin/time -l target/release/ivf sift 1000000 1000`. AC with `lowpowermode 0` at the start (`n1000000-pmset.txt`, `power_n1000000-1.txt`). Runs took about 10 min each.
+  - Runs 1–7 completed and the marker kept 6 (run3's end marker was 952 ns). After run 7, `bench.sh` stopped because the machine was on battery.
+  - **Run 7 excluded by the architect.** It spanned 15:33 → 22:40 (the machine slept), and the power state at its end was battery. Tables use runs 1–6, which gives 5 kept.
+  - Tables: `table_1000000_cycles.txt` (`--min-pshare 0.99`) and `table_1000000.txt` (burst: 110 of 650 reps kept; 387 dropped by `--min-ghz`). Build: `build_1000000.txt`. Per-threshold comparison: `speedup.txt` (`scripts/v07-speedup.py`).
+  - Peak RSS 1.20–1.57 GB, against a projected ~1.2 GB. index_bytes 516–518 MB.
+  - Control: vectorized 36.21 vs IVF nlist = 1 36.17 cycles (−0.1%).
+
+## Answer
+Every number is in cycles (clock-independent, `table_<n>_cycles.txt`) unless it says burst.
+
+- **Cost per touched vector vs flat scan (V-06: ~36 cycles at d=128).**
+  - **Large lists cost the same as flat.** 1M nlist 250 (median list 3,784 rows) costs 36.2–38.3 cycles per touched vector. The nlist = 1 control matches flat within 0.1–3% at every rung.
+  - **Small lists cost up to ~27% more.** nlist 4000 at 1M (median 232 rows) costs 39.8–45.5 cycles, and nlist 1265 at 100K costs 44.9–45.7. The cost rises with nprobe.
+  - **Verdict:** the hypothesis ("stays near flat cost because lists are contiguous") holds for lists of thousands of rows and misses for lists of a few hundred. The per-list fixed cost wasn't measured separately: **NOT VERIFIED** whether it comes from heap merges, list setup, or the id map.
+- **Recall vs nprobe.** Recall rises monotonically with nprobe in every (rung, nlist).
+  - More lists need more probes for the same recall. At 1M, recall 0.99 needs nprobe 32 at nlist 250 (0.9991), 64 at nlist 1000 (0.9954) and 128 at nlist 4000 (0.9920).
+  - nprobe 1 recalls 0.49 / 0.37 / 0.28 for nlist 250 / 1000 / 4000.
+- **Where IVF beats Flat** (`speedup.txt`, cycles per query = cycles/touched × (scanned + nlist)):
+
+  | n | recall ≥ 0.9 | ≥ 0.95 | ≥ 0.99 |
+  |---|---|---|---|
+  | 10K | 9.1× (nlist 400, nprobe 16) | 6.1× (400, 32) | 4.8× (100, 16) |
+  | 100K | 19.5× (1265, 32: 0.951) | 19.5× (same cell) | 8.4× (316, 32) |
+  | 1M | 61.8× (4000, 32) | 35.7× (4000, 64) | 20.1× (4000, 128) |
+
+  - **The gain grows with n** because touched vectors grow sub-linearly. At 1M and recall 0.992, a query touches 39.6K vectors instead of 1M, and 4,000 of those are centroids.
+  - **IVF wins at every threshold, rung and nlist tried.** But the best 1M config sits at the edge of the sweep (nlist 4000, the nprobe cap of 128), so a larger nlist might do better: **NOT VERIFIED (not swept)**.
+- **Latency.**
+  - At 1M and recall 0.992 (nlist 4000, nprobe 128): burst p99 is 750 µs and 1,836 QPS single-thread (`table_1000000.txt`, 8 reps). Flat burst is 92.5 QPS (3 reps).
+  - Sustained-mixed numbers are in the cycles table: 804 µs, 1,704 QPS.
+- **What it costs.**
+  - **RAM:** the reordered copy doubles it (peak RSS 1.20–1.57 GB at 1M for a 512 MB base).
+  - **Build time** (sustained, ungated, `build_1000000.txt`): nlist 250 / 1000 / 4000 take 3.1 / 23.0 / 178 s median. The config that is 20× faster at 0.99 costs 57× the build time of nlist 250, which is itself 7.1× faster than Flat at 0.99 (nprobe 32: recall 0.9991, 139.4K touched, 36.5 cycles).
+- **List skew:** at 1M nlist 4000, lists run from 1 to 1,386 rows (median 232), and at nlist 250 from 45 to 12,054. The link from skew to p99 wasn't isolated: **NOT VERIFIED**.
