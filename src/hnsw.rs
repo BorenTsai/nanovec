@@ -1,0 +1,266 @@
+//! HNSW: random levels, greedy descent on upper layers, ef-beam search on layer 0, heuristic neighbour
+//! selection; adjacency in flat fixed-capacity arrays per layer; search counts hops and distances. Notes: src/NOTES.md.
+use crate::data::{splitmix64, Vecs};
+use crate::exec::volcano::Cand;
+use crate::kernels::Kernel;
+use std::cmp::Reverse;
+use std::collections::BinaryHeap;
+
+const NONE: u32 = u32::MAX;
+
+/// One layer: node v's neighbours are `nbrs[slot[v]·cap ..][..len[slot[v]]]`; `slot[v]` = NONE if v is absent.
+struct Layer {
+    cap: usize,
+    slot: Vec<u32>,
+    len: Vec<u16>,
+    nbrs: Vec<u32>,
+}
+
+impl Layer {
+    fn neighbours(&self, v: u32) -> &[u32] {
+        let s = self.slot[v as usize] as usize;
+        &self.nbrs[s * self.cap..s * self.cap + self.len[s] as usize]
+    }
+    fn set(&mut self, v: u32, ns: &[u32]) {
+        let s = self.slot[v as usize] as usize;
+        self.nbrs[s * self.cap..s * self.cap + ns.len()].copy_from_slice(ns);
+        self.len[s] = ns.len() as u16;
+    }
+}
+
+/// Per-query work: `hops` = expanded nodes (each waits on the heap state the previous expansion left, so the
+/// hop count is the dependent chain); `dists` = distance computations.
+#[derive(Clone, Copy, Debug, Default)]
+pub struct Stats {
+    pub hops: usize,
+    pub dists: usize,
+}
+
+pub struct Hnsw {
+    pub m: usize,
+    entry: u32,
+    layers: Vec<Layer>,
+    kernel: Kernel,
+    /// Epoch-stamped visited marks (no per-search clearing).
+    visited: std::cell::RefCell<(Vec<u32>, u32)>,
+}
+
+impl Hnsw {
+    /// Inserts rows 0..n in order: levels drawn with mL = 1/ln M (seeded), M links per upper layer, 2M on layer 0.
+    pub fn build(base: &Vecs<f32>, m: usize, ef_construction: usize, seed: u64, kernel: Kernel) -> Hnsw {
+        let (n, mut x) = (base.n(), seed);
+        let ml = 1.0 / (m as f64).ln();
+        let levels: Vec<usize> = (0..n)
+            .map(|_| ((-((splitmix64(&mut x) >> 11) as f64 / (1u64 << 53) as f64).max(1e-300).ln()) * ml) as usize)
+            .collect();
+        let top = levels.iter().copied().max().unwrap_or(0);
+        let layers = (0..=top)
+            .map(|l| {
+                let cap = if l == 0 { 2 * m } else { m };
+                let (mut slot, mut count) = (vec![NONE; n], 0u32);
+                for v in (0..n).filter(|&v| levels[v] >= l) {
+                    slot[v] = count;
+                    count += 1;
+                }
+                Layer { cap, slot, len: vec![0; count as usize], nbrs: vec![0; count as usize * cap] }
+            })
+            .collect();
+        let mut g = Hnsw { m, entry: 0, layers, kernel, visited: std::cell::RefCell::new((vec![0; n], 0)) };
+        let mut top_level = levels.first().copied().unwrap_or(0);
+        for (v, &lv) in levels.iter().enumerate().skip(1) {
+            let q = base.row(v);
+            let mut stats = Stats::default();
+            let mut eps = vec![g.entry];
+            for l in (lv + 1..=top_level).rev() {
+                eps = vec![g.greedy(base, q, eps[0], l, &mut stats)];
+            }
+            for l in (0..=lv.min(top_level)).rev() {
+                let w = g.search_layer(base, q, &eps, ef_construction, l, &mut stats);
+                let chosen = g.select(base, &w, g.layers[l].cap);
+                g.layers[l].set(v as u32, &chosen);
+                for &e in &chosen {
+                    g.link(base, e, v as u32, l);
+                }
+                eps = w.iter().map(|c| c.1).collect();
+            }
+            if lv > top_level {
+                (g.entry, top_level) = (v as u32, lv);
+            }
+        }
+        g
+    }
+
+    /// Adds `v` to `e`'s list on layer `l`; if full, re-selects e's neighbours with the heuristic.
+    fn link(&mut self, base: &Vecs<f32>, e: u32, v: u32, l: usize) {
+        let mut ns = self.layers[l].neighbours(e).to_vec();
+        ns.push(v);
+        if ns.len() > self.layers[l].cap {
+            let pe = base.row(e as usize);
+            let dist = |u: u32| Cand((self.kernel)(pe, base.row(u as usize)), u, ());
+            let mut cands: Vec<Cand<()>> = ns.iter().map(|&u| dist(u)).collect();
+            cands.sort();
+            ns = self.select(base, &cands, self.layers[l].cap);
+        }
+        self.layers[l].set(e, &ns);
+    }
+
+    /// Heuristic selection (Malkov & Yashunin, Alg. 4, keepPrunedConnections): nearest-first, keep a candidate only
+    /// if it is closer to the query than to every one kept; then fill up to `cap` with the nearest pruned ones.
+    fn select(&self, base: &Vecs<f32>, cands: &[Cand<()>], cap: usize) -> Vec<u32> {
+        let (mut kept, mut pruned): (Vec<u32>, Vec<u32>) = (Vec::with_capacity(cap), Vec::new());
+        for c in cands {
+            if kept.len() == cap {
+                break;
+            }
+            let pc = base.row(c.1 as usize);
+            if kept.iter().all(|&r| c.0 < (self.kernel)(pc, base.row(r as usize))) {
+                kept.push(c.1);
+            } else {
+                pruned.push(c.1);
+            }
+        }
+        let room = cap - kept.len();
+        kept.extend(pruned.into_iter().take(room));
+        kept
+    }
+
+    /// Greedy walk to a local minimum on layer `l` (ef = 1).
+    fn greedy(&self, base: &Vecs<f32>, q: &[f32], mut cur: u32, l: usize, st: &mut Stats) -> u32 {
+        let mut d = (self.kernel)(q, base.row(cur as usize));
+        st.dists += 1;
+        loop {
+            st.hops += 1;
+            let mut best = (d, cur);
+            for &u in self.layers[l].neighbours(cur) {
+                let du = (self.kernel)(q, base.row(u as usize));
+                st.dists += 1;
+                if (du, u) < best {
+                    best = (du, u);
+                }
+            }
+            if best.1 == cur {
+                return cur;
+            }
+            (d, cur) = best;
+        }
+    }
+
+    /// Beam search on layer `l` from `eps`; returns up to `ef` nearest found, sorted by (distance, id).
+    fn search_layer(
+        &self, base: &Vecs<f32>, q: &[f32], eps: &[u32], ef: usize, l: usize, st: &mut Stats,
+    ) -> Vec<Cand<()>> {
+        let mut vis = self.visited.borrow_mut();
+        vis.1 += 1;
+        let stamp = vis.1;
+        let (mut cand, mut res) = (BinaryHeap::new(), BinaryHeap::new());
+        for &e in eps {
+            vis.0[e as usize] = stamp;
+            let d = (self.kernel)(q, base.row(e as usize));
+            st.dists += 1;
+            cand.push(Reverse(Cand(d, e, ())));
+            res.push(Cand(d, e, ()));
+        }
+        while res.len() > ef {
+            res.pop();
+        }
+        while let Some(Reverse(c)) = cand.pop() {
+            if res.len() >= ef && res.peek().is_some_and(|w: &Cand<()>| c > *w) {
+                break;
+            }
+            st.hops += 1;
+            for &u in self.layers[l].neighbours(c.1) {
+                if vis.0[u as usize] == stamp {
+                    continue;
+                }
+                vis.0[u as usize] = stamp;
+                let du = (self.kernel)(q, base.row(u as usize));
+                st.dists += 1;
+                let cu = Cand(du, u, ());
+                if res.len() < ef || res.peek().is_some_and(|w| cu < *w) {
+                    cand.push(Reverse(Cand(du, u, ())));
+                    res.push(cu);
+                    if res.len() > ef {
+                        res.pop();
+                    }
+                }
+            }
+        }
+        res.into_sorted_vec()
+    }
+
+    /// Top-k ids (ties by lower id) with beam width `ef` (≥ k) on layer 0, and the query's work counters.
+    pub fn search(&self, base: &Vecs<f32>, q: &[f32], k: usize, ef: usize) -> (Vec<u32>, Stats) {
+        let mut st = Stats::default();
+        let mut cur = self.entry;
+        for l in (1..self.layers.len()).rev() {
+            cur = self.greedy(base, q, cur, l, &mut st);
+        }
+        let w = self.search_layer(base, q, &[cur], ef.max(k), 0, &mut st);
+        (w.into_iter().take(k).map(|c| c.1).collect(), st)
+    }
+
+    /// Adjacency bytes: neighbour arrays, lengths and slot maps over all layers.
+    pub fn bytes(&self) -> usize {
+        self.layers.iter().map(|l| 4 * (l.nbrs.len() + l.slot.len()) + 2 * l.len.len()).sum()
+    }
+
+    pub fn layer_count(&self) -> usize {
+        self.layers.len()
+    }
+
+    /// Largest neighbour count on any node of layer `l`, and layer `l`'s cap.
+    pub fn max_degree(&self, l: usize) -> (usize, usize) {
+        (self.layers[l].len.iter().map(|&x| x as usize).max().unwrap_or(0), self.layers[l].cap)
+    }
+
+    /// Nodes reachable from the entry point on layer 0 (BFS).
+    pub fn reachable_on_layer0(&self) -> usize {
+        let n = self.layers[0].slot.len();
+        let (mut seen, mut queue) = (vec![false; n], vec![self.entry]);
+        seen[self.entry as usize] = true;
+        while let Some(v) = queue.pop() {
+            for &u in self.layers[0].neighbours(v) {
+                if !std::mem::replace(&mut seen[u as usize], true) {
+                    queue.push(u);
+                }
+            }
+        }
+        seen.iter().filter(|&&s| s).count()
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::data::{synthetic, topk};
+    use crate::kernels::l2sq_neon;
+
+    #[test]
+    fn ef_at_least_n_equals_brute_force() {
+        let base = synthetic(400, 16, 3);
+        for m in [4, 8] {
+            let g = Hnsw::build(&base, m, 64, 11, l2sq_neon);
+            for qs in 0..5 {
+                let q = synthetic(1, 16, 100 + qs).data;
+                for k in [1, 10, 400] {
+                    let (got, st) = g.search(&base, &q, k, 400);
+                    assert_eq!(got, topk(&base, &q, k), "M={m} k={k}");
+                    assert!(st.dists <= 400 * (m + 1) + 64, "M={m}: {} distances", st.dists);
+                }
+            }
+        }
+    }
+
+    #[test]
+    fn degrees_are_capped_and_layer0_is_connected() {
+        let base = synthetic(2000, 8, 7);
+        for m in [4, 16] {
+            let g = Hnsw::build(&base, m, 100, 5, l2sq_neon);
+            for l in 0..g.layer_count() {
+                let (deg, cap) = g.max_degree(l);
+                assert!(deg <= cap && cap == if l == 0 { 2 * m } else { m }, "M={m} layer {l}: {deg} > {cap}");
+            }
+            assert_eq!(g.reachable_on_layer0(), 2000, "M={m}: layer 0 must be connected from the entry point");
+        }
+    }
+}

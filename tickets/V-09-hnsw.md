@@ -26,7 +26,22 @@ How fast is a graph index in RAM, and what does its access pattern look like? Th
 - **Memory:** report adjacency bytes separately from the base, plus peak RSS at 100K before going to 1M.
 
 ## Acceptance criteria
-- [ ] Test: on a small set with ef ≥ n, results equal brute force
-- [ ] Test: graph invariants (degree ≤ cap, every node reachable from the entry point on layer 0)
+- [x] Test: on a small set with ef ≥ n, results equal brute force
+- [x] Test: graph invariants (degree ≤ cap, every node reachable from the entry point on layer 0)
 - [ ] Recall/QPS/build-time/memory table and the per-query counters in `results/V-09/`
 - [ ] Answer: ns per distance vs V-01 (L1 and streaming), chain length vs ef, and recall vs QPS against V-07 at equal recall
+
+## Work log
+- 2026-11-25 (code + untimed 10K check):
+  - **Index.** `src/hnsw.rs` (flat module): `Hnsw::{build, search, bytes, layer_count, max_degree, reachable_on_layer0}`, with flat per-layer adjacency arrays and `Stats { hops, dists }`. Notes, including which count is the chain (the hop count), are in `src/NOTES.md`.
+  - **Tests.** 25/25 pass; build and clippy (all targets) are clean.
+    - `ef_at_least_n_equals_brute_force`: 400 synthetic points, M ∈ {4, 8}, k ∈ {1, 10, 400}; ids equal `data::topk`, and distances ≤ n·(M+1) + efC.
+    - `degrees_are_capped_and_layer0_is_connected`: 2,000 points, M ∈ {4, 16}; degree ≤ cap (2M on layer 0, M above), and all 2,000 nodes are reachable from the entry point on layer 0.
+  - **Deviation, for the architect.** The heuristic keeps pruned connections, filling to the cap. Without it, the first test found an unreachable node at M = 4.
+  - **Binary.** `src/bin/hnsw.rs`, run as `hnsw sift <n> <nq>`: a same-process flat vectorized NEON control, then for M ∈ {8, 16, 32} one build (efConstruction 200; build line with `build_s`, `adjacency_bytes`, layers, base bytes, markers before/after) and ef ∈ {10, 20, 40, 80, 160, 320, 640}, plus ef = n at n ≤ 10K as the control. Labels carry the mean `hops_per_query` and `dists_per_query`; cost is per distance (touched = dists).
+  - **Untimed 10K check** (`hnsw sift 10000 50`, unsaved, not evidence; the machine was on battery):
+    - Build: 0.76 s (M = 8), 1.38 s (16), 3.66 s (32).
+    - Adjacency: 0.95 / 1.50 / 2.78 MB against the 5.1 MB base.
+    - The ef = n control gives recall 1.0 with ~10,060–10,100 distances (≤ n·(M+1)). Recall at ef = 10 is 0.886 / 0.962 / 0.984.
+  - **Build projection, NOT VERIFIED.** Insert work grows ~n log n, so 100K ≈ 12.5× and 1M ≈ 150× the 10K time: 1M ≈ 1.9 / 3.5 / 9.2 min for M = 8 / 16 / 32 at 10K's per-distance cost. The 10K graph sits in L2 while 1M's base is DRAM-resident, so the real figure is likely 2–3× higher; V-14's dependent/random cells will say by how much. **That makes 3 M × 5 gated processes at 1M ≈ 2.4–3.6 h, over the architect's ~2 h budget, so 1M needs a decision after the 100K build times are measured.**
+  - **Projected memory at 1M.** Adjacency ≈ 95 MB (M = 8), 150 MB (16), 280 MB (32), from 10K × 100, layer 0 dominating at 2M·4 B per node. One graph is alive at a time, so peak RSS ≈ 512 MB base + ≤ 280 MB adjacency + ~10 MB ≈ 0.8 GB. Check at 100K first.

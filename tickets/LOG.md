@@ -66,3 +66,4 @@
 2026-11-25 V-08 correctness review: PASS (low: no ADC-only search test at nlist>1; pre-size codes; Answer notes added)
 2026-11-25 V-08 follow-ups 19f3ed9 (ADC-only search test nlist>1, pre-sized codes, simplicity nits); code ready, timing waits for AC
 2026-11-25 V-09 started (code only)
+- 2026-11-25: V-09 code: HNSW (flat per-layer adjacency, heuristic + keepPruned fill, hop/dist counters), 2 tests, hnsw binary; untimed 10K build 0.76/1.38/3.66 s; 1M build projected over the 2 h budget.
