@@ -64,3 +64,4 @@
 2026-11-25 V-08 code committed 9a6db66 (untimed); m=d control kept as measured; sent to reviewers
 2026-11-25 V-08 simplicity review: PASS (optional: drop IvfPq::scanned forwarder, decode test-only, comment at nlist=1 special case, wrap long lines)
 2026-11-25 V-08 correctness review: PASS (low: no ADC-only search test at nlist>1; pre-size codes; Answer notes added)
+2026-11-25 V-08 follow-ups 19f3ed9 (ADC-only search test nlist>1, pre-sized codes, simplicity nits); code ready, timing waits for AC
