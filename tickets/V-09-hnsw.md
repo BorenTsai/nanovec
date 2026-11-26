@@ -1,5 +1,5 @@
 # V-09: HNSW (layered proximity graph)
-Status: todo | Milestone: M2 | Depends on: V-06
+Status: in-progress | Milestone: M2 | Depends on: V-06
 
 ## Question
 How fast is a graph index in RAM, and what does its access pattern look like? This is the "graph-shaped" side of the central hypothesis.
@@ -17,6 +17,13 @@ How fast is a graph index in RAM, and what does its access pattern look like? Th
 
 ## M1 carry-over (architect, 2026-11-24)
 - Compare in cycles (per distance / per query) alongside ns; single-thread ns is burst (`--min-ghz 3.3`); any QPS used for a capacity claim needs a ≥60 s sustained run (V-12). Multi-thread cells: unfiltered ns + p_share. Build times are sustained, unfiltered.
+
+## Architect notes (2026-11-25, after V-07, V-08 and V-14 code)
+- **Tie the access pattern to V-14.** V-14 measures one distance under contiguous, random-independent and dependent access on the same data. HNSW cycles per distance should sit between V-14's random-independent and dependent cells: neighbours of one node are independent, and hops are dependent. The prediction, before any timing, is closer to random-independent at M ≥ 16, because each hop issues M independent reads. The Answer places the HNSW number on that scale.
+- **Chain length:** the number of layer-0 expansions on the path where each expansion's node came from the previous expansion's distances. Counting hops as the chain is fine if the code documents that every expansion depends on the heap state the previous one left. Say which one is used in `src/NOTES.md`.
+- **Control in the same process:** at ef ≥ n on 10K, recall must be 1.0 and the distance count ≤ n·(M+1). Cycles per distance there are a cache-resident reference.
+- **Build cost decides the 1M plan.** Measure single-thread build time at 100K for each M (sustained, markers before and after). If the projected 1M build × 3 M values × 5 gated processes exceeds ~2 h, stop and report before any 1M timing. Don't add graph save/load or a parallel build without asking.
+- **Memory:** report adjacency bytes separately from the base, plus peak RSS at 100K before going to 1M.
 
 ## Acceptance criteria
 - [ ] Test: on a small set with ef ≥ n, results equal brute force
