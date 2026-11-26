@@ -30,14 +30,13 @@ impl Layer {
 
 /// Per-query work: `hops` = expanded nodes (each waits on the heap state the previous expansion left, so the
 /// hop count is the dependent chain); `dists` = distance computations.
-#[derive(Clone, Copy, Debug, Default)]
+#[derive(Default)]
 pub struct Stats {
     pub hops: usize,
     pub dists: usize,
 }
 
 pub struct Hnsw {
-    pub m: usize,
     entry: u32,
     layers: Vec<Layer>,
     kernel: Kernel,
@@ -46,13 +45,15 @@ pub struct Hnsw {
 }
 
 impl Hnsw {
-    /// Inserts rows 0..n in order: levels drawn with mL = 1/ln M (seeded), M links per upper layer, 2M on layer 0.
+    /// Inserts rows 0..n in order: levels drawn with mL = 1/ln M (seeded); M links out per new node, cap 2M on layer 0.
     pub fn build(base: &Vecs<f32>, m: usize, ef_construction: usize, seed: u64, kernel: Kernel) -> Hnsw {
         let (n, mut x) = (base.n(), seed);
         let ml = 1.0 / (m as f64).ln();
-        let levels: Vec<usize> = (0..n)
-            .map(|_| ((-((splitmix64(&mut x) >> 11) as f64 / (1u64 << 53) as f64).max(1e-300).ln()) * ml) as usize)
-            .collect();
+        let mut level = || {
+            let u = ((splitmix64(&mut x) >> 11) as f64 / (1u64 << 53) as f64).max(1e-300);
+            (-u.ln() * ml) as usize
+        };
+        let levels: Vec<usize> = (0..n).map(|_| level()).collect();
         let top = levels.iter().copied().max().unwrap_or(0);
         let layers = (0..=top)
             .map(|l| {
@@ -65,7 +66,7 @@ impl Hnsw {
                 Layer { cap, slot, len: vec![0; count as usize], nbrs: vec![0; count as usize * cap] }
             })
             .collect();
-        let mut g = Hnsw { m, entry: 0, layers, kernel, visited: std::cell::RefCell::new((vec![0; n], 0)) };
+        let mut g = Hnsw { entry: 0, layers, kernel, visited: std::cell::RefCell::new((vec![0; n], 0)) };
         let mut top_level = levels.first().copied().unwrap_or(0);
         for (v, &lv) in levels.iter().enumerate().skip(1) {
             let q = base.row(v);
@@ -76,7 +77,9 @@ impl Hnsw {
             }
             for l in (0..=lv.min(top_level)).rev() {
                 let w = g.search_layer(base, q, &eps, ef_construction, l, &mut stats);
-                let chosen = g.select(base, &w, g.layers[l].cap);
+                // Paper Alg. 1: a new node links to M neighbours on every layer; the 2M cap on layer 0 only
+                // bounds back-links (re-pruned in `link`).
+                let chosen = g.select(base, &w, m);
                 g.layers[l].set(v as u32, &chosen);
                 for &e in &chosen {
                     g.link(base, e, v as u32, l);
@@ -177,7 +180,7 @@ impl Hnsw {
                 st.dists += 1;
                 let cu = Cand(du, u, ());
                 if res.len() < ef || res.peek().is_some_and(|w| cu < *w) {
-                    cand.push(Reverse(Cand(du, u, ())));
+                    cand.push(Reverse(cu));
                     res.push(cu);
                     if res.len() > ef {
                         res.pop();
@@ -209,11 +212,19 @@ impl Hnsw {
     }
 
     /// Largest neighbour count on any node of layer `l`, and layer `l`'s cap.
+    #[cfg(test)]
     pub fn max_degree(&self, l: usize) -> (usize, usize) {
         (self.layers[l].len.iter().map(|&x| x as usize).max().unwrap_or(0), self.layers[l].cap)
     }
 
+    /// Nodes present on layers ≥ 1 (bounds the greedy descent's distance count).
+    #[cfg(test)]
+    pub fn upper_layer_nodes(&self) -> usize {
+        self.layers[1..].iter().map(|l| l.len.len()).sum()
+    }
+
     /// Nodes reachable from the entry point on layer 0 (BFS).
+    #[cfg(test)]
     pub fn reachable_on_layer0(&self) -> usize {
         let n = self.layers[0].slot.len();
         let (mut seen, mut queue) = (vec![false; n], vec![self.entry]);
@@ -245,7 +256,10 @@ mod tests {
                 for k in [1, 10, 400] {
                     let (got, st) = g.search(&base, &q, k, 400);
                     assert_eq!(got, topk(&base, &q, k), "M={m} k={k}");
-                    assert!(st.dists <= 400 * (m + 1) + 64, "M={m}: {} distances", st.dists);
+                    // Layer 0 computes each node's distance once (visited marks); each greedy step on an upper
+                    // layer computes ≤ M + 1, and a greedy walk never revisits its current node.
+                    let bound = 400 + g.upper_layer_nodes() * (m + 1);
+                    assert!(st.dists <= bound, "M={m}: {} distances > {bound}", st.dists);
                 }
             }
         }

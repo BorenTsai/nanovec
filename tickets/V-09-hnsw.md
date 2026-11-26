@@ -50,3 +50,22 @@ How fast is a graph index in RAM, and what does its access pattern look like? Th
 - **Architect decision (2026-11-25, from the code review): a new node selects M neighbours on every layer** (paper Alg. 1). 2M on layer 0 is only the shrink cap. That makes it standard apart from keepPruned, the one documented deviation.
 - In the Answer, "chain" means the whole path (greedy steps on the upper layers plus layer-0 pops).
 - Peak RSS is reported next to the visited scratch (4n B). The per-layer `slot` map (4n B per layer) is accepted as is: smaller is not earned yet.
+- 2026-11-25 (review follow-ups):
+  - **Correctness.** A new node now selects **M** neighbours on every layer (paper Alg. 1); the 2M cap on layer 0 only bounds back-link re-pruning. keepPruned fill was accepted by the architect. The reachability test still passes (2,000/2,000 at M ∈ {4, 16}).
+  - **Tighter test.** At ef ≥ n, distances ≤ n + (nodes on layers ≥ 1)·(M + 1). Layer 0 computes each node once thanks to the visited marks, and greedy steps compute ≤ M + 1 without revisiting. That bound is near n and would catch a visited-mark bug.
+  - **Simplicity.**
+    - Dropped `pub m`.
+    - `max_degree`, `reachable_on_layer0` and the new `upper_layer_nodes` are test-only.
+    - `Stats` derives only `Default`.
+    - The binary sums hops and dists in one pass.
+    - The level draw is split into lines.
+    - `Cand` derives `Clone, Copy`, built once per candidate (volcano.rs; no behaviour change).
+    - The NOTES record the architect's acceptance and the M-vs-cap rule.
+  - 25/25 tests pass; build and clippy (all targets) are clean.
+  - **Untimed 10K re-check** (`hnsw sift 10000 50`, unsaved, on battery, not evidence):
+    - Build: 0.57 s (M = 8), 0.80 s (16), 1.42 s (32), down from 0.76 / 1.38 / 3.66 s because new nodes now link to M, not 2M, on layer 0.
+    - Adjacency: 0.95 / 1.50 / 2.78 MB, unchanged because capacity is allocated up front.
+    - Recall at ef = 10: 0.870 / 0.952 / 0.986. The ef = n control still gives recall 1.0 with ~10,060–10,100 distances.
+  - **Revised 1M projection, NOT VERIFIED.**
+    - About 150× the 10K time gives 1.4 / 2.0 / 3.6 min per M, roughly 7 min for all three, or 14–21 min per process with the 2–3× DRAM factor.
+    - × 5 gated processes ≈ 1.2–1.75 h, now under the ~2 h budget but close. Measure the 100K build first.

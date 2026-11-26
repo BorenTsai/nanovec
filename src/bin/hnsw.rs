@@ -2,7 +2,7 @@
 //! and an ef_search sweep; at 10K also an ef ≥ n control. Usage: hnsw sift <n_base> <n_queries>
 use nanovec::bench::{end, join, marker_ns, run_config_approx, start};
 use nanovec::exec::vectorized;
-use nanovec::hnsw::{Hnsw, Stats};
+use nanovec::hnsw::Hnsw;
 use nanovec::kernels::l2sq_neon;
 use std::time::Instant;
 
@@ -30,10 +30,9 @@ fn main() -> std::io::Result<()> {
             efs.push(n); // control: ef ≥ n must give recall 1.0 with ≤ n·(M+1) distances
         }
         for ef in efs {
-            let mean = |f: fn(&Stats) -> usize| {
-                (0..qs.n()).map(|q| f(&g.search(b, qs.row(q), K, ef).1)).sum::<usize>() as f64 / qs.n() as f64
-            };
-            let (hops, dists) = (mean(|s| s.hops), mean(|s| s.dists));
+            let stats = (0..qs.n()).map(|q| g.search(b, qs.row(q), K, ef).1);
+            let total = stats.fold((0, 0), |a, s| (a.0 + s.hops, a.1 + s.dists));
+            let (hops, dists) = (total.0 as f64 / qs.n() as f64, total.1 as f64 / qs.n() as f64);
             let label = format!(
                 "{}hnsw neon m={m} ef={ef} hops_per_query={hops:.1} dists_per_query={dists:.1}",
                 if ef == n { "control " } else { "" }

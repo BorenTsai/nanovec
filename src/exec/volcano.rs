@@ -47,6 +47,7 @@ impl<'a> Operator<'a> for Distance<'a> {
 }
 
 /// Candidate ordered by (distance, id) only, so ties break by lower id like the ground truth.
+#[derive(Clone, Copy)]
 pub struct Cand<T>(pub f32, pub u32, pub T);
 impl<T> PartialEq for Cand<T> {
     fn eq(&self, o: &Self) -> bool {
