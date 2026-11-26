@@ -21,7 +21,7 @@ How much memory can compression save, what recall ceiling does it impose, and wh
 
 ## Architect notes (2026-11-25, after V-07 and V-14 code)
 - **Re-rank baseline.** The "~114 ns, T-01" figure is not a local measurement. Re-rank cost per candidate is compared against V-14's random-independent and dependent cells for the same rung, which are local. Re-rank reads are independent (all R ids are known up front), so V-14's random-independent cell is the prediction.
-- **Reuse V-07.** Use `Ivf`'s k-means, lists and probe selection, and V-07's control-cell pattern: PQ with m=d (1-dim subspaces) at nlist=1, against flat, in the same process.
+- **Reuse V-07.** Use `Ivf`'s k-means, lists and probe selection, and V-07’s control-cell pattern. The control is PQ with m=d at nlist=1 in the same process: SIFT components are integers 0–255, so 1-dim subspaces with 256 centroids can be exact. Its recall should be 1.0 when k-means finds every value, and its cycles per code give the lookup cost against flat’s 36.
 - **Cost denominator.** Report touched = codes scanned + nlist centroids + m×256 table entries per probe (residual tables are per list), each counted in its own column.
 
 ## Acceptance criteria
