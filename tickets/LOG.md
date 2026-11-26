@@ -58,3 +58,4 @@
 2026-11-25 V-14 correctness review: PASS (low: dependent ALU/hash cost needs cache-resident control; random b=1 call shape; 128 B lines not 64 B)
 2026-11-25 V-07 1M gated: kept 6/7, run7 excluded (spanned sleep, ended on battery); Answer written; sent to reviewers
 2026-11-25 V-07 final reviews: correctness PASS (2 rewordings applied), simplicity FAIL→fixed (v07-summary.py output saved as summary_<n>.txt and cited); V-07 done
+2026-11-25 V-07 simplicity re-review: PASS

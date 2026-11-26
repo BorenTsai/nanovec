@@ -16,6 +16,7 @@ print(f"n={n} flat cycles/query={flat/1e6:.2f}M")
 for t in (0.9, 0.95, 0.99):
     best = min((r for r in rows if r[1] >= t), default=None)
     if best is None:
-        print(f"recall>={t}: none"); continue
+        print(f"recall>={t}: none")
+        continue
     cyc, rec, nl, npb, touched = best
     print(f"recall>={t}: nlist={nl} nprobe={npb} recall={rec:.4f} touched={touched:.0f} cycles/query={cyc/1e6:.3f}M vs_flat={flat/cyc:.1f}x")

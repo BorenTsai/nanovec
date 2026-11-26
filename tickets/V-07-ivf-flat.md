@@ -67,7 +67,7 @@ How much exact-scan work does partitioning remove, and what recall does it cost?
   - Control: vectorized 36.21 vs IVF nlist = 1 36.17 cycles (−0.1%).
 
 ## Answer
-Every number is in cycles (clock-independent, `table_<n>_cycles.txt`) unless it says burst; per-config rows are in `summary_<n>.txt` (`scripts/v07-summary.py`).
+Every number is in cycles (clock-independent, `table_<n>_cycles.txt`) unless it says burst; per-config rows are in `summary_<n>.txt` (`scripts/v07-summary.py`; burst table first, then cycles).
 
 - **Cost per touched vector vs flat scan (V-06: ~36 cycles at d=128).**
   - **Large lists cost the same as flat.** 1M nlist 250 (median list 3,784 rows) costs 36.2–38.3 cycles per touched vector. The nlist = 1 control matches flat within 0.1–3% at every rung.
