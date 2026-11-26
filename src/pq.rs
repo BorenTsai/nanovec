@@ -22,7 +22,8 @@ impl Pq {
         let (dsub, k) = (train.dim / m, KSUB.min(train.n()));
         let books = (0..m)
             .map(|j| {
-                let sub: Vec<f32> = (0..train.n()).flat_map(|i| train.row(i)[j * dsub..(j + 1) * dsub].to_vec()).collect();
+                let sub: Vec<f32> =
+                    (0..train.n()).flat_map(|i| train.row(i)[j * dsub..(j + 1) * dsub].to_vec()).collect();
                 kmeans(&Vecs { dim: dsub, data: sub }, k, iters, seed + j as u64, kernel)
             })
             .collect();
@@ -33,6 +34,7 @@ impl Pq {
         (0..self.m).map(|j| nearest(&self.books[j], &v[j * self.dsub..(j + 1) * self.dsub], kernel) as u8).collect()
     }
 
+    #[cfg(test)]
     pub fn decode(&self, code: &[u8]) -> Vec<f32> {
         code.iter().enumerate().flat_map(|(j, &c)| self.books[j].row(c as usize).to_vec()).collect()
     }
@@ -69,7 +71,7 @@ impl IvfPq {
         let d = base.dim;
         let mut ivf = Ivf::build(base, nlist, (64 * nlist).min(base.n()), iters, seed, kernel);
         if nlist == 1 {
-            ivf.centroids.data.fill(0.0);
+            ivf.centroids.data.fill(0.0); // m = d control: plain PQ
         }
         let list_of: Vec<usize> = (0..nlist).flat_map(|l| std::iter::repeat_n(l, ivf.list_len(l))).collect();
         let residual = |p: usize| -> Vec<f32> {
@@ -78,7 +80,10 @@ impl IvfPq {
         let rows = sample_ids(base.n(), pq_sample, seed ^ 2);
         let train = Vecs { dim: d, data: rows.iter().flat_map(|&p| residual(p)).collect() };
         let pq = Pq::train(&train, m, iters, seed ^ 3, kernel);
-        let codes = (0..base.n()).flat_map(|p| pq.encode(&residual(p), kernel)).collect();
+        let mut codes = Vec::with_capacity(base.n() * m);
+        for p in 0..base.n() {
+            codes.extend(pq.encode(&residual(p), kernel));
+        }
         ivf.data = Vec::new();
         IvfPq { ivf, pq, codes }
     }
@@ -109,11 +114,6 @@ impl IvfPq {
             push_topk(&mut exact, k, Cand(kernel(q, base.row(c.1 as usize)), c.1, ()));
         }
         exact.into_sorted_vec().into_iter().map(|c| c.1).collect()
-    }
-
-    /// Codes a query scans at `nprobe` (the sum of its probed list lengths).
-    pub fn scanned(&self, q: &[f32], kernel: Kernel, nprobe: usize) -> usize {
-        self.ivf.scanned(q, kernel, nprobe)
     }
 }
 
@@ -157,6 +157,30 @@ mod tests {
                 let dec = idx.pq.decode(code);
                 let (a, e) = (adc(&table, code), l2sq_scalar(&qr, &dec));
                 assert!((a - e).abs() <= 1e-4 * e.max(1.0), "p={p}: adc {a} vs exact-to-decoded {e}");
+            }
+        }
+    }
+
+    #[test]
+    fn adc_search_matches_an_independent_per_list_reference() {
+        // nlist > 1: each probed list must use its own residual table; rank by (adc, id), take the top k.
+        let base = synthetic(600, 32, 8);
+        let idx = IvfPq::build(&base, 6, 8, 600, 4, 5, l2sq_scalar);
+        for qseed in 0..4 {
+            let q = synthetic(1, 32, 20 + qseed).data;
+            for nprobe in [1, 3, 6] {
+                let mut all: Vec<(f32, u32)> = Vec::new();
+                for l in idx.ivf.probes(&q, l2sq_neon, nprobe) {
+                    let qr: Vec<f32> = q.iter().zip(idx.ivf.centroids.row(l)).map(|(x, c)| x - c).collect();
+                    let mut table = Vec::new();
+                    idx.pq.table(&qr, l2sq_neon, &mut table);
+                    for p in idx.ivf.offsets[l]..idx.ivf.offsets[l + 1] {
+                        all.push((adc(&table, &idx.codes[p * 8..(p + 1) * 8]), idx.ivf.ids[p]));
+                    }
+                }
+                all.sort_by(|a, b| a.0.total_cmp(&b.0).then(a.1.cmp(&b.1)));
+                let want: Vec<u32> = all.iter().take(10).map(|x| x.1).collect();
+                assert_eq!(idx.search(&base, &q, l2sq_neon, 10, nprobe, 0), want, "q={qseed} nprobe={nprobe}");
             }
         }
     }

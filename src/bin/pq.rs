@@ -28,9 +28,11 @@ fn main() -> std::io::Result<()> {
             idx.bytes(), idx.codes.len(), n * d * 4, join(&before), join(&marker_ns(&b.data))
         );
         let control = nlist == 1;
-        let (nprobes, reranks): (&[usize], &[usize]) = if control { (&[1], &[0]) } else { (&[1, 4, 16, 64], &[0, 10, 40, 160, 640]) };
+        let (nprobes, reranks): (&[usize], &[usize]) =
+            if control { (&[1], &[0]) } else { (&[1, 4, 16, 64], &[0, 10, 40, 160, 640]) };
         for &nprobe in nprobes.iter().filter(|&&p| p <= nlist) {
-            let scanned = (0..qs.n()).map(|q| idx.scanned(qs.row(q), l2sq_neon, nprobe)).sum::<usize>() as f64 / qs.n() as f64;
+            let scanned_q = |q: usize| idx.ivf.scanned(qs.row(q), l2sq_neon, nprobe);
+            let scanned = (0..qs.n()).map(scanned_q).sum::<usize>() as f64 / qs.n() as f64;
             let table = (m * KSUB * nprobe) as f64;
             for &rr in reranks {
                 let label = format!(

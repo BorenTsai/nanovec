@@ -50,3 +50,7 @@ How much memory can compression save, what recall ceiling does it impose, and wh
   - `cycles_per_touched` mixes three kinds of work (code lookups, table entries, centroids), so quote cycles per query and split it by part by differencing configs. Never quote a single per-unit cost.
   - Report memory both with and without the f32 base: re-ranking needs the base in RAM, so the 16–64× saving is for the index only.
   - Plan for ~1.6 GB peak RSS at 1M (V-07 measured 1.20–1.57 GB against a 1.2 GB projection).
+- 2026-11-25 (review follow-ups):
+  - New test `adc_search_matches_an_independent_per_list_reference`: nlist = 6, m = 8, rerank = 0, nprobe ∈ {1, 3, 6}. `search()` must equal a reference built from each probed list's own residual table, ranked by (adc, id). 23/23 tests pass; build and clippy are clean.
+  - `codes` is pre-sized to n·m.
+  - Simplicity: the `IvfPq::scanned` forwarder is gone (the binary calls `idx.ivf.scanned`); `decode` is test-only; the nlist = 1 zeroing has an "m = d control: plain PQ" comment; pq.rs:25 and bin/pq.rs:31 are wrapped. `rerank = 0` stays as is.
