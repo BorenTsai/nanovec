@@ -1,5 +1,5 @@
 # V-08: product quantization (PQ) and IVF-PQ with re-ranking
-Status: todo | Milestone: M2 | Depends on: V-07
+Status: in-progress | Milestone: M2 | Depends on: V-07
 
 ## Question
 How much memory can compression save, what recall ceiling does it impose, and what does re-ranking with full vectors cost?
@@ -18,6 +18,11 @@ How much memory can compression save, what recall ceiling does it impose, and wh
 
 ## M1 carry-over (architect, 2026-11-24)
 - Compare in cycles (per distance / per query) alongside ns; single-thread ns is burst (`--min-ghz 3.3`); any QPS used for a capacity claim needs a ≥60 s sustained run (V-12). Multi-thread cells: unfiltered ns + p_share. Build times are sustained, unfiltered.
+
+## Architect notes (2026-11-25, after V-07 and V-14 code)
+- **Re-rank baseline.** The "~114 ns, T-01" figure is not a local measurement. Re-rank cost per candidate is compared against V-14's random-independent and dependent cells for the same rung, which are local. Re-rank reads are independent (all R ids are known up front), so V-14's random-independent cell is the prediction.
+- **Reuse V-07.** Use `Ivf`'s k-means, lists and probe selection, and V-07's control-cell pattern: PQ with m=d (1-dim subspaces) at nlist=1, against flat, in the same process.
+- **Cost denominator.** Report touched = codes scanned + nlist centroids + m×256 table entries per probe (residual tables are per list), each counted in its own column.
 
 ## Acceptance criteria
 - [ ] Test: with m = d (1-dim subspaces) and 256 ≥ distinct values per dim on a tiny integer set, ADC distances are exact
