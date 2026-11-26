@@ -7,23 +7,21 @@ pub const BATCH: usize = 1024;
 
 /// Rows 0..n in order, one kernel call at a time (`batch` = 1) or as distance columns of `batch` rows.
 pub fn contiguous(base: &Vecs<f32>, q: &[f32], f: Kernel, batch: usize) -> f64 {
-    let mut dist = Vec::with_capacity(batch);
-    let mut sum = 0.0f64;
-    for block in base.data.chunks(batch * base.dim) {
-        dist.clear();
-        dist.extend(block.chunks_exact(base.dim).map(|r| f(q, r)));
-        sum += dist.iter().map(|&d| d as f64).sum::<f64>();
-    }
-    sum
+    score(base, q, f, batch, |i| i)
 }
 
-/// Rows in the order of `ids` (addresses known in advance), one at a time or in `batch`-row columns.
+/// Rows in the order of `ids` (addresses known in advance); the same loop as `contiguous`, rows from `ids[i]`.
 pub fn random(base: &Vecs<f32>, ids: &[usize], q: &[f32], f: Kernel, batch: usize) -> f64 {
-    let mut dist = Vec::with_capacity(batch);
-    let mut sum = 0.0f64;
-    for chunk in ids.chunks(batch) {
+    assert_eq!(ids.len(), base.n(), "one id per base row");
+    score(base, q, f, batch, |i| ids[i])
+}
+
+/// Shared loop: visit i = 0..n, row `row_of(i)`, in distance columns of `batch` rows; returns the f64 sum.
+fn score(base: &Vecs<f32>, q: &[f32], f: Kernel, batch: usize, row_of: impl Fn(usize) -> usize) -> f64 {
+    let (n, mut dist, mut sum) = (base.n(), Vec::with_capacity(batch), 0.0f64);
+    for s in (0..n).step_by(batch) {
         dist.clear();
-        dist.extend(chunk.iter().map(|&i| f(q, base.row(i))));
+        dist.extend((s..(s + batch).min(n)).map(|i| f(q, base.row(row_of(i)))));
         sum += dist.iter().map(|&d| d as f64).sum::<f64>();
     }
     sum
@@ -31,20 +29,20 @@ pub fn random(base: &Vecs<f32>, ids: &[usize], q: &[f32], f: Kernel, batch: usiz
 
 /// The row visited at `step` after `row` scored `d`: depends on the result, so no overlap is possible.
 /// `step` is mixed in so the walk is not a fixed map of `row` alone, which would cycle within ~√n rows.
-pub fn next_row(row: usize, d: f32, step: usize, n: usize) -> usize {
+fn next_row(row: usize, d: f32, step: usize, n: usize) -> usize {
     let mut x = row as u64 ^ (d.to_bits() as u64) << 32 ^ step as u64;
     (splitmix64(&mut x) % n as u64) as usize
 }
 
-/// `steps` dependent visits starting at `start`; returns the distance sum and the last row visited.
-pub fn dependent(base: &Vecs<f32>, q: &[f32], f: Kernel, start: usize, steps: usize) -> (f64, usize) {
+/// `steps` dependent visits over `base` starting at `start`; returns the f64 sum of distances.
+pub fn dependent(base: &Vecs<f32>, q: &[f32], f: Kernel, start: usize, steps: usize) -> f64 {
     let (mut row, mut sum) = (start, 0.0f64);
     for step in 0..steps {
         let d = f(q, base.row(row));
         sum += d as f64;
         row = next_row(row, d, step, base.n());
     }
-    (sum, row)
+    sum
 }
 
 #[cfg(test)]
@@ -80,7 +78,7 @@ mod tests {
             let mut x = row as u64 ^ (d.to_bits() as u64) << 32 ^ step as u64;
             row = (splitmix64(&mut x) % 500) as usize;
         }
-        assert_eq!(dependent(&base, &q, l2sq_neon, 7, 1000), (sum, row));
+        assert_eq!(dependent(&base, &q, l2sq_neon, 7, 1000), sum);
         // 1000 uniform steps over 500 rows visit ~432 distinct rows; a walk that cycles would visit ~30.
         assert!(seq.iter().collect::<std::collections::HashSet<_>>().len() > 300, "the walk must not cycle");
     }
