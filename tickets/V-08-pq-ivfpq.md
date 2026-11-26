@@ -46,3 +46,7 @@ How much memory can compression save, what recall ceiling does it impose, and wh
   - **Projected peak RSS at 1M:** ~1.2 GB during the build. That is base 512 MB (kept for re-rank) + `Ivf::build`'s reordered copy 512 MB + codes up to 128 MB (the m = 128 control) + ~40 MB of training samples. After the build, about 0.55–0.65 GB. Check at 100K first (`/usr/bin/time -l`).
   - **Pending:** gated runs 10K → 100K → 1M on AC after V-14: `scripts/gated.sh results/V-08 n<N>- /usr/bin/time -l target/release/pq sift <N> 1000`.
 - **Architect decision (2026-11-25): keep the m=d control as measured.** Lloyd's k-means seeded from sample rows doesn't put a centroid on every SIFT value (an unsaved 10K run gave recall 0.975), so the control measures k-means quality as well as lookup cost. Exactness is already covered by the unit test, and seeding the 1-dim codebooks from distinct values would be control-only code. Report the gated recall as measured.
+- **For the Answer (architect, from the code review, 2026-11-25):**
+  - `cycles_per_touched` mixes three kinds of work (code lookups, table entries, centroids), so quote cycles per query and split it by part by differencing configs. Never quote a single per-unit cost.
+  - Report memory both with and without the f32 base: re-ranking needs the base in RAM, so the 16–64× saving is for the index only.
+  - Plan for ~1.6 GB peak RSS at 1M (V-07 measured 1.20–1.57 GB against a 1.2 GB projection).
