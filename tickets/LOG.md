@@ -61,3 +61,4 @@
 2026-11-25 V-07 simplicity re-review: PASS
 2026-11-25 V-08 started (code only; timing waits for AC and V-14 baselines)
 - 2026-11-25: V-08 code: PQ + IVF-PQ with re-rank (reuses ivf), 3 tests, pq binary; untimed; m=d control recall 0.975 at 10K (k-means misses rare values) — architect question.
+2026-11-25 V-08 code committed 9a6db66 (untimed); m=d control kept as measured; sent to reviewers
