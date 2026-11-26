@@ -71,3 +71,5 @@
 2026-11-25 V-09 simplicity review: FAIL (required: unused pub m field; optional: test-only helpers, Stats derives, single-pass mean, level draw, Cand clone, stale NOTES)
 2026-11-25 V-09 correctness review: PASS (medium: new node linked to cap not M; fixed by architect decision). Follow-ups sent to implementer
 - 2026-11-25: V-09 review follow-ups: new nodes link M (cap 2M only for back-links), tighter ef>=n distance bound, simplicity fixes; untimed 10K build 0.57/0.80/1.42 s.
+2026-11-25 V-09 simplicity re-review: PASS (2b5ed16)
+2026-11-25 V-09 correctness re-review: PASS (2b5ed16); stale control comment fixed; V-09 code ready, timing waits for AC

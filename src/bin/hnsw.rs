@@ -27,7 +27,7 @@ fn main() -> std::io::Result<()> {
         );
         let mut efs = vec![10, 20, 40, 80, 160, 320, 640];
         if n <= 10_000 {
-            efs.push(n); // control: ef ≥ n must give recall 1.0 with ≤ n·(M+1) distances
+            efs.push(n); // control: ef ≥ n must give recall 1.0 with ~n distances (each node once on layer 0)
         }
         for ef in efs {
             let stats = (0..qs.n()).map(|q| g.search(b, qs.row(q), K, ef).1);
