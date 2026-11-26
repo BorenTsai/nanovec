@@ -25,6 +25,23 @@ How much memory can compression save, what recall ceiling does it impose, and wh
 - **Cost denominator.** Report touched = codes scanned + nlist centroids + m×256 table entries per probe (residual tables are per list), each counted in its own column.
 
 ## Acceptance criteria
-- [ ] Test: with m = d (1-dim subspaces) and 256 ≥ distinct values per dim on a tiny integer set, ADC distances are exact
+- [x] Test: with m = d (1-dim subspaces) and 256 ≥ distinct values per dim on a tiny integer set, ADC distances are exact
 - [ ] Recall/memory/QPS table in `results/V-08/`
 - [ ] Answer: the recall ceiling per m, the re-rank cost per candidate vs V-01's streaming cost, and when PQ is worth it
+
+## Work log
+- 2026-11-25 (code, untimed; the machine is on battery and V-14 timing goes first on AC):
+  - **Index.** `src/pq.rs`: `Pq {train, encode, decode, table}`, `adc`, and `IvfPq {build, search, scanned, bytes}`; notes in `src/NOTES.md`. It reuses `ivf::kmeans`, `ivf::nearest` (now `pub(crate)`), `Ivf::build`, `Ivf::probes` and `Ivf::scanned`, with no new traits. Codes are stored in V-07's list order, and re-ranking reads the base by original id.
+  - **Tests.** 22/22 pass; build and clippy (all targets) are clean.
+    - `one_dim_subspaces_on_small_integers_are_exact`: m = d on 64 integer rows. ADC equals the exact distance, and ADC-only search equals `data::topk` for k = 1, 10, 64.
+    - `adc_equals_exact_distance_to_the_decoded_vector`: m = 4 IVF-PQ; ADC equals l2sq(residual query, decode(code)) within 1e-4 relative.
+    - `rerank_with_every_candidate_equals_brute_force`: rerank = n with all lists probed equals `data::topk`.
+  - **Binary.** `src/bin/pq.rs`, run as `pq sift <n> <nq>`:
+    - A same-process control `vectorized neon batch=1024`, then a control `ivfpq nlist=1 m=128` (m = d) with no re-rank.
+    - Then m ∈ {8, 16, 32} at nlist = round(√n), each built once, with nprobe ∈ {1, 4, 16, 64} × rerank ∈ {0, 10, 40, 160, 640} (0 = ADC only).
+    - Build lines report `build_s`, index/code/float bytes and markers (sustained, ungated). Cells use `run_config_approx` with touched = scanned + nlist + m·256·nprobe.
+  - **Functional smoke run** (unsaved, on battery; recall only, not timing):
+    - At 10K the m = d control reaches **recall 0.975, not 1.0**. 1-dim k-means with 256 centroids, initialized from 256 random sample rows, does not place a centroid on every distinct SIFT value: duplicated common values take the slots, so rare values share a centroid. Per the architect's note, 1.0 holds only "when k-means finds every value", and here it doesn't. **For the architect:** keep this as the measured control, or seed 1-dim codebooks from distinct values?
+    - Same run: m = 32, nprobe = 16, rerank = 40 → 0.995.
+  - **Projected peak RSS at 1M:** ~1.2 GB during the build. That is base 512 MB (kept for re-rank) + `Ivf::build`'s reordered copy 512 MB + codes up to 128 MB (the m = 128 control) + ~40 MB of training samples. After the build, about 0.55–0.65 GB. Check at 100K first (`/usr/bin/time -l`).
+  - **Pending:** gated runs 10K → 100K → 1M on AC after V-14: `scripts/gated.sh results/V-08 n<N>- /usr/bin/time -l target/release/pq sift <N> 1000`.

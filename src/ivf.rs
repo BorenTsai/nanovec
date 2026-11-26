@@ -16,7 +16,7 @@ pub struct Ivf {
 }
 
 /// Index of the nearest row of `cs` to `v` (lowest index on ties).
-fn nearest(cs: &Vecs<f32>, v: &[f32], kernel: Kernel) -> usize {
+pub(crate) fn nearest(cs: &Vecs<f32>, v: &[f32], kernel: Kernel) -> usize {
     let mut best = (f32::INFINITY, 0);
     for c in 0..cs.n() {
         let d = kernel(v, cs.row(c));
