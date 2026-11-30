@@ -1,0 +1,61 @@
+# V-15: write path and freshness across indexes (exploration)
+Status: todo | Milestone: M2 (exploration) | Depends on: V-07, V-08, V-09
+
+## Question
+What does each index charge for keeping up with writes (inserts, deletes, data drift), and where does that cost land: insert latency, query latency, recall, or a background rebuild? Is any index fundamentally write-bottlenecked, or is it a throughput tax that buffering hides?
+
+## Refined
+Indexes, all existing nanovec code unless noted:
+1. **Flat.** Append, and delete through a tombstone bitmap. This is the baseline: it never loses recall.
+2. **IVF-Flat (V-07).** Insert = nearest of nlist centroids + append to that list. Centroids stay fixed (no retrain). Delete = tombstone.
+3. **IVF-PQ (V-08).** Same as IVF-Flat, plus encoding the residual with fixed codebooks.
+4. **HNSW (V-09).** Incremental insert into a built graph (efConstruction 200), the same code path as build. Delete = tombstone: deleted nodes stay traversable but are excluded from results.
+5. **SPFresh-style IVF (new, only once 1–4 are measured).** IVF-Flat plus local rebalancing in RAM:
+   - a list that grows past a threshold is split in two by 2-means;
+   - vectors near the old boundary are reassigned to whichever nearby centroid is now nearest.
+
+   The design comes from the SPFresh paper (SOSP 2023, LIRE protocol). The paper is design guidance, not evidence. SPANN's disk layout is out of scope here (that's M4).
+6. **Buffered segment** (the LSM-style design), on top of HNSW or IVF. New vectors go to a flat buffer that is searched by brute force and merged by a full rebuild once it reaches B rows.
+
+Workload (SIFT; 100K first, then 1M):
+- Build on the first 50% of the base. Then stream in the remaining 50% in arrival order, in steps of 10%.
+- **Drift variant:** sort the stream by distance to one far-away point, so later inserts come from a region the initial centroids never saw. The random-order stream is the control.
+- **Deletes:** delete 10%, 30% and 50% of the initial rows at random.
+
+Measure at each step:
+- insert ns and cycles per vector (single thread, burst);
+- recall@10 and query cycles at a fixed setting (IVF nprobe and HNSW ef chosen for recall 0.95 at build time), against exact ground truth recomputed for the live set;
+- index bytes;
+- for SPFresh-style IVF: splits and reassigned vectors per 1,000 inserts;
+- for the buffered segment: query cycles vs B, and the time of one rebuild.
+
+Out of scope: concurrent writers. All our indexes are single-thread (V-09's `RefCell` scratch). Contention under concurrent inserts is **NOT VERIFIED** here; say so in the Answer.
+
+## Predictions (architect, 2026-11-30, before any code; may be refined before any run, never after)
+Basis: V-07 build and query results, V-14 access costs, and V-09's untimed 10K check (~80 µs per insert at M = 16, unsaved, so a weak basis).
+
+| cell | prediction | basis |
+|---|---|---|
+| Flat insert | <100 ns per vector (one 512 B append) | V-14 contiguous |
+| IVF-Flat insert, 1M nlist 1000 | ~11 µs (1,000 centroid distances × 36 cycles ≈ 36K cycles at 3.4 GHz) | V-07 |
+| HNSW insert, 1M M=16 | 0.5–2 ms (efC 200 search ≈ 3K distances at 90–180 ns, plus up to M re-prunes) | V-14, V-09 (weak) |
+| HNSW / IVF insert cost ratio | **~50–200×** | the two rows above |
+| IVF recall after +50% inserts, random order | within 0.01 of build-time recall | the data distribution doesn't change |
+| IVF recall after +50% inserts, drift order | drops ≥ 0.05 at fixed nprobe; lists skew; p99 rises | V-07 skew → p99 |
+| HNSW recall after +50% inserts | within 0.01 (inserts are a full build step) | algorithm |
+| HNSW, 50% tombstoned | recall at fixed ef drops, and query cycles rise ≥ 1.5×, because dead nodes are still expanded | weak |
+| SPFresh-style vs fixed IVF, drift order | recovers most of the drop, at < 2× the fixed-IVF insert cost | weak: paper claims, not our data |
+| Buffered segment | query cost grows linearly in B at V-14's contiguous ~36 cycles per row; B ≈ 1–5% of n stays within 2× of the unbuffered query | V-14, V-07 |
+
+Ways it could be wrong, each worth a finding:
+- HNSW inserts may be cheaper than predicted, if the upper layers and hub nodes stay in cache (the same caveat as V-14's implication for V-09).
+- The drift stream may not move IVF recall if SIFT's sorted order still covers every centroid's region.
+
+## Acceptance criteria
+- [ ] Test: after inserts, a search with nprobe = nlist (IVF) or ef ≥ n (HNSW) equals brute force over the live set. Tombstoned ids never appear.
+- [ ] Test (SPFresh-style): after a split, every vector sits in exactly one list, and the id map is a bijection onto the live set.
+- [ ] Gated tables in `results/V-15/`, at 100K then 1M, for both stream orders and the delete sweep
+- [ ] Answer: each prediction held or missed. Which index is write-bottlenecked, and on which axis (insert cost, recall drift or delete decay). Whether buffering hides the cost and at what B. Concurrency marked **NOT VERIFIED**.
+
+## Work log
+- 2026-11-30: filed by the architect after a user question on HNSW write cost. Index 5 is built only once 1–4 are measured; complexity is earned.

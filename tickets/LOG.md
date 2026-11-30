@@ -76,3 +76,4 @@
 2026-11-30 V-14 100K gated run started (AC, LPM 0; load avg 50 at start, bench.sh waits for <6)
 2026-11-30 V-14 gated 100K/1M/d768 done (8/8, 7/8, 7/8); Answer written; sent to reviewers
 2026-11-30 V-14 final reviews: correctness PASS, simplicity PASS (wording fixes applied); V-14 done. T-01 corrected to local (../experiments/T-01) in V-08 note
+2026-11-30 V-15 filed (write path and freshness: Flat, IVF-Flat, IVF-PQ, HNSW, SPFresh-style IVF, buffered segment), predictions written
