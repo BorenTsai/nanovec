@@ -1,5 +1,5 @@
 # V-15: write path and freshness across indexes (exploration)
-Status: todo | Milestone: M2 (exploration) | Depends on: V-07, V-08, V-09
+Status: in-progress | Milestone: M2 (exploration) | Depends on: V-07, V-08, V-09
 
 ## Question
 What does each index charge for keeping up with writes (inserts, deletes, data drift), and where does that cost land: insert latency, query latency, recall, or a background rebuild? Is any index fundamentally write-bottlenecked, or is it a throughput tax that buffering hides?
@@ -59,3 +59,13 @@ Ways it could be wrong, each worth a finding:
 
 ## Work log
 - 2026-11-30: filed by the architect after a user question on HNSW write cost. Index 5 is built only once 1–4 are measured; complexity is earned.
+- 2026-11-30 (phase 1 code, edits only, **not yet built or tested**; V-08 timing was running):
+  - **Inserts.** `Ivf::insert` adds per-list append tails. `IvfPq::insert` encodes into `tail_codes`. Flat is `Ivf` at nlist = 1. HNSW is refactored into `new` + `insert` with `build` = `new` + insert 0..n, so incremental inserts use the build path.
+  - **Tombstones.** Each index gets `search_with(.., keep)`, and `search` calls it with `|_| true`. `data::topk_among` gives the live-set ground truth.
+  - **Tests.** `ivf::inserts_and_tombstones_match_brute_force_over_the_live_set`, `hnsw::inserts_after_build_and_tombstones_match_brute_force_over_the_live_set` (with a reachability check), and `pq::inserted_codes_are_found_and_tombstones_never_returned`.
+  - **Binary.** `src/bin/fresh.rs`, run as `fresh sift <n> <nq> <random|drift>`:
+    - Build on the first 50%: Flat, IVF (nlist = √n), IVF-PQ (m = 16, rerank 40), HNSW (M = 16, efC 200).
+    - Pick the smallest nprobe / ef reaching recall 0.95 on the build-time live set.
+    - Stream the second half in 5 × 10% steps, in random or drift order (sorted by distance to the point [1000]^d). Then tombstone 10/30/50% of the initial rows.
+    - Each step prints `insert` lines (ns/cycles per insert and p_share, one-shot per step, not 5 reps) and `bytes` lines, then runs the 4 query cells against live ground truth (per-query ns/cycles).
+  - **Note for timing.** `Ivf::search` and `IvfPq::search` now route through `search_with`, with tails and a keep filter. Rebuilding changes the code the V-07/V-08 binaries measure, so build only after V-08 timing ends.

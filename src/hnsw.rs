@@ -37,7 +37,11 @@ pub struct Stats {
 }
 
 pub struct Hnsw {
-    entry: u32,
+    m: usize,
+    /// Level of every node, drawn up front so rows can be inserted later in any order (V-15).
+    levels: Vec<usize>,
+    /// Entry point and its level; None until the first insert.
+    entry: Option<(u32, usize)>,
     layers: Vec<Layer>,
     kernel: Kernel,
     /// Epoch-stamped visited marks (no per-search clearing).
@@ -47,8 +51,16 @@ pub struct Hnsw {
 impl Hnsw {
     /// Inserts rows 0..n in order: levels drawn with mL = 1/ln M (seeded); M links out per new node, cap 2M on layer 0.
     pub fn build(base: &Vecs<f32>, m: usize, ef_construction: usize, seed: u64, kernel: Kernel) -> Hnsw {
-        let (n, mut x) = (base.n(), seed);
-        let ml = 1.0 / (m as f64).ln();
+        let mut g = Hnsw::new(base.n(), m, seed, kernel);
+        for v in 0..base.n() {
+            g.insert(base, v as u32, ef_construction);
+        }
+        g
+    }
+
+    /// An empty graph with room for rows 0..n: levels drawn and adjacency allocated, nothing inserted yet.
+    pub fn new(n: usize, m: usize, seed: u64, kernel: Kernel) -> Hnsw {
+        let (ml, mut x) = (1.0 / (m as f64).ln(), seed);
         let mut level = || {
             let u = ((splitmix64(&mut x) >> 11) as f64 / (1u64 << 53) as f64).max(1e-300);
             (-u.ln() * ml) as usize
@@ -66,31 +78,35 @@ impl Hnsw {
                 Layer { cap, slot, len: vec![0; count as usize], nbrs: vec![0; count as usize * cap] }
             })
             .collect();
-        let mut g = Hnsw { entry: 0, layers, kernel, visited: std::cell::RefCell::new((vec![0; n], 0)) };
-        let mut top_level = levels.first().copied().unwrap_or(0);
-        for (v, &lv) in levels.iter().enumerate().skip(1) {
-            let q = base.row(v);
-            let mut stats = Stats::default();
-            let mut eps = vec![g.entry];
-            for l in (lv + 1..=top_level).rev() {
-                eps = vec![g.greedy(base, q, eps[0], l, &mut stats)];
-            }
-            for l in (0..=lv.min(top_level)).rev() {
-                let w = g.search_layer(base, q, &eps, ef_construction, l, &mut stats);
-                // Paper Alg. 1: a new node links to M neighbours on every layer; the 2M cap on layer 0 only
-                // bounds back-links (re-pruned in `link`).
-                let chosen = g.select(base, &w, m);
-                g.layers[l].set(v as u32, &chosen);
-                for &e in &chosen {
-                    g.link(base, e, v as u32, l);
-                }
-                eps = w.iter().map(|c| c.1).collect();
-            }
-            if lv > top_level {
-                (g.entry, top_level) = (v as u32, lv);
-            }
+        Hnsw { m, levels, entry: None, layers, kernel, visited: std::cell::RefCell::new((vec![0; n], 0)) }
+    }
+
+    /// Inserts row `v` of `base` (the same step for build and for later inserts, V-15). Each row once.
+    pub fn insert(&mut self, base: &Vecs<f32>, v: u32, ef_construction: usize) {
+        let lv = self.levels[v as usize];
+        let Some((entry, top)) = self.entry else {
+            self.entry = Some((v, lv));
+            return;
+        };
+        let (q, mut stats) = (base.row(v as usize), Stats::default());
+        let mut eps = vec![entry];
+        for l in (lv + 1..=top).rev() {
+            eps = vec![self.greedy(base, q, eps[0], l, &mut stats)];
         }
-        g
+        for l in (0..=lv.min(top)).rev() {
+            let w = self.search_layer(base, q, &eps, ef_construction, l, &mut stats, |_| true);
+            // Paper Alg. 1: a new node links to M neighbours on every layer; the 2M cap on layer 0 only
+            // bounds back-links (re-pruned in `link`).
+            let chosen = self.select(base, &w, self.m);
+            self.layers[l].set(v, &chosen);
+            for &e in &chosen {
+                self.link(base, e, v, l);
+            }
+            eps = w.iter().map(|c| c.1).collect();
+        }
+        if lv > top {
+            self.entry = Some((v, lv));
+        }
     }
 
     /// Adds `v` to `e`'s list on layer `l`; if full, re-selects e's neighbours with the heuristic.
@@ -148,9 +164,12 @@ impl Hnsw {
         }
     }
 
-    /// Beam search on layer `l` from `eps`; returns up to `ef` nearest found, sorted by (distance, id).
+    /// Beam search on layer `l` from `eps`; returns up to `ef` nearest found with `keep(id)` true, sorted by
+    /// (distance, id). Nodes failing `keep` (V-15 tombstones) are still expanded, just never returned.
+    #[allow(clippy::too_many_arguments)]
     fn search_layer(
         &self, base: &Vecs<f32>, q: &[f32], eps: &[u32], ef: usize, l: usize, st: &mut Stats,
+        keep: impl Fn(u32) -> bool,
     ) -> Vec<Cand<()>> {
         let mut vis = self.visited.borrow_mut();
         vis.1 += 1;
@@ -161,7 +180,9 @@ impl Hnsw {
             let d = (self.kernel)(q, base.row(e as usize));
             st.dists += 1;
             cand.push(Reverse(Cand(d, e, ())));
-            res.push(Cand(d, e, ()));
+            if keep(e) {
+                res.push(Cand(d, e, ()));
+            }
         }
         while res.len() > ef {
             res.pop();
@@ -181,9 +202,11 @@ impl Hnsw {
                 let cu = Cand(du, u, ());
                 if res.len() < ef || res.peek().is_some_and(|w| cu < *w) {
                     cand.push(Reverse(cu));
-                    res.push(cu);
-                    if res.len() > ef {
-                        res.pop();
+                    if keep(u) {
+                        res.push(cu);
+                        if res.len() > ef {
+                            res.pop();
+                        }
                     }
                 }
             }
@@ -193,12 +216,17 @@ impl Hnsw {
 
     /// Top-k ids (ties by lower id) with beam width `ef` (≥ k) on layer 0, and the query's work counters.
     pub fn search(&self, base: &Vecs<f32>, q: &[f32], k: usize, ef: usize) -> (Vec<u32>, Stats) {
+        self.search_with(base, q, k, ef, |_| true)
+    }
+
+    /// `search` returning only ids with `keep(id)` true (V-15 tombstones); dead nodes are still traversed.
+    pub fn search_with(&self, base: &Vecs<f32>, q: &[f32], k: usize, ef: usize, keep: impl Fn(u32) -> bool) -> (Vec<u32>, Stats) {
         let mut st = Stats::default();
-        let mut cur = self.entry;
-        for l in (1..self.layers.len()).rev() {
+        let Some((mut cur, top)) = self.entry else { return (Vec::new(), st) };
+        for l in (1..=top).rev() {
             cur = self.greedy(base, q, cur, l, &mut st);
         }
-        let w = self.search_layer(base, q, &[cur], ef.max(k), 0, &mut st);
+        let w = self.search_layer(base, q, &[cur], ef.max(k), 0, &mut st, keep);
         (w.into_iter().take(k).map(|c| c.1).collect(), st)
     }
 
@@ -227,8 +255,9 @@ impl Hnsw {
     #[cfg(test)]
     pub fn reachable_on_layer0(&self) -> usize {
         let n = self.layers[0].slot.len();
-        let (mut seen, mut queue) = (vec![false; n], vec![self.entry]);
-        seen[self.entry as usize] = true;
+        let entry = self.entry.expect("graph is empty").0;
+        let (mut seen, mut queue) = (vec![false; n], vec![entry]);
+        seen[entry as usize] = true;
         while let Some(v) = queue.pop() {
             for &u in self.layers[0].neighbours(v) {
                 if !std::mem::replace(&mut seen[u as usize], true) {
@@ -243,7 +272,7 @@ impl Hnsw {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::data::{synthetic, topk};
+    use crate::data::{synthetic, topk, topk_among};
     use crate::kernels::l2sq_neon;
 
     #[test]
@@ -261,6 +290,25 @@ mod tests {
                     let bound = 400 + g.upper_layer_nodes() * (m + 1);
                     assert!(st.dists <= bound, "M={m}: {} distances > {bound}", st.dists);
                 }
+            }
+        }
+    }
+
+    #[test]
+    fn inserts_after_build_and_tombstones_match_brute_force_over_the_live_set() {
+        // "Build" on rows 0..200, insert 200..400 later (in reverse, as a stream), tombstone every 5th id.
+        let base = synthetic(400, 16, 3);
+        let mut g = Hnsw::new(400, 8, 11, l2sq_neon);
+        for v in (0..200).chain((200..400).rev()) {
+            g.insert(&base, v, 64);
+        }
+        let alive = |id: u32| id % 5 != 0;
+        let live: Vec<u32> = (0..400).filter(|&i| alive(i)).collect();
+        assert_eq!(g.reachable_on_layer0(), 400);
+        for qs in 0..5 {
+            let q = synthetic(1, 16, 100 + qs).data;
+            for k in [1, 10, 320] {
+                assert_eq!(g.search_with(&base, &q, k, 400, alive).0, topk_among(&base, &live, &q, k), "k={k}");
             }
         }
     }

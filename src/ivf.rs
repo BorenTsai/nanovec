@@ -13,6 +13,14 @@ pub struct Ivf {
     pub offsets: Vec<usize>,
     pub data: Vec<f32>,
     pub ids: Vec<u32>,
+    /// Rows inserted after the build (V-15), appended per list: contiguous within each tail.
+    pub tails: Vec<Tail>,
+}
+
+#[derive(Default)]
+pub struct Tail {
+    pub data: Vec<f32>,
+    pub ids: Vec<u32>,
 }
 
 /// Index of the nearest row of `cs` to `v` (lowest index on ties).
@@ -74,15 +82,26 @@ impl Ivf {
             data[p * d..(p + 1) * d].copy_from_slice(base.row(i));
             ids[p] = i as u32;
         }
-        Ivf { centroids, offsets, data, ids }
+        let tails = (0..nlist).map(|_| Tail::default()).collect();
+        Ivf { centroids, offsets, data, ids, tails }
     }
 
+    /// Rows in list `l`: built rows plus inserted tail rows.
     pub fn list_len(&self, l: usize) -> usize {
-        self.offsets[l + 1] - self.offsets[l]
+        self.offsets[l + 1] - self.offsets[l] + self.tails[l].ids.len()
     }
 
     pub fn bytes(&self) -> usize {
-        4 * (self.centroids.data.len() + self.data.len() + self.ids.len()) + 8 * self.offsets.len()
+        let tails: usize = self.tails.iter().map(|t| t.data.len() + t.ids.len()).sum();
+        4 * (self.centroids.data.len() + self.data.len() + self.ids.len() + tails) + 8 * self.offsets.len()
+    }
+
+    /// Inserts row `v` as `id` into the list of its nearest (fixed) centroid; returns that list.
+    pub fn insert(&mut self, id: u32, v: &[f32], kernel: Kernel) -> usize {
+        let l = nearest(&self.centroids, v, kernel);
+        self.tails[l].data.extend_from_slice(v);
+        self.tails[l].ids.push(id);
+        l
     }
 
     /// The `nprobe` lists whose centroids are nearest to `q`, ordered by (distance, list).
@@ -105,17 +124,23 @@ impl Ivf {
 
     /// Top-k ids (ties by lower id) over the `nprobe` nearest lists.
     pub fn search(&self, q: &[f32], kernel: Kernel, k: usize, nprobe: usize) -> Vec<u32> {
+        self.search_with(q, kernel, k, nprobe, |_| true)
+    }
+
+    /// `search` over built and inserted rows, skipping ids where `keep` is false (V-15 tombstones).
+    pub fn search_with(&self, q: &[f32], kernel: Kernel, k: usize, nprobe: usize, keep: impl Fn(u32) -> bool) -> Vec<u32> {
         assert_eq!(q.len(), self.centroids.dim, "query dimension must match the index");
         let d = q.len();
         let (mut heap, mut dist) = (BinaryHeap::with_capacity(k + 1), Vec::with_capacity(BATCH));
         for l in self.probes(q, kernel, nprobe) {
-            let (lo, hi) = (self.offsets[l], self.offsets[l + 1]);
-            for s in (lo..hi).step_by(BATCH) {
-                let e = (s + BATCH).min(hi);
-                dist.clear();
-                dist.extend(self.data[s * d..e * d].chunks_exact(d).map(|r| kernel(q, r)));
-                for (i, &x) in dist.iter().enumerate() {
-                    push_topk(&mut heap, k, Cand(x, self.ids[s + i], ()));
+            let (lo, hi, t) = (self.offsets[l], self.offsets[l + 1], &self.tails[l]);
+            for (rows, ids) in [(&self.data[lo * d..hi * d], &self.ids[lo..hi]), (&t.data[..], &t.ids[..])] {
+                for (rs, is) in rows.chunks(BATCH * d).zip(ids.chunks(BATCH)) {
+                    dist.clear();
+                    dist.extend(rs.chunks_exact(d).map(|r| kernel(q, r)));
+                    for (&x, &id) in dist.iter().zip(is).filter(|(_, &id)| keep(id)) {
+                        push_topk(&mut heap, k, Cand(x, id, ()));
+                    }
                 }
             }
         }
@@ -126,7 +151,7 @@ impl Ivf {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::data::{synthetic, topk};
+    use crate::data::{synthetic, topk, topk_among};
     use crate::kernels::{l2sq_neon, l2sq_scalar};
 
     #[test]
@@ -142,6 +167,26 @@ mod tests {
                     assert_eq!(idx.search(&query, l2sq_neon, k, nlist), topk(&base, &query, k), "nlist={nlist} k={k}");
                     assert_eq!(idx.scanned(&query, l2sq_neon, nlist), 300);
                 }
+            }
+        }
+    }
+
+    #[test]
+    fn inserts_and_tombstones_match_brute_force_over_the_live_set() {
+        // Build on the first half, insert the rest into fixed centroids, tombstone every 7th id.
+        let base = Vecs { dim: 4, data: (0..300 * 4).map(|i| ((i * 37) % 7) as f32).collect() };
+        let half = Vecs { dim: 4, data: base.data[..150 * 4].to_vec() };
+        let mut idx = Ivf::build(&half, 5, 100, 5, 42, l2sq_neon);
+        for v in 150..300 {
+            idx.insert(v as u32, base.row(v), l2sq_neon);
+        }
+        let alive = |id: u32| id % 7 != 0;
+        let live: Vec<u32> = (0..300).filter(|&i| alive(i)).collect();
+        for q in 0..6 {
+            let query: Vec<f32> = (0..4).map(|j| ((q * 5 + j * 3) % 7) as f32).collect();
+            for k in [1, 10, 300] {
+                let got = idx.search_with(&query, l2sq_neon, k, 5, alive);
+                assert_eq!(got, topk_among(&base, &live, &query, k), "k={k}");
             }
         }
     }

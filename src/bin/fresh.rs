@@ -1,0 +1,131 @@
+//! V-15 phase 1: build Flat / IVF-Flat / IVF-PQ / HNSW on the first half of a SIFT rung, stream the rest in 10%
+//! steps (random or drift order), then tombstone 10/30/50% of the initial rows; query and insert costs per step.
+//! Usage: fresh sift <n_base> <n_queries> <random|drift>
+use nanovec::bench::{end, recall_at_k, run_config_approx, start, Counters, Rung};
+use nanovec::data::{sample_ids, topk_among, Vecs};
+use nanovec::hnsw::Hnsw;
+use nanovec::ivf::Ivf;
+use nanovec::kernels::{l2sq_auto, l2sq_neon};
+use nanovec::pq::IvfPq;
+use std::time::Instant;
+
+const K: usize = 10;
+const EFC: usize = 200;
+const RERANK: usize = 40;
+
+struct Indexes {
+    flat: Ivf,
+    ivf: Ivf,
+    pq: IvfPq,
+    hnsw: Hnsw,
+}
+
+/// Mean recall@K of `search` against the rung's current (live-set) ground truth; untimed.
+fn recall(r: &Rung, search: impl Fn(&[f32]) -> Vec<u32>) -> f64 {
+    let qs = &r.queries;
+    (0..qs.n()).map(|q| recall_at_k(&r.base, qs.row(q), &search(qs.row(q)), r.gt.row(q), K)).sum::<f64>() / qs.n() as f64
+}
+
+/// Smallest setting in `opts` whose recall reaches 0.95 (the last one if none does).
+fn pick(opts: &[usize], rec: impl Fn(usize) -> f64) -> usize {
+    *opts.iter().find(|&&o| rec(o) >= 0.95).unwrap_or(opts.last().unwrap())
+}
+
+fn main() -> std::io::Result<()> {
+    let args: Vec<String> = std::env::args().skip(1).collect();
+    let order = args.get(3).expect("usage: fresh sift <n> <nq> <random|drift>").clone();
+    let mut r = start(&args[..3], K)?;
+    let (n, d) = (r.base.n(), r.base.dim);
+    let n0 = n / 2;
+    let mut stream: Vec<u32> = sample_ids(n - n0, n - n0, 13).into_iter().map(|i| (n0 + i) as u32).collect();
+    if order == "drift" {
+        // Later inserts come from a region far from the initial centroids: sort by distance to a far point.
+        let far = vec![1000.0f32; d];
+        stream.sort_by(|&a, &b| l2sq_auto(r.base.row(a as usize), &far).total_cmp(&l2sq_auto(r.base.row(b as usize), &far)));
+    }
+    let nlist = (n as f64).sqrt().round() as usize;
+    let half = Vecs { dim: d, data: r.base.data[..n0 * d].to_vec() };
+    let t = Instant::now();
+    let mut ix = Indexes {
+        flat: Ivf::build(&half, 1, n0.min(64), 1, 7, l2sq_neon),
+        ivf: Ivf::build(&half, nlist, (64 * nlist).min(n0), 10, 7, l2sq_neon),
+        pq: IvfPq::build(&half, nlist, 16, (64 * 256).min(n0), 10, 7, l2sq_neon),
+        hnsw: Hnsw::new(n, 16, 7, l2sq_neon),
+    };
+    for v in 0..n0 {
+        ix.hnsw.insert(&r.base, v as u32, EFC);
+    }
+    drop(half);
+    println!("build order={order} n0={n0} nlist={nlist} pq_m=16 hnsw_m=16 ef_construction={EFC} build_s={:.2}", t.elapsed().as_secs_f64());
+
+    let (mut dead, mut live_n) = (vec![true; n], n0);
+    dead[..n0].fill(false);
+    let set_gt = |r: &mut Rung, dead: &[bool]| {
+        let live: Vec<u32> = (0..n as u32).filter(|&i| !dead[i as usize]).collect();
+        let qs = &r.queries;
+        r.gt = Vecs { dim: K, data: (0..qs.n()).flat_map(|q| topk_among(&r.base, &live, qs.row(q), K)).collect() };
+    };
+    set_gt(&mut r, &dead);
+    // Fixed settings: the smallest reaching recall 0.95 on the build-time live set.
+    let alive = |dead: &[bool]| move |id: u32| !dead[id as usize];
+    let probes = [1, 2, 4, 8, 16, 32, 64, 128];
+    let nprobe = pick(&probes, |p| recall(&r, |q| ix.ivf.search_with(q, l2sq_neon, K, p, alive(&dead))));
+    let pq_nprobe = pick(&probes, |p| recall(&r, |q| ix.pq.search_with(&r.base, q, l2sq_neon, K, p, RERANK, alive(&dead))));
+    let ef = pick(&[10, 20, 40, 80, 160, 320, 640], |e| recall(&r, |q| ix.hnsw.search_with(&r.base, q, K, e, alive(&dead)).0));
+    println!("settings ivf_nprobe={nprobe} pq_nprobe={pq_nprobe} pq_rerank={RERANK} hnsw_ef={ef}");
+
+    let query_cells = |r: &Rung, ix: &Indexes, dead: &[bool], phase: &str, live_n: usize| {
+        let at = format!("order={order} phase={phase} live={live_n} per=query");
+        let bytes = [ix.flat.bytes(), ix.ivf.bytes(), ix.pq.bytes(), ix.hnsw.bytes()];
+        println!("bytes {at} flat={} ivf={} ivfpq={} hnsw={}", bytes[0], bytes[1], bytes[2], bytes[3]);
+        run_config_approx(&format!("fresh index=flat {at}"), r, K, 1.0, |q| ix.flat.search_with(q, l2sq_neon, K, 1, alive(dead)));
+        run_config_approx(&format!("fresh index=ivf nprobe={nprobe} {at}"), r, K, 1.0, |q| {
+            ix.ivf.search_with(q, l2sq_neon, K, nprobe, alive(dead))
+        });
+        run_config_approx(&format!("fresh index=ivfpq nprobe={pq_nprobe} rerank={RERANK} {at}"), r, K, 1.0, |q| {
+            ix.pq.search_with(&r.base, q, l2sq_neon, K, pq_nprobe, RERANK, alive(dead))
+        });
+        run_config_approx(&format!("fresh index=hnsw ef={ef} {at}"), r, K, 1.0, |q| {
+            ix.hnsw.search_with(&r.base, q, K, ef, alive(dead)).0
+        });
+    };
+    query_cells(&r, &ix, &dead, "build", live_n);
+
+    for step in 1..=5 {
+        let batch = &stream[(step - 1) * (n - n0) / 5..step * (n - n0) / 5];
+        let timed = |name: &str, f: &mut dyn FnMut(u32)| {
+            let (c0, t) = (Counters::now(), Instant::now());
+            for &v in batch {
+                f(v);
+            }
+            let (ns, c) = (t.elapsed().as_nanos() as f64, Counters::now().since(c0));
+            println!(
+                "insert index={name} order={order} step={step} count={} ns_per_insert={:.1} cycles_per_insert={:.1} p_share={:.3}",
+                batch.len(), ns / batch.len() as f64, c.cycles as f64 / batch.len() as f64, c.p_share()
+            );
+        };
+        let b = &r.base;
+        timed("flat", &mut |v| _ = ix.flat.insert(v, b.row(v as usize), l2sq_neon));
+        timed("ivf", &mut |v| _ = ix.ivf.insert(v, b.row(v as usize), l2sq_neon));
+        timed("ivfpq", &mut |v| ix.pq.insert(v, b.row(v as usize), l2sq_neon));
+        timed("hnsw", &mut |v| ix.hnsw.insert(b, v, EFC));
+        for &v in batch {
+            dead[v as usize] = false;
+        }
+        live_n += batch.len();
+        set_gt(&mut r, &dead);
+        query_cells(&r, &ix, &dead, &format!("insert{step}"), live_n);
+    }
+
+    let del = sample_ids(n0, n0, 17);
+    for pct in [10, 30, 50] {
+        for &v in &del[..n0 * pct / 100] {
+            dead[v] = true;
+        }
+        live_n = dead.iter().filter(|&&x| !x).count();
+        set_gt(&mut r, &dead);
+        query_cells(&r, &ix, &dead, &format!("delete{pct}"), live_n);
+    }
+    end(&r);
+    Ok(())
+}
