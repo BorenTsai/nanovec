@@ -1,5 +1,5 @@
 # V-14: same scan, three access patterns (where vectorization stops mattering)
-Status: in-progress | Milestone: M2 | Depends on: V-06, before V-09
+Status: done | Milestone: M2 | Depends on: V-06, before V-09
 
 ## Question
 M1 found "SIMD and batching win" for a contiguous scan. Is that a property of the *access pattern*, not of vector search? Predict, from numbers already measured, how much SIMD and batching still buy when rows are visited in random order, and when each row's address depends on the previous row's result (a graph walk). This explains HNSW (V-09) before we build it.
@@ -69,7 +69,7 @@ Compare in cycles alongside ns. Single-thread ns is burst. The dependent pattern
   - **GHz:** NEON cells median 3.33–3.45 GHz. The dependent cell's minimum dropped to 2.52 GHz at 1M, which the burst filter removes.
 
 ## Answer
-Burst ns (`table_n1000000.txt`, `table_n250000-d768.txt`), single thread, NEON = batch 1024 unless noted.
+Burst ns from `table_<tag>.txt`, cycles from `table_<tag>_cycles.txt`; single thread, NEON = batch 1024 unless noted. T-01 is the pointer-chase experiment on this machine in `../experiments/T-01` (sibling lab, outside nanovec).
 
 | prediction | measured | verdict |
 |---|---|---|
@@ -77,17 +77,17 @@ Burst ns (`table_n1000000.txt`, `table_n250000-d768.txt`), single thread, NEON =
 | contiguous scalar d=128 ~92 ns | 91.1 ns | **held** |
 | dependent NEON d=128 ~125 ns, ~12× contiguous | 177.6 ns, 17.2× | **missed, +42%** |
 | dependent scalar d=128 ~206 ns | 270.3 ns | **missed, +31%** |
-| NEON gain, dependent d=128 ~1.65× | 1.52× (vs 8.8× contiguous) | **held within 8%** |
+| NEON gain, dependent d=128 ~1.65× | 1.52× (vs 8.8× contiguous) | **held within 8%**, but both terms missed and the ratio held by compensation |
 | dependent NEON d=768 ~175 ns, ~3× contiguous | 365.5 ns, 6.1× | **missed, 2.1× slower** |
 | NEON gain, dependent d=768 ~5.4× | 2.87× | **missed** |
 | random-independent ≥3× faster than dependent | 1.96× (d=128), 1.14× (d=768) | **missed** (prediction marked weak) |
-| batching random gains ≪ 1.3× | 1.05× (d=128), 1.01× (d=768) | **held** |
+| batching random gains ≪ 1.3× | 1.05× (d=128), 1.01× (d=768) | **held**, but the in-process contiguous reference is only 1.08× (11.16 → 10.32 ns), so this doesn't show the miss dominates |
 
 - **Causes the data shows:**
-  - **Dependence costs more than the memory wait.** With the walk cache-resident (`dependent_l2`, 2,048 rows), a step costs 32.1 ns NEON vs 10.3 contiguous, and 163 ns scalar vs 91. So serializing rows also removes the CPU's overlap of consecutive rows' arithmetic, which the predictions left out. The step also includes hash + udiv + call.
-  - **The memory part doesn't add up neatly.** Subtracting the control leaves 145 ns NEON and 107 ns scalar at d=128, against T-01's 114 ns. The costs are not additive, so treat these as bounds, not a decomposition.
+  - **Dependence costs more than the memory wait.** With the walk cache-resident (`dependent_l2`, 2,048 rows), a step costs 32.1 ns NEON vs 10.3 contiguous, and 163 ns scalar vs 91. That step includes a dependent L2 hit (1 MB > 128 KiB L1d), the hash + udiv + call, and the loss of cross-row overlap. The loss is clear for scalar: contiguous runs at 310 cycles/row, below one serial FMA chain (128 × 4 = 512 cycles), while the walk costs 570. The predictions left all three out.
+  - **The memory part doesn't add up neatly.** Subtracting the control leaves 145 ns NEON and 107 ns scalar at d=128, against T-01's 114 ns (1 GiB pointer chase). The costs are not additive, so treat these as bounds, not a decomposition.
   - **At d=768, random-independent is almost as slow as dependent** (321 vs 366 ns). A 3 KB row is 24 cache lines whose misses already overlap within the row, so independence across rows adds little.
   - **A random row reads at ~9.6 GB/s (d=768) and ~5.6 GB/s (d=128), against ~50 GB/s contiguous.** Even with independent addresses, a single thread gets about 5–9× less bandwidth from random rows than from a stream.
   - **NOT VERIFIED** whether the extra over 114 ns is TLB misses (16 KiB pages), a follow-on-line stream slower than the first miss, or prefetcher behaviour. Separating them needs counters we don't have without sudo.
 - **SIMD hides behind contiguous access.** NEON over random rows (90.7 ns) is no faster than scalar over contiguous rows (91.1 ns) at d=128. Vectorizing the kernel buys ~9× only when the rows stream.
-- **Implication for V-09 (HNSW):** a hop's neighbours are independent random rows, so expect ~90–180 ns (300–620 cycles) per distance at 1M d=128. HNSW must compute about 9–17× fewer distances than a scan just to break even per distance. **Hypothesis for M4 (not measured here):** on slower tiers the dependent chain, not the distance count, sets latency, because cross-row independence buys only 1.1–2×.
+- **Implication for V-09 (HNSW):** a hop's neighbours are independent random rows, so expect ~90–180 ns (300–620 cycles) per distance at 1M d=128. HNSW must compute about 9–17× fewer distances than a scan just to break even per query. The main way this could be wrong: frequently visited nodes (upper layers, hubs) stay in cache, which would make it cheaper. V-09 tests it. **Hypothesis for M4 (not measured here):** on slower tiers the dependent chain, not the distance count, sets latency, because cross-row independence buys only 1.1–2×.

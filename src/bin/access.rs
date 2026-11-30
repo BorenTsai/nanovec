@@ -15,7 +15,8 @@ fn main() -> std::io::Result<()> {
     let r = start(&args, 10)?;
     let (b, q, n, d) = (&r.base, r.queries.row(0), r.base.n(), r.base.dim);
     let perm = sample_ids(n, n, 11);
-    // Control: the same walk over the first 2,048 rows (fits in L2), so hash + udiv + call cost without misses.
+    // Control: the same walk over the first 2,048 rows (1 MB at d=128; 6 MB at d=768, at the edge of L2),
+    // so hash + udiv + call + L2 hits without DRAM misses.
     let small = Vecs { dim: d, data: b.data[..L2_ROWS.min(n) * d].to_vec() };
     for (kn, f) in [("scalar", l2sq_scalar as Kernel), ("neon", l2sq_neon)] {
         let cells: [(&str, usize, &dyn Fn() -> f64); 6] = [
