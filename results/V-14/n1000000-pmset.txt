@@ -1,0 +1,3 @@
+Now drawing from 'AC Power'
+ -InternalBattery-0 (id=REDACTED)	89%; charging; 0:39 remaining present: true
+ lowpowermode         0

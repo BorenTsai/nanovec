@@ -73,3 +73,5 @@
 - 2026-11-25: V-09 review follow-ups: new nodes link M (cap 2M only for back-links), tighter ef>=n distance bound, simplicity fixes; untimed 10K build 0.57/0.80/1.42 s.
 2026-11-25 V-09 simplicity re-review: PASS (2b5ed16)
 2026-11-25 V-09 correctness re-review: PASS (2b5ed16); stale control comment fixed; V-09 code ready, timing waits for AC
+2026-11-30 V-14 100K gated run started (AC, LPM 0; load avg 50 at start, bench.sh waits for <6)
+2026-11-30 V-14 gated 100K/1M/d768 done (8/8, 7/8, 7/8); Answer written; sent to reviewers

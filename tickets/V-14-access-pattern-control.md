@@ -41,8 +41,8 @@ Compare in cycles alongside ns. Single-thread ns is burst. The dependent pattern
 
 ## Acceptance criteria
 - [x] Test: on integer data, patterns 1 and 2 give the same f64 sum of distances (exact, because every distance is an integer). Pattern 3's row-id sequence equals a plain reference loop's.
-- [ ] Gated tables in `results/V-14/` (100K, then 1M SIFT; 250K d=768)
-- [ ] Answer: each prediction marked held / missed by how much, with the cause where the data shows it. In one line, what this implies for HNSW (V-09) and for slower tiers (M4).
+- [x] Gated tables in `results/V-14/` (100K, then 1M SIFT; 250K d=768)
+- [x] Answer: each prediction marked held / missed by how much, with the cause where the data shows it. In one line, what this implies for HNSW (V-09) and for slower tiers (M4).
 
 ## Work log
 - 2026-11-24: filed by the architect at the user's request, as a deliberate counterpoint to M1's "vectorize everything".
@@ -61,3 +61,33 @@ Compare in cycles alongside ns. Single-thread ns is burst. The dependent pattern
   - `contiguous` and `random` now share one loop (`score`), differing only in `i` vs `perm[i]`, which removes the extra per-row `extend` call random paid at batch 1.
   - `next_row` is private, and `dependent` returns only the sum.
   - **Correction:** M2 cache lines are 128 B, so a row is 4 lines at d = 128 and 24 at d = 768, not 8 / 48. Fixed in the Refined and "could be wrong" text; the Predictions table is unchanged.
+- 2026-11-30 (gated timing; binary built at b912108, `access` code unchanged since 309e0b6):
+  - `scripts/gated.sh results/V-14 <tag> /usr/bin/time -l target/release/access sift 100000 | sift 1000000 | syn 250000 768`. AC, `lowpowermode 0` (`*-pmset.txt`, `power_*.txt`).
+  - **Kept by the marker:** 8/8 (100K), 7/8 (1M: run2's end marker 1,036 ns), 7/8 (d=768: run5).
+  - **Tables:** `table_<tag>_cycles.txt` (`--min-pshare 0.99`) and `table_<tag>.txt` (burst, adds `--min-ghz 3.3`). Burst reps kept: 355/480, 359/420 and 238/420.
+  - **Peak RSS:** 57 MB / 780 MB / 524 MB.
+  - **GHz:** NEON cells median 3.33–3.45 GHz. The dependent cell's minimum dropped to 2.52 GHz at 1M, which the burst filter removes.
+
+## Answer
+Burst ns (`table_n1000000.txt`, `table_n250000-d768.txt`), single thread, NEON = batch 1024 unless noted.
+
+| prediction | measured | verdict |
+|---|---|---|
+| contiguous NEON d=128 ~10.5 ns, ~36 cycles | 10.32 ns, 35.3 cycles | **held** |
+| contiguous scalar d=128 ~92 ns | 91.1 ns | **held** |
+| dependent NEON d=128 ~125 ns, ~12× contiguous | 177.6 ns, 17.2× | **missed, +42%** |
+| dependent scalar d=128 ~206 ns | 270.3 ns | **missed, +31%** |
+| NEON gain, dependent d=128 ~1.65× | 1.52× (vs 8.8× contiguous) | **held within 8%** |
+| dependent NEON d=768 ~175 ns, ~3× contiguous | 365.5 ns, 6.1× | **missed, 2.1× slower** |
+| NEON gain, dependent d=768 ~5.4× | 2.87× | **missed** |
+| random-independent ≥3× faster than dependent | 1.96× (d=128), 1.14× (d=768) | **missed** (prediction marked weak) |
+| batching random gains ≪ 1.3× | 1.05× (d=128), 1.01× (d=768) | **held** |
+
+- **Causes the data shows:**
+  - **Dependence costs more than the memory wait.** With the walk cache-resident (`dependent_l2`, 2,048 rows), a step costs 32.1 ns NEON vs 10.3 contiguous, and 163 ns scalar vs 91. So serializing rows also removes the CPU's overlap of consecutive rows' arithmetic, which the predictions left out. The step also includes hash + udiv + call.
+  - **The memory part doesn't add up neatly.** Subtracting the control leaves 145 ns NEON and 107 ns scalar at d=128, against T-01's 114 ns. The costs are not additive, so treat these as bounds, not a decomposition.
+  - **At d=768, random-independent is almost as slow as dependent** (321 vs 366 ns). A 3 KB row is 24 cache lines whose misses already overlap within the row, so independence across rows adds little.
+  - **A random row reads at ~9.6 GB/s (d=768) and ~5.6 GB/s (d=128), against ~50 GB/s contiguous.** Even with independent addresses, a single thread gets about 5–9× less bandwidth from random rows than from a stream.
+  - **NOT VERIFIED** whether the extra over 114 ns is TLB misses (16 KiB pages), a follow-on-line stream slower than the first miss, or prefetcher behaviour. Separating them needs counters we don't have without sudo.
+- **SIMD hides behind contiguous access.** NEON over random rows (90.7 ns) is no faster than scalar over contiguous rows (91.1 ns) at d=128. Vectorizing the kernel buys ~9× only when the rows stream.
+- **Implication for V-09 (HNSW):** a hop's neighbours are independent random rows, so expect ~90–180 ns (300–620 cycles) per distance at 1M d=128. HNSW must compute about 9–17× fewer distances than a scan just to break even per distance. **Implication for M4:** on slower tiers the dependent chain, not the distance count, sets latency, because cross-row independence buys only 1.1–2×.

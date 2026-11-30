@@ -1,0 +1,34 @@
+[bench-lock] acquired after 0s
+qos_user_interactive_rc=0 set=sift n=100000 nq=1 d=128
+marker start ns_per_dist=876.629,861.416,861.809,809.506,807.367
+contiguous scalar batch=1 d=128 n=100000 rows=100000 passes=16 ns_per_row=95.214,94.779,94.777,94.487,97.588 p_share=1.000,1.000,1.000,1.000,0.995 cycles_per_row=324.153,321.915,322.123,321.797,323.981
+contiguous scalar batch=1024 d=128 n=100000 rows=100000 passes=16 ns_per_row=99.265,92.536,93.468,93.083,91.858 p_share=0.972,0.999,0.992,0.999,1.000 cycles_per_row=318.013,313.007,313.153,312.546,310.783
+random scalar batch=1 d=128 n=100000 rows=100000 passes=8 ns_per_row=179.764,181.291,209.551,200.422,185.630 p_share=1.000,1.000,0.978,0.987,1.000 cycles_per_row=611.803,619.665,686.502,668.362,638.681
+random scalar batch=1024 d=128 n=100000 rows=100000 passes=8 ns_per_row=211.412,216.441,224.298,218.049,224.158 p_share=0.983,0.983,0.969,0.966,0.987 cycles_per_row=682.184,692.271,705.257,689.166,685.832
+dependent scalar batch=1 d=128 n=100000 rows=100000 passes=4 ns_per_row=279.528,280.133,278.146,266.473,239.011 p_share=0.998,0.997,0.993,1.000,1.000 cycles_per_row=859.009,851.105,826.583,823.021,804.341
+dependent_l2 scalar batch=1 d=128 n=100000 rows=2048 passes=8 ns_per_row=175.664,167.545,170.379,183.267,178.003 p_share=0.991,1.000,0.998,0.973,0.983 cycles_per_row=575.294,569.491,571.044,581.544,577.616
+contiguous neon batch=1 d=128 n=100000 rows=100000 passes=128 ns_per_row=13.001,12.178,13.743,11.530,11.318 p_share=0.979,1.000,0.957,1.000,1.000 cycles_per_row=41.591,40.481,41.141,38.965,38.391
+contiguous neon batch=1024 d=128 n=100000 rows=100000 passes=128 ns_per_row=10.353,10.378,10.378,10.393,11.004 p_share=1.000,1.000,1.000,1.000,1.000 cycles_per_row=35.235,35.276,35.328,35.386,36.816
+random neon batch=1 d=128 n=100000 rows=100000 passes=16 ns_per_row=87.097,88.727,87.505,94.259,98.417 p_share=1.000,1.000,1.000,0.997,0.997 cycles_per_row=296.581,299.670,297.847,312.237,321.807
+random neon batch=1024 d=128 n=100000 rows=100000 passes=16 ns_per_row=85.620,78.925,79.803,79.585,79.043 p_share=0.997,1.000,1.000,1.000,1.000 cycles_per_row=283.356,268.360,271.715,271.050,269.175
+dependent neon batch=1 d=128 n=100000 rows=100000 passes=16 ns_per_row=123.798,136.266,150.843,142.228,117.980 p_share=1.000,0.997,0.997,0.997,1.000 cycles_per_row=432.428,463.939,504.715,481.096,412.858
+dependent_l2 neon batch=1 d=128 n=100000 rows=2048 passes=32 ns_per_row=31.920,31.961,32.531,32.309,31.848 p_share=1.000,1.000,1.000,1.000,1.000 cycles_per_row=108.616,108.785,110.758,109.170,108.412
+marker end ns_per_dist=859.308,834.128,820.537,811.193,823.512
+       24.24 real        14.02 user         0.10 sys
+            57327616  maximum resident set size
+                   0  average shared memory size
+                   0  average unshared data size
+                   0  average unshared stack size
+                3709  page reclaims
+                   0  page faults
+                   0  swaps
+                   0  block input operations
+                   0  block output operations
+                   0  messages sent
+                   0  messages received
+                   0  signals received
+                   6  voluntary context switches
+               12425  involuntary context switches
+         94697641904  instructions retired
+         47166422858  cycles elapsed
+            57001088  peak memory footprint
