@@ -1,38 +1,38 @@
 $ python3 -I scripts/v08-split.py results/V-08/table_100000_cycles.txt
-m=8 recall rerank=0 by nprobe: {1: 0.2874, 4: 0.4077, 16: 0.4449, 64: 0.4477}
-  fit Q0: const=18K cyc, per table entry=9.09, per code=19.60; max rel err=0.003
-  nprobe=1: Q0=0.044M  table=42% codes=17%  rr10: +109/cand rec=0.287  rr40: +448/cand rec=0.387  rr160: +417/cand rec=0.399  rr640: +186/cand rec=0.399
-  nprobe=4: Q0=0.121M  table=61% codes=24%  rr10: +160/cand rec=0.408  rr40: +593/cand rec=0.654  rr160: +587/cand rec=0.729  rr640: +462/cand rec=0.733
-  nprobe=16: Q0=0.426M  table=70% codes=26%  rr10: +585/cand rec=0.445  rr40: +761/cand rec=0.771  rr160: +760/cand rec=0.931  rr640: +594/cand rec=0.957
-  nprobe=64: Q0=1.627M  table=73% codes=26%  rr10: +2184/cand rec=0.448  rr40: +1225/cand rec=0.782  rr160: +803/cand rec=0.961  rr640: +666/cand rec=0.997
-m=16 recall rerank=0 by nprobe: {1: 0.3471, 4: 0.5433, 16: 0.6174, 64: 0.6243}
-  fit Q0: const=19K cyc, per table entry=8.71, per code=34.12; max rel err=0.001
-  nprobe=1: Q0=0.067M  table=53% codes=19%  rr10: +57/cand rec=0.347  rr40: +468/cand rec=0.398  rr160: +435/cand rec=0.399  rr640: +190/cand rec=0.399
-  nprobe=4: Q0=0.212M  table=67% codes=24%  rr10: +60/cand rec=0.543  rr40: +680/cand rec=0.722  rr160: +653/cand rec=0.733  rr640: +484/cand rec=0.733
-  nprobe=16: Q0=0.781M  table=73% codes=25%  rr10: +1522/cand rec=0.617  rr40: +1131/cand rec=0.914  rr160: +837/cand rec=0.956  rr640: +657/cand rec=0.957
-  nprobe=64: Q0=3.028M  table=75% codes=24%  rr10: +2866/cand rec=0.624  rr40: +1369/cand rec=0.943  rr160: +938/cand rec=0.997  rr640: +757/cand rec=0.999
-m=32 recall rerank=0 by nprobe: {1: 0.3732, 4: 0.6234, 16: 0.7417, 64: 0.7536}
-  fit Q0: const=20K cyc, per table entry=7.41, per code=73.06; max rel err=0.005
-  nprobe=1: Q0=0.108M  table=56% codes=26%  rr10: +54/cand rec=0.373  rr40: +532/cand rec=0.399  rr160: +466/cand rec=0.399  rr640: +203/cand rec=0.399
-  nprobe=4: Q0=0.371M  table=65% codes=29%  rr10: +111/cand rec=0.623  rr40: +809/cand rec=0.732  rr160: +720/cand rec=0.733  rr640: +519/cand rec=0.733
-  nprobe=16: Q0=1.402M  table=69% codes=29%  rr10: +1466/cand rec=0.742  rr40: +1278/cand rec=0.952  rr160: +902/cand rec=0.957  rr640: +718/cand rec=0.957
-  nprobe=64: Q0=5.461M  table=71% codes=29%  rr10: +3275/cand rec=0.754  rr40: +1406/cand rec=0.992  rr160: +1191/cand rec=1.000  rr640: +880/cand rec=1.000
+m=8 recall rerank=0 by nprobe 1/4/16/64: [0.2874, 0.4077, 0.4449, 0.4477]
+  fit: const=18K cycles, per table entry=9.09, per code=19.60; max rel err=0.003
+  nprobe=1: Q0=0.044M table=42% codes=17%  rerank=160: +417/cand recall=0.399
+  nprobe=4: Q0=0.121M table=61% codes=24%  rerank=160: +587/cand recall=0.729  rerank=640: +462/cand recall=0.733
+  nprobe=16: Q0=0.426M table=70% codes=26%  rerank=160: +760/cand recall=0.931  rerank=640: +594/cand recall=0.957
+  nprobe=64: Q0=1.627M table=73% codes=26%  rerank=160: +803/cand recall=0.961  rerank=640: +666/cand recall=0.997
+m=16 recall rerank=0 by nprobe 1/4/16/64: [0.3471, 0.5433, 0.6174, 0.6243]
+  fit: const=19K cycles, per table entry=8.71, per code=34.12; max rel err=0.001
+  nprobe=1: Q0=0.067M table=53% codes=19%  rerank=160: +435/cand recall=0.399
+  nprobe=4: Q0=0.212M table=67% codes=24%  rerank=160: +653/cand recall=0.733  rerank=640: +484/cand recall=0.733
+  nprobe=16: Q0=0.781M table=73% codes=25%  rerank=160: +837/cand recall=0.956  rerank=640: +657/cand recall=0.957
+  nprobe=64: Q0=3.028M table=75% codes=24%  rerank=160: +938/cand recall=0.997  rerank=640: +757/cand recall=0.999
+m=32 recall rerank=0 by nprobe 1/4/16/64: [0.3732, 0.6234, 0.7417, 0.7536]
+  fit: const=20K cycles, per table entry=7.41, per code=73.06; max rel err=0.005
+  nprobe=1: Q0=0.108M table=56% codes=26%  rerank=160: +466/cand recall=0.399
+  nprobe=4: Q0=0.371M table=65% codes=29%  rerank=160: +720/cand recall=0.733  rerank=640: +519/cand recall=0.733
+  nprobe=16: Q0=1.402M table=69% codes=29%  rerank=160: +902/cand recall=0.957  rerank=640: +718/cand recall=0.957
+  nprobe=64: Q0=5.461M table=71% codes=29%  rerank=160: +1191/cand recall=1.000  rerank=640: +880/cand recall=1.000
 $ python3 -I scripts/v08-split.py results/V-08/table_1000000_cycles.txt
-m=8 recall rerank=0 by nprobe: {1: 0.2334, 4: 0.3269, 16: 0.3573, 64: 0.3613}
-  fit Q0: const=46K cyc, per table entry=9.00, per code=16.17; max rel err=0.001
-  nprobe=1: Q0=0.084M  table=22% codes=24%  rr10: +88/cand rec=0.233  rr40: +674/cand rec=0.336  rr160: +715/cand rec=0.365  rr640: +518/cand rec=0.367
-  nprobe=4: Q0=0.197M  table=37% codes=39%  rr10: +158/cand rec=0.327  rr40: +804/cand rec=0.552  rr160: +863/cand rec=0.663  rr640: +731/cand rec=0.682
-  nprobe=16: Q0=0.639M  table=46% codes=47%  rr10: +402/cand rec=0.357  rr40: +825/cand rec=0.655  rr160: +898/cand rec=0.853  rr640: +829/cand rec=0.916
-  nprobe=64: Q0=2.352M  table=50% codes=48%  rr10: +1695/cand rec=0.361  rr40: +1140/cand rec=0.672  rr160: +932/cand rec=0.892  rr640: +849/cand rec=0.980
-m=16 recall rerank=0 by nprobe: {1: 0.2999, 4: 0.4673, 16: 0.539, 64: 0.5508}
-  fit Q0: const=47K cyc, per table entry=9.15, per code=26.27; max rel err=0.006
-  nprobe=1: Q0=0.116M  table=32% codes=28%  rr10: +51/cand rec=0.300  rr40: +729/cand rec=0.361  rr160: +771/cand rec=0.367  rr640: +546/cand rec=0.367
-  nprobe=4: Q0=0.325M  table=46% codes=39%  rr10: +-29/cand rec=0.467  rr40: +809/cand rec=0.655  rr160: +922/cand rec=0.682  rr640: +771/cand rec=0.682
-  nprobe=16: Q0=1.131M  table=53% codes=43%  rr10: +612/cand rec=0.539  rr40: +682/cand rec=0.842  rr160: +966/cand rec=0.918  rr640: +908/cand rec=0.923
-  nprobe=64: Q0=4.276M  table=56% codes=43%  rr10: +699/cand rec=0.551  rr40: +957/cand rec=0.882  rr160: +886/cand rec=0.987  rr640: +912/cand rec=0.995
-m=32 recall rerank=0 by nprobe: {1: 0.3377, 4: 0.5694, 16: 0.6856, 64: 0.7067}
-  fit Q0: const=51K cyc, per table entry=10.08, per code=37.34; max rel err=0.011
-  nprobe=1: Q0=0.177M  table=47% codes=26%  rr10: +191/cand rec=0.338  rr40: +847/cand rec=0.367  rr160: +831/cand rec=0.367  rr640: +569/cand rec=0.367
-  nprobe=4: Q0=0.564M  table=59% codes=32%  rr10: +197/cand rec=0.569  rr40: +1002/cand rec=0.680  rr160: +1035/cand rec=0.682  rr640: +840/cand rec=0.682
-  nprobe=16: Q0=2.061M  table=64% codes=33%  rr10: +933/cand rec=0.686  rr40: +1189/cand rec=0.912  rr160: +1161/cand rec=0.923  rr640: +1010/cand rec=0.923
-  nprobe=64: Q0=7.940M  table=67% codes=33%  rr10: +-4343/cand rec=0.707  rr40: +297/cand rec=0.976  rr160: +1153/cand rec=0.995  rr640: +1011/cand rec=0.995
+m=8 recall rerank=0 by nprobe 1/4/16/64: [0.2334, 0.3269, 0.3573, 0.3613]
+  fit: const=46K cycles, per table entry=9.00, per code=16.17; max rel err=0.001
+  nprobe=1: Q0=0.084M table=22% codes=24%  rerank=160: +715/cand recall=0.365  rerank=640: +518/cand recall=0.367
+  nprobe=4: Q0=0.197M table=37% codes=39%  rerank=160: +863/cand recall=0.663  rerank=640: +731/cand recall=0.682
+  nprobe=16: Q0=0.639M table=46% codes=47%  rerank=160: +898/cand recall=0.853  rerank=640: +829/cand recall=0.916
+  nprobe=64: Q0=2.352M table=50% codes=48%  rerank=160: +932/cand recall=0.892  rerank=640: +849/cand recall=0.980
+m=16 recall rerank=0 by nprobe 1/4/16/64: [0.2999, 0.4673, 0.539, 0.5508]
+  fit: const=47K cycles, per table entry=9.15, per code=26.27; max rel err=0.006
+  nprobe=1: Q0=0.116M table=32% codes=28%  rerank=160: +771/cand recall=0.367  rerank=640: +546/cand recall=0.367
+  nprobe=4: Q0=0.325M table=46% codes=39%  rerank=160: +922/cand recall=0.682  rerank=640: +771/cand recall=0.682
+  nprobe=16: Q0=1.131M table=53% codes=43%  rerank=160: +966/cand recall=0.918  rerank=640: +908/cand recall=0.923
+  nprobe=64: Q0=4.276M table=56% codes=43%  rerank=160: +886/cand recall=0.987  rerank=640: +912/cand recall=0.995
+m=32 recall rerank=0 by nprobe 1/4/16/64: [0.3377, 0.5694, 0.6856, 0.7067]
+  fit: const=51K cycles, per table entry=10.08, per code=37.34; max rel err=0.011
+  nprobe=1: Q0=0.177M table=47% codes=26%  rerank=160: +831/cand recall=0.367  rerank=640: +569/cand recall=0.367
+  nprobe=4: Q0=0.564M table=59% codes=32%  rerank=160: +1035/cand recall=0.682  rerank=640: +840/cand recall=0.682
+  nprobe=16: Q0=2.061M table=64% codes=33%  rerank=160: +1161/cand recall=0.923  rerank=640: +1010/cand recall=0.923
+  nprobe=64: Q0=7.940M table=67% codes=33%  rerank=160: +1153/cand recall=0.995  rerank=640: +1011/cand recall=0.995

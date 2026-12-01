@@ -27,7 +27,7 @@ How much memory can compression save, what recall ceiling does it impose, and wh
 ## Acceptance criteria
 - [x] Test: with m = d (1-dim subspaces) and 256 ≥ distinct values per dim on a tiny integer set, ADC distances are exact
 - [x] Recall/memory/QPS table in `results/V-08/`
-- [ ] Answer: the recall ceiling per m, the re-rank cost per candidate vs V-01's streaming cost, and when PQ is worth it
+- [x] Answer: the recall ceiling per m, the re-rank cost per candidate vs V-14's random and dependent cells (row reads, not V-01's streaming cost: re-rank reads are scattered), and when PQ is worth it
 
 ## Work log
 - 2026-11-25 (code, untimed; the machine is on battery and V-14 timing goes first on AC):
@@ -56,12 +56,12 @@ How much memory can compression save, what recall ceiling does it impose, and wh
   - Simplicity: the `IvfPq::scanned` forwarder is gone (the binary calls `idx.ivf.scanned`); `decode` is test-only; the nlist = 1 zeroing has an "m = d control: plain PQ" comment; pq.rs:25 and bin/pq.rs:31 are wrapped. `rerank = 0` stays as is.
 - 2026-11-30 (gated runs, AC, `lowpowermode 0`; `scripts/gated.sh results/V-08 n<N>- /usr/bin/time -l target/release/pq sift <N> 1000`):
   - Kept 6/8 at 10K, 8/8 at 100K, 7/8 at 1M (run2 end marker 933 ns). 1M runs took 19–39 min each.
-  - Peak RSS: 136–139 MB at 100K, **1.19 GB at 1M** (under the 1.6 GB plan).
+  - Peak RSS (`maximum resident set size`, as in V-07): 148–170 MB at 100K, **1.10–1.22 GB at 1M** (under the 1.6 GB plan).
   - Saved: `table_<n>{,_cycles}.txt`, `summary_<n>.txt`, `speedup.txt` (`v07-speedup.py` now also reads IVF-PQ rows, touched incl. table entries; V-07 output unchanged), `split.txt` (`scripts/v08-split.py`).
   - At 1M the burst filter (`--min-ghz 3.3`) keeps only n=3–4 reps for several cells; every claim below is in cycles.
 
-## Answer (2026-11-30)
-All in cycles per query, from `results/V-08/{speedup,split}.txt` and `summary_1000000.txt`. nlist = 1000 at 1M, 316 at 100K.
+## Answer (2026-11-30, revised after review)
+All in cycles per query, from `results/V-08/{speedup,split}.txt` and `summary_<n>.txt`. nlist = 1000 at 1M, 316 at 100K.
 
 **Recall ceiling without re-rank** (nprobe = 64, where more probes stop helping):
 
@@ -71,14 +71,13 @@ All in cycles per query, from `results/V-08/{speedup,split}.txt` and `summary_10
 | 16 | 0.624 | 0.551 |
 | 32 | 0.754 | 0.707 |
 
-The ceiling is low and falls with n: PQ alone can't rank SIFT's top 10. Re-ranking is required for any recall ≥ 0.9.
+PQ alone can't rank SIFT's top 10; every cell at recall ≥ 0.9 re-ranks. The drop from 100K to 1M also mixes in the probed fraction (64 of 316 lists vs 64 of 1000).
 
-**Where a query's cycles go** (least-squares fit over nprobe at rerank = 0, max error 1.1%):
-- **Table:** ~9–10 cycles per entry at every m; m×256 entries per probe. It is 50–67% of the ADC cost at 1M, nprobe = 64 (70–75% at 100K).
-- **Codes:** 16 / 26 / 37 cycles per code at m = 8 / 16 / 32 (1M), against 38 for a float distance in V-07. The ADC scan is at most 2.3× cheaper per vector than the float scan; at m = 32 it is the same. Lookups are not SIMD-friendly (hypothesis held; fast-scan not built).
-- **Re-rank:** 850–1,010 cycles per candidate at 1M (rerank 160–640, nprobe ≥ 16). The prediction was V-14's random-independent cell (309–323 cycles NEON at 1M), so it **missed by ~3×**. The difference also includes keeping a size-R heap over every scanned code, so the per-read share is NOT separated here.
+**Cost per code.** The m = d control (plain PQ, nlist = 1) costs 262 cycles per code at 1M against 35 for a NEON float distance, at recall 0.968 (k-means misses rare values; kept as measured). In the sweep, per-probe cost (codes plus that probe's m×256 table) is 36K / 66K / 122K cycles at m = 8 / 16 / 32 for ~1,070 codes (nprobe 16 → 64); a float scan of those codes would be ~41K. **How that splits between table and codes is NOT identified:** table entries and codes both grow with nprobe, and forcing the per-entry cost to 7 or 11 cycles still fits with 1.7–4.1% max error, about the cells' own 1.5–4.0% min–max spread (re-fit at 1M, recorded in the work log). No scalar-vs-SIMD ADC cell was run; fast-scan is not built.
 
-**Against IVF-Flat (V-07), speedup vs Flat:**
+**Re-rank:** 829–1,161 cycles per candidate at 1M (rerank 160–640, nprobe ≥ 16). The prediction was V-14's random-independent cell (309–323 cycles NEON at 1M): **missed by 2.7–3.8×**. It is also above V-14's dependent cell (616), so the excess is not the reads alone. The difference includes keeping a size-R heap over every scanned code; the split is not measured.
+
+**Against IVF-Flat (V-07), speedup vs Flat** (each ticket's own Flat control, 36.2M vs 35.2M cycles, 3% apart):
 
 | recall | IVF-Flat | IVF-PQ |
 |---|---|---|
@@ -86,8 +85,10 @@ The ceiling is low and falls with n: PQ alone can't rank SIFT's top 10. Re-ranki
 | ≥ 0.95 | 35.7× | 12.1× |
 | ≥ 0.99 | 20.1× | 7.2× |
 
-V-07's best cells use nlist = 4000. At the same nlist = 1000 and nprobe = 64 (69.7K codes) both reach recall 0.995: IVF-Flat costs 2.67M cycles, IVF-PQ (m = 16, rerank 640) 4.86M. At 100K the gap is wider (19.5× vs 4.5× at ≥ 0.95), and at 10K IVF-PQ is slower than Flat (0.6–0.8×).
+V-07's best cells use nlist = 4000 (1265 at 100K). At the same nlist = 1000 and nprobe = 64 (69.7K codes), both reach recall 0.995: IVF-Flat 2.67M cycles, IVF-PQ (m = 16, rerank 640) 4.86M. At 100K: 19.5× vs 4.5× at ≥ 0.95 (same nlist caveat). At 10K IVF-PQ is slower than Flat (0.6–0.8×).
 
-**Memory.** Index alone at 1M: 12.7 / 20.7 / 36.7 MB (m = 8 / 16 / 32) against 512 MB of floats, 14–40× smaller. With the base kept for re-rank, total memory is 525–549 MB, **larger** than IVF-Flat's.
+**Memory.** Index alone at 1M: 12.7 / 20.7 / 36.7 MB (m = 8 / 16 / 32) against 512 MB of floats, 14–40× smaller. With the base kept for re-rank: 525–549 MB, more than IVF-Flat's 516.5 MB.
 
-**When PQ is worth it.** Not for speed in RAM on this machine: the per-probe table and the re-rank cost more than the cheaper code scan saves. It pays only when the f32 base can leave RAM: the index stays resident and the re-rank reads go to SSD. That is an M4 question; the SSD re-rank cost is NOT VERIFIED here.
+**When PQ is worth it.** In RAM, with this implementation (one residual table per probed list), never on cycles: at equal recall it costs 1.8× IVF-Flat or more. One table per query (precomputed residual terms) is NOT VERIFIED and could change the per-probe cost. PQ's case is memory: the index stays resident and the f32 base goes to SSD for re-rank. That is M4; the SSD re-rank cost is NOT VERIFIED here.
+
+**Open (not blocking):** a direct table-only cell would identify the table/code split; add it when V-08 is next rebuilt (V-15 rebuild check).
