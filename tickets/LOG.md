@@ -81,3 +81,4 @@
 - 2026-11-30 23:30 V-08: 1M gated kept 7/8, RSS 1.19 GB; Answer written, status review.
 - 2026-11-30 23:32 V-09: 10K gated started.
 - 2026-11-30 V-08: both reviews FAIL (re-rank range, unidentified table/code split, RSS metric, overclaims); Answer revised; split script trimmed.
+- 2026-12-01 V-08: correctness PASS, simplicity PASS (second round); done.

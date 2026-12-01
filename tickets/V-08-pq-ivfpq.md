@@ -1,5 +1,5 @@
 # V-08: product quantization (PQ) and IVF-PQ with re-ranking
-Status: review | Milestone: M2 | Depends on: V-07
+Status: done | Milestone: M2 | Depends on: V-07
 
 ## Question
 How much memory can compression save, what recall ceiling does it impose, and what does re-ranking with full vectors cost?
@@ -78,7 +78,7 @@ PQ alone can't rank SIFT's top 10; every cell at recall ≥ 0.9 re-ranks. The dr
 **Cost per code.**
 - Control: plain PQ with m = d (nlist = 1) costs 262 cycles per code at 1M, against 35 for the same process's NEON float scan. Its recall is 0.968, not 1.0, because k-means leaves some rare SIFT values without a centroid (the architect kept this control rather than seeding codebooks from distinct values).
 - Sweep: per-probe cost (that probe's codes plus its m×256 table) is 36K / 66K / 122K cycles at m = 8 / 16 / 32 for ~1,070 codes (nprobe 16 → 64). V-07 scans a float code in ~38 cycles, so those codes would cost ~41K.
-- **How per-probe cost splits between table and codes is NOT identified.** Both grow with nprobe. At 1M, forcing the per-entry cost to 7 or 11 cycles still fits with 1.7–4.1% max error, about the cells' own 1.5–4.0% min–max spread (`split.txt`); at 100K the free fit gives an implausible 73 cycles per code at m = 32, so it is not used.
+- **How per-probe cost splits between table and codes is NOT identified.** Both grow with nprobe. At 1M, forcing the per-entry cost to 7 or 11 cycles still fits with 1.7–4.1% max error, about the cells' own 1.5–4.0% min–max spread (`split.txt`); at 100K the free fit gives an implausible 73 cycles per code at m = 32, so 100K is left out of the per-code estimate.
 - No scalar-vs-SIMD ADC cell was run; fast-scan is not built.
 
 **Re-rank:** 829–1,161 cycles per candidate at 1M (rerank 160–640, nprobe ≥ 16). The prediction was V-14's random-independent cell (309–323 cycles NEON at 1M): **missed by 2.6–3.8×**. It is also above V-14's dependent cell (616), so the excess is not the reads alone. The difference includes keeping a size-R heap over every scanned code; the split is not measured.
