@@ -19,6 +19,9 @@ for mm in (8, 16, 32):
     A, y = np.array([[1, r[2], r[1]] for r in base]), np.array([r[0] for r in base])
     c = np.linalg.lstsq(A, y, rcond=None)[0]
     print(f"  fit: const={c[0]/1e3:.0f}K cycles, per table entry={c[1]:.2f}, per code={c[2]:.2f}; max rel err={max(abs(A @ c - y) / y):.3f}")
+    for a in (7, 11):  # identifiability: force the per-entry cost and refit
+        f = np.linalg.lstsq(A[:, [0, 2]], y - a * A[:, 1], rcond=None)[0]
+        print(f"  forced table entry={a}: per code={f[1]:.1f}; max rel err={max(abs(A[:, [0, 2]] @ f + a * A[:, 1] - y) / y):.3f}")
     for npb, (q0, sc, tab, _) in zip((1, 4, 16, 64), base):
         rr = "  ".join(f"rerank={r}: +{(rows[(mm, npb, r)][0] - q0) / r:.0f}/cand recall={rows[(mm, npb, r)][3]:.3f}"
                        for r in (160, 640) if r <= sc)

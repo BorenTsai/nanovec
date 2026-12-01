@@ -60,7 +60,7 @@ How much memory can compression save, what recall ceiling does it impose, and wh
   - Saved: `table_<n>{,_cycles}.txt`, `summary_<n>.txt`, `speedup.txt` (`v07-speedup.py` now also reads IVF-PQ rows, touched incl. table entries; V-07 output unchanged), `split.txt` (`scripts/v08-split.py`).
   - At 1M the burst filter (`--min-ghz 3.3`) keeps only n=3–4 reps for several cells; every claim below is in cycles.
 
-- 2026-11-30 (review follow-up, re-fit at 1M, rerank = 0, per-entry table cost forced to 7 / 9 / 11 cycles): per-code cost m=8 19.9 / 16.2 / 12.4, m=16 34.4 / 26.8 / 19.3, m=32 60.6 / 45.5 / 30.4; max fit error 1.7–4.1% at 7 or 11 vs ≤0.7% at 9; cells' min–max spread 1.5–4.0% (inline python over `table_1000000_cycles.txt`).
+- 2026-11-30 (review follow-up, re-fit at 1M, rerank = 0, per-entry table cost forced to 7 / 9 / 11 cycles): per-code cost m=8 19.9 / 16.2 / 12.4, m=16 34.4 / 26.8 / 19.3, m=32 60.6 / 45.5 / 30.4; max fit error 1.7–4.1% at 7 or 11 vs ≤0.7% at 9; cells' min–max spread 1.5–4.0% (`split.txt`, forced lines; spreads from `table_1000000_cycles.txt`).
 
 ## Answer (2026-11-30, revised after review)
 All in cycles per query, from `results/V-08/{speedup,split}.txt` and `summary_<n>.txt`. nlist = 1000 at 1M, 316 at 100K.
@@ -75,7 +75,7 @@ All in cycles per query, from `results/V-08/{speedup,split}.txt` and `summary_<n
 
 PQ alone can't rank SIFT's top 10; every cell at recall ≥ 0.9 re-ranks. The drop from 100K to 1M also mixes in the probed fraction (64 of 316 lists vs 64 of 1000).
 
-**Cost per code.** The m = d control (plain PQ, nlist = 1) costs 262 cycles per code at 1M against 35 for a NEON float distance, at recall 0.968 (k-means misses rare values; kept as measured). In the sweep, per-probe cost (codes plus that probe's m×256 table) is 36K / 66K / 122K cycles at m = 8 / 16 / 32 for ~1,070 codes (nprobe 16 → 64); a float scan of those codes would be ~41K. **How that splits between table and codes is NOT identified:** table entries and codes both grow with nprobe, and forcing the per-entry cost to 7 or 11 cycles still fits with 1.7–4.1% max error, about the cells' own 1.5–4.0% min–max spread (re-fit at 1M, recorded in the work log). No scalar-vs-SIMD ADC cell was run; fast-scan is not built.
+**Cost per code.** The m = d control (plain PQ, nlist = 1) costs 262 cycles per code at 1M against 35 for a NEON float distance, at recall 0.968 (k-means misses rare values; kept as measured). In the sweep, per-probe cost (codes plus that probe's m×256 table) is 36K / 66K / 122K cycles at m = 8 / 16 / 32 for ~1,070 codes (nprobe 16 → 64); a float scan of those codes would be ~41K. **How that splits between table and codes is NOT identified:** table entries and codes both grow with nprobe, and forcing the per-entry cost to 7 or 11 cycles still fits with 1.7–4.1% max error, about the cells' own 1.5–4.0% min–max spread (`split.txt`). No scalar-vs-SIMD ADC cell was run; fast-scan is not built.
 
 **Re-rank:** 829–1,161 cycles per candidate at 1M (rerank 160–640, nprobe ≥ 16). The prediction was V-14's random-independent cell (309–323 cycles NEON at 1M): **missed by 2.7–3.8×**. It is also above V-14's dependent cell (616), so the excess is not the reads alone. The difference includes keeping a size-R heap over every scanned code; the split is not measured.
 
