@@ -69,3 +69,5 @@ How fast is a graph index in RAM, and what does its access pattern look like? Th
   - **Revised 1M projection, NOT VERIFIED.**
     - About 150× the 10K time gives 1.4 / 2.0 / 3.6 min per M, roughly 7 min for all three, or 14–21 min per process with the 2–3× DRAM factor.
     - × 5 gated processes ≈ 1.2–1.75 h, now under the ~2 h budget but close. Measure the 100K build first.
+- 2026-12-01 (gated 10K and 100K, AC, `lowpowermode 0`): kept 8/8 at both. Peak RSS 18.7 MB (10K), 102–114 MB (100K). 100K build: 10.1–10.6 / 15.2–17.5 / 25.0–30.1 s (M = 8 / 16 / 32), ~19× the 10K builds (n log n alone predicts 12.5×). Tables and summaries in `results/V-09/`.
+- **User decision (2026-12-01): 1M with all three M, 5 processes** (projection 2.7–4 h for 8 was over budget). Run as `scripts/bench.sh results/V-09 n1000000-1 5 /usr/bin/time -l target/release/hnsw sift 1000000 1000`; any marker failures are rerun as `n1000000-2` for the shortfall.
