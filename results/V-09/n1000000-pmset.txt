@@ -1,3 +1,0 @@
-Now drawing from 'Battery Power'
- -InternalBattery-0 (id=REDACTED)	100%; discharging; 10:38 remaining present: true
- lowpowermode         0
