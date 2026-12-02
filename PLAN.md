@@ -1,6 +1,6 @@
 # PLAN v2: a vector database lab: indexes, execution models, and the properties they require
 
-Status: **APPROVED 2026-11-09**, with the decisions recorded in §11. It supersedes `../plans/PLAN-v1-kv-store.md` (the key-value / WAL plan); §9 explains what carries over. Working rules are in `CLAUDE.md`.
+Status: **APPROVED 2026-11-09**, with the decisions recorded in §11. **Revised 2026-12-02** after M2's index results (§12). It supersedes `../plans/PLAN-v1-kv-store.md` (the key-value / WAL plan); §9 explains what carries over. Working rules are in `CLAUDE.md`.
 
 ## 0. Original request
 
@@ -184,4 +184,35 @@ The foyer and Cachey spikes move from M0 to M4, where they're first needed. M0 b
 4. **Execution models:** four. Volcano, vectorized, push-based, and morsel-driven parallel.
 5. **Review checkpoints:** after M1 and after M3.
 6. **Disk:** managed by the user. Experiments still delete their large intermediate files.
-7. **Publishing:** a blog post as the final write-up. Code stays nanoGPT-simple (see `CLAUDE.md`) and is **committed locally only**. No GitHub remote unless the user asks for one.
+7. **Publishing:** a blog post as the final write-up. Code stays nanoGPT-simple (see `CLAUDE.md`). It was committed locally only until 2026-12-02, when the user asked for a **private GitHub repo** (§12).
+
+## 12. Revision 2026-12-02 (user-approved, after the M2 index results)
+The reasoning is in the midpoint review page and the tickets cited below. In RAM the core hypothesis (§3) held for unit prices and lost on totals: HNSW reads rows at ~7× the price of a stream but computes 12–14× fewer distances, so it does 1.7–1.8× less work than IVF-Flat at 1M (V-09). Its real tests are filters (M3) and slower tiers (M4).
+
+### 12.1 Status
+| Milestone | State |
+|---|---|
+| M0, M1 | done (V-00–V-06; V-12 and V-13 added) |
+| M2 | V-07, V-08, V-09, V-14 done; V-15 (freshness, pulled forward from M6) at 100K done, buffered segment and 1M random in progress; V-10, V-11 reframed below; V-16–V-18 added |
+| M3–M7 | not started |
+
+### 12.2 Changes
+1. **V-10 reframed:** throughput under concurrency per index (QPS vs threads, sustained ≥ 60 s) and HNSW neighbour prefetch. Dropped: IVF under volcano (predictable at ≈ 1.33× from V-06 and V-07) and random-vs-streamed reads (done by V-14).
+2. **V-11 shrunk:** reference HNSW check, the IVF sweep past V-07's edge, GloVe-100 and one high-dimensional set. Pareto curves come from existing sweeps.
+3. **New tickets:** V-16 (SQ8: compression with SIMD-native arithmetic), V-17 (PQ with per-query tables, plus a table-only timing cell), V-18 (hardware counters without sudo, a time-boxed spike).
+4. **V-15:** buffered segment, then 1M in random order only (user decision). A held-out-cluster drift test replaces the weak one-point drift; SPFresh-style rebalancing is built only if that test shows a real cost.
+5. **M3** follows M2. Price the filter primitives (bitmap tests, scans over scattered rows) before building filtered indexes: V-08's misses came from primitives we had not priced.
+6. **M4** reuses the sibling lab's simulators (T-06's range server with injected round trips, T-08's `F_NOCACHE` page pool) instead of integrating foyer and Cachey; those come in only if a Track C question needs them.
+7. **M5** is trimmed to what answers "when do multiple indexes pay": a minimal BM25 inverted index (E1, no quality claims) and E3. Hybrid relevance (E2) needs labelled queries; without them it reports latency and agreement only, relevance **NOT VERIFIED**.
+8. **M6** is largely covered by V-15 (F1 and F2). Concurrent writers stay **NOT VERIFIED** unless a ticket earns them.
+9. **Publishing:** a private GitHub repo (user request, 2026-12-02); no public remote.
+10. **Measurement:** whole batches hold `caffeinate -is` (`-i` alone let the Mac sleep, V-15), and `bench.sh` waits on the 1-minute load.
+
+### 12.3 Predictions on file (arithmetic from measured unit prices; to be tested, never edited after a run)
+- **Throughput (V-10):** IVF-Flat at 1M and recall 0.99 reads ~20 MB per query, so it flattens at 2–4 threads near the ~64 GB/s ceiling (V-05): at most ~3,000 QPS machine-wide. HNSW (latency-bound) and IVF-PQ (compute-bound, 32× fewer bytes) keep scaling to 4 P-cores, so the ranking under load can differ from single-thread.
+- **Filters (M3):** HNSW at 1M and recall 0.99 costs ~0.95M cycles per query. Pre-filtering and scanning the matching rows wins below ~2.7% selectivity if the matching rows are contiguous (~35 cycles per row), but only below ~0.3% if they are scattered (~310 cycles per row, V-14). Laying data out by attribute moves the crossover ~9×.
+- **Tiers (M4):** a graph beats a scan only while its distance-count advantage (~13×) exceeds the price ratio of its reads to a streamed row. RAM: ~7×, so the graph wins. SSD: ~600× (107 µs per random read, T-08, against ~0.17 µs per streamed 512 B vector), so IVF should win unless the graph's reads are cached or issued in parallel. Remote: HNSW makes ~90 dependent round trips per query at recall 0.99 (~1.8 s at 20 ms), IVF with a cached manifest 1–2. IVF-PQ with full vectors on SSD (re-ranking with ~160 parallel reads) is the likely SSD winner.
+
+### 12.4 Corrections
+- "IVF-Flat doubles RAM" (V-07, blog) conflated the build's peak RSS with the index: the finished index is 516–518 MB for a 512 MB base. Corrected 2026-12-02.
+

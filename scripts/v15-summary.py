@@ -2,27 +2,27 @@
 # Usage: python3 -I scripts/v15-summary.py results/V-15/table_<n>_<order>_cycles.txt <kept run files...>
 import sys, re, statistics as st
 ins = {}
-for f in sys.argv[2:]:
-    for m in re.finditer(r"^insert index=(\w+) order=(\w+) step=(\d) count=\d+ ns_per_insert=(\S+) cycles_per_insert=(\S+) p_share=(\S+)", open(f).read(), re.M):
+for path in sys.argv[2:]:
+    for m in re.finditer(r"^insert index=(\w+) order=(\w+) step=(\d) count=\d+ ns_per_insert=(\S+) cycles_per_insert=(\S+) p_share=(\S+)", open(path).read(), re.M):
         ins.setdefault((m[2], m[1], int(m[3])), []).append((float(m[4]), float(m[5]), float(m[6])))
 print("insert: order index step | cycles/insert median (min-max) n | burst ns/insert median (n at >=3.3 GHz, p_share >= 0.99)")
 for k in sorted(ins, key=lambda k: (k[0], ["flat", "ivf", "ivfpq", "hnsw"].index(k[1]), k[2])):
     cy = [c for _, c, p in ins[k] if p >= 0.99]
     burst = [ns for ns, c, p in ins[k] if p >= 0.99 and c / ns >= 3.3]
-    b = f"{st.median(burst):.1f} ({len(burst)})" if burst else "- (0)"
-    print(f"{k[0]} {k[1]} {k[2]} | {st.median(cy):.0f} ({min(cy):.0f}-{max(cy):.0f}) n={len(cy)} | {b}")
+    burst_txt = f"{st.median(burst):.1f} ({len(burst)})" if burst else "- (0)"
+    print(f"{k[0]} {k[1]} {k[2]} | {st.median(cy):.0f} ({min(cy):.0f}-{max(cy):.0f}) n={len(cy)} | {burst_txt}")
 build = re.search(r"^build .*", open(sys.argv[2]).read(), re.M)[0]
-b = dict(t.split("=", 1) for t in build.split() if "=" in t)
-nlist, pq_m = int(b["nlist"]), int(b["pq_m"])
-work = {"flat": lambda f: 1.0, "ivf": lambda f: float(f["scanned_per_query"]) + nlist,
-        "hnsw": lambda f: float(f["dists_per_query"]),
-        "ivfpq": lambda f: float(f["scored_per_query"]) + nlist + pq_m * 256 * int(f["nprobe"])}
+cfg = dict(t.split("=", 1) for t in build.split() if "=" in t)
+nlist, pq_m = int(cfg["nlist"]), int(cfg["pq_m"])
+work = {"flat": lambda kv: 1.0, "ivf": lambda kv: float(kv["scanned_per_query"]) + nlist,
+        "hnsw": lambda kv: float(kv["dists_per_query"]),
+        "ivfpq": lambda kv: float(kv["scored_per_query"]) + nlist + pq_m * 256 * int(kv["nprobe"])}
 print("query: kind index phase live | recall cycles/query (touched x cycles/touched)")
 for line in open(sys.argv[1]):
     p = [x.strip() for x in line.split("|")]
     if len(p) != 4 or p[1] != "cycles_per_touched":
         continue
-    f = dict(t.split("=", 1) for t in p[0].split() if "=" in t)
+    kv = dict(t.split("=", 1) for t in p[0].split() if "=" in t)
     kind = "control" if p[0].startswith("control") else "fresh"
-    c = float(p[3].split()[0]) * work[f["index"]](f)
-    print(f"{kind} {f['index']} {f['phase']} {f['live']} | {float(f['recall10']):.4f} {c / 1e3:.1f}K")
+    c = float(p[3].split()[0]) * work[kv["index"]](kv)
+    print(f"{kind} {kv['index']} {kv['phase']} {kv['live']} | {float(kv['recall10']):.4f} {c / 1e3:.1f}K")

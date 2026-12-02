@@ -157,31 +157,31 @@ Ways it could be wrong, each worth a finding:
   - **Random:** 7/8 kept (run5 start marker 1,086 ns).
   - **Drift:** 8/8 passed the marker; the architect excluded 2, so 6 used:
     - run4: AC cut 01:58:06–01:58:19 mid-run (`n100000-drift-power-cut.txt`);
-    - run8: the Mac idle-slept at 02:18:08, 5 s after run7's per-run `caffeinate` exited, and run8 ran in DarkWake windows: 2,614 s wall for 345 s CPU (`n100000-drift-sleep.txt`). Re-summarising with all 8 drift runs moves quoted numbers by ≤ 1% (correctness reviewer).
-  - `bench.sh` and `gated.sh` now hold `caffeinate -i -w $$` for the whole script (a gap of seconds was enough to sleep). `bench.sh`'s load wait now reads the 1-minute load (`$1`); it read the 5-minute one before.
+    - run8: the Mac idle-slept at 02:18:08 even though run8's `caffeinate -i` assertion was already held (it started at 02:18:03), and run8 ran in DarkWake windows: 2,614 s wall for 345 s CPU (`n100000-drift-sleep.txt`).
+    - With runs 4 and 8 included, query cycles move by at most 1.1%, the drift HNSW step-5 insert by +2.1% (428K → 437K, so the ratio's low end 39× → 40×), Flat step 5 by −11% (NOT REPRESENTATIVE anyway) and the drift IVF-Flat insert5 ratio 1.13× → 1.15× (correctness reviewer). No conclusion changes.
+  - `caffeinate -i` did not stop this sleep. `bench.sh` and `gated.sh` now hold `caffeinate -is -w $$` (`-s` prevents system sleep on AC) for the whole script. **NOT VERIFIED** until a batch shows no "Entering Sleep" in `pmset -g log`; check before the 1M run. `bench.sh`'s load wait now reads the 1-minute load (`$1`); it read the 5-minute one before.
   - Max RSS 253–417 MB; peak footprint 383–414 MB.
   - Reps dropped: p_share < 0.99: 322 of 1,470 (random), 150 of 1,260 (drift); below 3.3 GHz (burst tables): 381 and 660, and 10 drift cells have no burst rep. Cycles are used throughout.
   - Tables `table_100000_<order>{,_cycles}.txt`; summaries `summary_100000_<order>.txt` (`scripts/v15-summary.py`: insert medians over runs with p_share ≥ 0.99; cycles per query = cycles/touched × touched).
-  - **Insert cells and the ≥ 100 ms rule:** each step is timed once per process. Flat steps take ~2 ms: **NOT REPRESENTATIVE**. IVF-Flat steps take ~33 ms: **architect override**, because 33 measurements (5 steps × 6–7 processes) agree within ±6% and match the nlist × centroid-distance model, and at 1M a step is 10× longer. IVF-PQ (~146 ms) and HNSW (≥ 1.2 s) meet the rule.
+  - **Insert cells and the ≥ 100 ms rule:** each step is timed once per process. Flat steps take ~2 ms: **NOT REPRESENTATIVE**. IVF-Flat steps take ~33 ms: **architect override**, because 29–35 measurements per order (5 steps × 6–7 processes) fall within −3% to +9% of the median and match the nlist × centroid-distance model, and at 1M a step is about 30× longer (10× the rows, nlist 1000 vs 316). IVF-PQ (~146 ms) and HNSW (≥ 1.2 s) meet the rule.
   - **Cross-check for V-08 (not part of this Answer):** IVF-PQ insert − IVF insert = 38.3–38.7K cycles for encoding one residual, which computes the same 4,096 sub-distances (16 subspaces × 256 codewords, 8 floats each) as one ADC table: 9.36–9.45 cycles each. V-08's m = 16 free fit gave 9.15 (1M) and 8.71 (100K). The difference also holds the residual and code allocation, minus IVF's 512 B append, and encoding keeps the argmin where a table stores all 4,096.
 
-## Answer, part 1: 100K (2026-12-02, revised after review; 1M random and the buffered segment pending; SPFresh-style not built)
+## Answer, part 1: 100K (2026-12-02; 1M random and the buffered segment pending; SPFresh-style not built)
 **HNSW is the only write-bottlenecked index, and the bottleneck is insert CPU: 39–75× IVF-Flat's cost, ~4–8K inserts/s per core. Inserts and this drift cost no measurable recall. Deletes are the main freshness cost, paid in query cycles until a rebuild: IVF-Flat 1.62–1.71×, HNSW 1.45–1.59×, IVF-PQ 1.06× against a rebuild on the live set.**
 
-Cycles unless marked burst. "Rebuild" = the `control rebuild` line on the same live set (IVF/IVF-PQ retrained, HNSW inserted in a seeded shuffle). Settings were picked for recall ≥ 0.95 at build (IVF nprobe 16 random / 32 drift; IVF-PQ nprobe 64 / 128 + rerank 40; HNSW ef 40), so each index is compared with its own rebuild, not with the others. Each index is one seeded build, so recall is identical across runs: the recall gaps below are single builds, not intervals.
+Cycles unless marked burst. "Rebuild" = the `control rebuild` line on the same live set (IVF/IVF-PQ retrained, HNSW inserted in a seeded shuffle). Settings were picked for recall ≥ 0.95 at build (IVF nprobe 16 random / 32 drift; IVF-PQ nprobe 64 / 128 + rerank 40; HNSW ef 40), so each index is compared with its own rebuild, not with the others. Each index is one seeded build, so recall is identical across runs: the recall gaps below are single builds, not intervals. Concurrency (several writers or readers) is **NOT VERIFIED** throughout.
 
 **1. Insert cost per vector** (median over runs, steps 1–5):
 
 | index | cycles | burst | prediction (made for 1M) |
 |---|---|---|---|
-| Flat | 500–1,000 (2,367 in random step 1) | 150–300 ns, NOT REPRESENTATIVE | < 100 ns |
+| Flat (NOT REPRESENTATIVE: ~2 ms cells) | 500–1,000 (2,367 in random step 1) | 150–300 ns | < 100 ns: untested (cells too short; Flat is skipped at 1M) |
 | IVF-Flat | 10,850–11,330 | 3.2–3.3 µs | model held at 100K: 316 lists × ~35 cycles ≈ 11.1K; 1M pending |
 | IVF-PQ | 49,500–49,900 | 14.6–14.7 µs | — |
 | HNSW (M 16, efC 200) | random 623K → 839K; drift 659K → 428K | 126–246 µs | 0.5–2 ms at 1M; pending |
 
 - HNSW / IVF-Flat: **55–75× (random), 39–62× (drift)**, at or below the low end of the predicted ~50–200× (1M pending).
 - Random-order HNSW inserts get dearer as the graph grows (+35% from 50K to 100K live). Drift-order inserts get cheaper near the end (428K at step 5); consecutive drift rows are similar, so their search paths may stay cached: **NOT VERIFIED** (no per-insert distance count or cache counters).
-- Per-core write throughput from burst ns: Flat ~3–7M/s, IVF-Flat ~300K/s, IVF-PQ ~68K/s, HNSW ~4–8K/s. Concurrency **NOT VERIFIED**.
 
 **2. Inserts and drift: no recall cost, a small query tax** (fresh vs rebuild: cycles ratio · recall fresh/rebuild):
 
@@ -202,8 +202,8 @@ Cycles unless marked burst. "Rebuild" = the `control rebuild` line on the same l
 | drift | 1.71× · .989/.993 | 1.06× · .943/.949 | 1.59× · .989/.978 |
 
 - **IVF-Flat** still scores dead rows: rows touched explain 1.35–1.45×, and cycles per touched row rise from 41–42 to 49–51 (cause **NOT VERIFIED**).
-- **IVF-PQ's** tax is small because most of its work, the per-probe tables (94–95% of touched units), doesn't shrink in a rebuild; its cost is flat from before to after the deletes (3.13 → 3.14M random, 6.12 → 6.16M drift).
-- **HNSW prediction (recall drops; cycles rise ≥ 1.5×): missed.** Recall rises instead (dead nodes still route; whether fewer live competitors also help is **NOT VERIFIED**), and cycles rise 1.27–1.29× over the same index before the deletes. The gap to a rebuild, 1.45× random / 1.59× drift (1.27–1.38× distances), is what a purge would buy; it also includes the shrink to 75K live rows and the control's shuffled insert order.
+- **IVF-PQ's** tax is small because most of its work, the per-probe tables (94–95% of touched units; about 76–78% of cycles at V-08's fitted unit costs), doesn't shrink in a rebuild; its cost is flat from before to after the deletes (3.13 → 3.14M random, 6.12 → 6.16M drift).
+- **HNSW prediction (recall drops; cycles rise ≥ 1.5×): missed.** Recall rises instead (dead nodes still route; whether fewer live competitors also help is **NOT VERIFIED**), and cycles rise 1.27–1.29× over the same index before the deletes. The gap to a rebuild (table; 1.27–1.38× in distances) is what a purge would buy; it also includes the shrink to 75K live rows and the control's shuffled insert order.
 - **When a rebuild pays** (arithmetic: 100K single-thread build seconds from `results/V-07/build_100000.txt` (1.49 s, nlist 316) and `results/V-09/n100000-1_run*.txt` (15.4 s median, M 16) at an assumed 3.4 GHz, against the taxes above): IVF-Flat ~5.1G cycles, repaid after ~42K queries (random, 120K tax) or ~20K (drift, 250K); HNSW ~52G, after ~0.66M (random, 79K) or ~0.51M (drift, 102K). **NOT VERIFIED** end to end: no rebuild was timed inside V-15 (added for the 1M run).
 
 ## Phase 2 (architect, 2026-12-02, after the 100K Answer; user decision: buffered segment first, then 1M random order only)
@@ -218,3 +218,5 @@ Cycles unless marked burst. "Rebuild" = the `control rebuild` line on the same l
   - skip the Flat index above 100K (user decision: a known linear control; saves ~0.5 GB and minutes per 1M process).
 - **1M runs:** `fresh sift 1000000 1000 random` and `buffered sift 1000000 1000`, gated. Drift order is not run at 1M.
 - **Prediction refined before any buffered run (arithmetic from part 1, not measured):** HNSW at 100K costs ~199K cycles per query at ef 40. A buffer of B rows at ~36 cycles each adds ~36K (B = 1K, 1.18×), ~72K (2K, 1.36×), ~180K (5K, 1.9×) and ~360K (10K, 2.8×). So B ≈ 1–5% of n stays within 2×, as predicted. Recall should match the reference within 0.01, because the buffer scan is exact.
+- **Drift and SPFresh (plan revision 2026-12-02):** after phase 2, a held-out-cluster drift test at 100K replaces the one-point drift: k-means the base, build on clusters A, stream clusters B, and query near B. SPFresh-style rebalancing is built only if that test shows a real recall or cost problem (complexity not yet earned).
+
