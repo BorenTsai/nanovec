@@ -45,6 +45,12 @@ fn hnsw_cell(label: &str, r: &Rung, g: &Hnsw, base: &Vecs<f32>, ef: usize, keep:
     });
 }
 
+/// Mean list rows a query scans at `nprobe` (tombstoned rows included: they are still scored).
+fn scanned(ivf: &Ivf, r: &Rung, nprobe: usize) -> f64 {
+    let qs = &r.queries;
+    (0..qs.n()).map(|q| ivf.scanned(qs.row(q), l2sq_neon, nprobe)).sum::<usize>() as f64 / qs.n() as f64
+}
+
 /// "min/median/max" rows per list: the skew fixed centroids pick up under inserts.
 fn skew(ivf: &Ivf) -> String {
     let mut lens: Vec<usize> = (0..ivf.centroids.n()).map(|l| ivf.list_len(l)).collect();
@@ -84,6 +90,7 @@ fn main() -> std::io::Result<()> {
 
     let (mut dead, mut live_n) = (vec![true; n], n0);
     dead[..n0].fill(false);
+    let mut ins = dead.iter().map(|&x| !x).collect::<Vec<bool>>();
     let set_gt = |r: &mut Rung, dead: &[bool]| {
         let live: Vec<u32> = (0..n as u32).filter(|&i| !dead[i as usize]).collect();
         let qs = &r.queries;
@@ -93,44 +100,56 @@ fn main() -> std::io::Result<()> {
     // Fixed settings: the smallest reaching recall 0.95 on the build-time live set.
     let probes = [1, 2, 4, 8, 16, 32, 64, 128];
     let (nprobe, m1) = pick(&probes, |p| recall(&r, |q| ix.ivf.search_with(q, l2sq_neon, K, p, alive(&dead))));
-    let (pq_nprobe, m2) = pick(&probes, |p| recall(&r, |q| ix.pq.search_with(&r.base, q, l2sq_neon, K, p, RERANK, alive(&dead))));
+    let pq_probes = [1, 2, 4, 8, 16, 32, 64, 128, 256];
+    let (pq_nprobe, m2) = pick(&pq_probes, |p| recall(&r, |q| ix.pq.search_with(&r.base, q, l2sq_neon, K, p, RERANK, alive(&dead))));
     let (ef, m3) = pick(&[10, 20, 40, 80, 160, 320, 640], |e| recall(&r, |q| ix.hnsw.search_with(&r.base, q, K, e, alive(&dead)).0));
     println!("settings ivf_nprobe={nprobe}{m1} pq_nprobe={pq_nprobe}{m2} pq_rerank={RERANK} hnsw_ef={ef}{m3}");
 
-    let query_cells = |r: &Rung, ix: &Indexes, dead: &[bool], phase: &str, live_n: usize| {
+    let query_cells = |r: &Rung, ix: &Indexes, dead: &[bool], ins: &[bool], phase: &str, live_n: usize| {
         let at = format!("order={order} phase={phase} live={live_n} per=query");
         let bytes = [ix.flat.bytes(), ix.ivf.bytes(), ix.pq.bytes(), ix.hnsw.bytes()];
-        println!("bytes {at} flat={} ivf={} ivfpq={} hnsw={}", bytes[0], bytes[1], bytes[2], bytes[3]);
+        let used = ix.hnsw.bytes_used(|v| ins[v as usize]);
+        println!("bytes {at} flat={} ivf={} ivfpq={} hnsw={} hnsw_bytes_used={used}", bytes[0], bytes[1], bytes[2], bytes[3]);
         println!("lists {at} ivf_min_median_max={} ivfpq_min_median_max={}", skew(&ix.ivf), skew(&ix.pq.ivf));
         run_config_approx(&format!("fresh index=flat {at}"), r, K, 1.0, |q| ix.flat.search_with(q, l2sq_neon, K, 1, alive(dead)));
-        run_config_approx(&format!("fresh index=ivf nprobe={nprobe} {at}"), r, K, 1.0, |q| {
+        let s = scanned(&ix.ivf, r, nprobe);
+        run_config_approx(&format!("fresh index=ivf nprobe={nprobe} scanned_per_query={s:.1} {at}"), r, K, s + nlist as f64, |q| {
             ix.ivf.search_with(q, l2sq_neon, K, nprobe, alive(dead))
         });
-        run_config_approx(&format!("fresh index=ivfpq nprobe={pq_nprobe} rerank={RERANK} {at}"), r, K, 1.0, |q| {
+        let s = scanned(&ix.pq.ivf, r, pq_nprobe);
+        let label = format!("fresh index=ivfpq nprobe={pq_nprobe} rerank={RERANK} scanned_per_query={s:.1} {at}");
+        run_config_approx(&label, r, K, s + nlist as f64, |q| {
             ix.pq.search_with(&r.base, q, l2sq_neon, K, pq_nprobe, RERANK, alive(dead))
         });
         hnsw_cell(&format!("fresh index=hnsw ef={ef} {at}"), r, &ix.hnsw, &r.base, ef, &alive(dead), &|id| id);
     };
-    // Control: every index rebuilt from scratch on the live set (IVF centroids retrained), same fixed settings.
+    // Control: every index rebuilt on the live set (IVF centroids retrained; HNSW in a seeded shuffle), same settings.
     let control = |r: &Rung, dead: &[bool], phase: &str| {
         let live: Vec<u32> = (0..n as u32).filter(|&i| !dead[i as usize]).collect();
         let sub = Vecs { dim: d, data: live.iter().flat_map(|&i| r.base.row(i as usize)).copied().collect() };
         let (ivf, m) = (Ivf::build(&sub, nlist, (64 * nlist).min(live.len()), 10, 7, l2sq_neon), live.len());
         let pq = IvfPq::build(&sub, nlist, 16, (64 * 256).min(m), 10, 7, l2sq_neon);
-        let hnsw = Hnsw::build(&sub, 16, EFC, 7, l2sq_neon);
+        let mut hnsw = Hnsw::new(m, 16, 7, l2sq_neon);
+        for v in sample_ids(m, m, 19) {
+            hnsw.insert(&sub, v as u32, EFC);
+        }
         let at = format!("order={order} phase={phase} live={m} per=query");
-        println!("control rebuild bytes {at} ivf={} ivfpq={} hnsw={}", ivf.bytes(), pq.bytes(), hnsw.bytes());
+        let (hb, hu) = (hnsw.bytes(), hnsw.bytes_used(|_| true));
+        println!("control rebuild bytes {at} ivf={} ivfpq={} hnsw={hb} hnsw_bytes_used={hu}", ivf.bytes(), pq.bytes());
         println!("control rebuild lists {at} ivf_min_median_max={} ivfpq_min_median_max={}", skew(&ivf), skew(&pq.ivf));
         let map = |id: u32| live[id as usize];
-        run_config_approx(&format!("control rebuild index=ivf nprobe={nprobe} {at}"), r, K, 1.0, |q| {
+        let s = scanned(&ivf, r, nprobe);
+        run_config_approx(&format!("control rebuild index=ivf nprobe={nprobe} scanned_per_query={s:.1} {at}"), r, K, s + nlist as f64, |q| {
             ivf.search(q, l2sq_neon, K, nprobe).into_iter().map(map).collect()
         });
-        run_config_approx(&format!("control rebuild index=ivfpq nprobe={pq_nprobe} rerank={RERANK} {at}"), r, K, 1.0, |q| {
+        let s = scanned(&pq.ivf, r, pq_nprobe);
+        let label = format!("control rebuild index=ivfpq nprobe={pq_nprobe} rerank={RERANK} scanned_per_query={s:.1} {at}");
+        run_config_approx(&label, r, K, s + nlist as f64, |q| {
             pq.search(&sub, q, l2sq_neon, K, pq_nprobe, RERANK).into_iter().map(map).collect()
         });
         hnsw_cell(&format!("control rebuild index=hnsw ef={ef} {at}"), r, &hnsw, &sub, ef, &|_| true, &map);
     };
-    query_cells(&r, &ix, &dead, "build", live_n);
+    query_cells(&r, &ix, &dead, &ins, "build", live_n);
 
     for step in 1..=5 {
         let batch = &stream[(step - 1) * (n - n0) / 5..step * (n - n0) / 5];
@@ -151,11 +170,11 @@ fn main() -> std::io::Result<()> {
         timed("ivfpq", &mut |v| ix.pq.insert(v, b.row(v as usize), l2sq_neon));
         timed("hnsw", &mut |v| ix.hnsw.insert(b, v, EFC));
         for &v in batch {
-            dead[v as usize] = false;
+            (dead[v as usize], ins[v as usize]) = (false, true);
         }
         live_n += batch.len();
         set_gt(&mut r, &dead);
-        query_cells(&r, &ix, &dead, &format!("insert{step}"), live_n);
+        query_cells(&r, &ix, &dead, &ins, &format!("insert{step}"), live_n);
     }
     control(&r, &dead, "insert5");
 
@@ -166,7 +185,7 @@ fn main() -> std::io::Result<()> {
         }
         live_n = dead.iter().filter(|&&x| !x).count();
         set_gt(&mut r, &dead);
-        query_cells(&r, &ix, &dead, &format!("delete{pct}"), live_n);
+        query_cells(&r, &ix, &dead, &ins, &format!("delete{pct}"), live_n);
     }
     control(&r, &dead, "delete50");
     end(&r);

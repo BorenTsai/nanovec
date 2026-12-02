@@ -235,6 +235,12 @@ impl Hnsw {
         self.layers.iter().map(|l| 4 * (l.nbrs.len() + l.slot.len()) + 2 * l.len.len()).sum()
     }
 
+    /// Adjacency bytes a graph allocated for only the `inserted` nodes would hold (V-15; `bytes` counts all n).
+    pub fn bytes_used(&self, inserted: impl Fn(u32) -> bool) -> usize {
+        let per = |v: usize| (0..=self.levels[v]).map(|l| 4 * self.layers[l].cap + 4 + 2).sum::<usize>();
+        (0..self.levels.len()).filter(|&v| inserted(v as u32)).map(per).sum()
+    }
+
     pub fn layer_count(&self) -> usize {
         self.layers.len()
     }
