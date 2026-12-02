@@ -93,3 +93,8 @@ Ways it could be wrong, each worth a finding:
     - HNSW +50%: −0.016 (random) and −0.010 (drift) at a fixed ef = 20, at or just past the 0.01 bound. The confound is that n doubled at a fixed ef. For comparison, V-09's full 100K build reaches 0.926 at M = 16, ef = 20 (`results/V-09/n100000-1_run1.txt`, but with 1,000 queries).
     - HNSW 50% tombstoned: recall at fixed ef doesn't drop (0.940 → 0.956), so the recall half of that prediction missed at 100K. The query-cycles half needs gated runs.
     - IVF-PQ drifts −0.015 under inserts in both orders.
+- **Architect decisions (2026-12-02, after the 100K recall-only runs):**
+  1. **Drift is redefined; predictions unchanged.** The first drift stream only reordered the second half; the build half was still a random 50% of SIFT, so the centroids covered every region and recall could not move. That is the workload's fault, not a finding. New `drift`: sort all n rows by distance to the far point, build on the nearest 50%, stream the rest in increasing distance. The reorder-only result (no drop) stays in this log as measured. `random` remains the control.
+  2. **1,000 queries** in all further runs (as V-07 to V-09); 100 queries can't resolve the ±0.01 predictions.
+  3. **Fresh-build controls**, only where they separate "insert penalty" from "n grew": after the last insert step, and after the 50% delete, rebuild each index (IVF and IVF-PQ with retrained centroids, HNSW) on the live set and report the same recall/cost line labelled `control rebuild`.
+  4. **HNSW hops and distances per query** on every HNSW line (as in V-09). They test "dead nodes are still expanded" without a clock.
