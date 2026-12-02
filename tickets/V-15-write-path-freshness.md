@@ -137,7 +137,7 @@ Ways it could be wrong, each worth a finding:
   - **HNSW bytes:** 6.9 MB used at build and 13.9 MB at 100K, against 15.4 MB preallocated. A shuffled rebuild at 75K uses 10.4 MB, so the 13.9 MB held after deletes is the tombstone overhead.
 - **Architect decisions (2026-12-02, round 3):**
   - **No purge path.** The `control rebuild` lines already measure what a perfect purge buys (1.27–1.46× less work at 50% deleted). A purge or compaction is earned only if the gated runs show the rebuild itself is too expensive to run periodically; the Answer states the trade as rebuild time vs per-query tax.
-  - **Superseded result files stay** (the Work log cites them); each is listed as superseded in the log, and the Answer cites only the `_r3` files and later gated runs.
+  - **Superseded result files stay** (the Work log cites them); each is listed as superseded in the log, and the Answer cites only the current files (now `_r4`, see below) and later gated runs.
 - 2026-12-02 (implementer, review fixes, r4; plain runs, **not gated**, timing NOT REPRESENTATIVE):
   - **Superseded:** `fresh_100000_{random,drift}.txt` with `recall_100000.txt`; `fresh_100000_q1000_{random,drift}.txt` with `recall_100000_q1000.txt`; `fresh_100000_q1000_r3_*` with `recall_100000_q1000_r3.txt`. **Current:** `results/V-15/fresh_100000_q1000_r4_{random,drift}.txt` and `results/V-15/recall_100000_q1000_r4.txt`.
   - **Code** (d8a1bee):
