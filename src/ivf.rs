@@ -96,12 +96,11 @@ impl Ivf {
         4 * (self.centroids.data.len() + self.data.len() + self.ids.len() + tails) + 8 * self.offsets.len()
     }
 
-    /// Inserts row `v` as `id` into the list of its nearest (fixed) centroid; returns that list.
-    pub fn insert(&mut self, id: u32, v: &[f32], kernel: Kernel) -> usize {
+    /// Inserts row `v` as `id` into the list of its nearest (fixed) centroid.
+    pub fn insert(&mut self, id: u32, v: &[f32], kernel: Kernel) {
         let l = nearest(&self.centroids, v, kernel);
         self.tails[l].data.extend_from_slice(v);
         self.tails[l].ids.push(id);
-        l
     }
 
     /// The `nprobe` lists whose centroids are nearest to `q`, ordered by (distance, list).

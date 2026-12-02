@@ -110,22 +110,22 @@ impl IvfPq {
         self.search_with(base, q, kernel, k, nprobe, rerank, |_| true)
     }
 
-    /// `search` over built and inserted codes, skipping ids where `alive` is false (V-15 tombstones).
+    /// `search` over built and inserted codes; ids where `keep` is false (V-15 tombstones) are skipped before ADC.
     #[allow(clippy::too_many_arguments)]
     pub fn search_with(
         &self, base: &Vecs<f32>, q: &[f32], kernel: Kernel, k: usize, nprobe: usize, rerank: usize,
-        alive: impl Fn(u32) -> bool,
+        keep: impl Fn(u32) -> bool,
     ) -> Vec<u32> {
-        let (m, keep) = (self.pq.m, if rerank > 0 { rerank } else { k });
-        let (mut heap, mut table) = (BinaryHeap::with_capacity(keep + 1), Vec::new());
+        let (m, cap) = (self.pq.m, if rerank > 0 { rerank } else { k });
+        let (mut heap, mut table) = (BinaryHeap::with_capacity(cap + 1), Vec::new());
         for l in self.ivf.probes(q, kernel, nprobe) {
             let qr: Vec<f32> = q.iter().zip(self.ivf.centroids.row(l)).map(|(x, c)| x - c).collect();
             self.pq.table(&qr, kernel, &mut table);
             let (lo, hi) = (self.ivf.offsets[l], self.ivf.offsets[l + 1]);
             let lists = [(&self.codes[lo * m..hi * m], &self.ivf.ids[lo..hi]), (&self.tail_codes[l][..], &self.ivf.tails[l].ids[..])];
             for (codes, ids) in lists {
-                for (code, &id) in codes.chunks_exact(m).zip(ids).filter(|(_, &id)| alive(id)) {
-                    push_topk(&mut heap, keep, Cand(adc(&table, code), id, ()));
+                for (code, &id) in codes.chunks_exact(m).zip(ids).filter(|(_, &id)| keep(id)) {
+                    push_topk(&mut heap, cap, Cand(adc(&table, code), id, ()));
                 }
             }
         }
@@ -220,9 +220,13 @@ mod tests {
         }
         let alive = |id: u32| !id.is_multiple_of(3);
         let live: Vec<u32> = (0..400).filter(|&i| alive(i)).collect();
-        let q = synthetic(1, 16, 7).data;
-        assert_eq!(idx.search_with(&base, &q, l2sq_neon, 10, 5, 400, alive), topk_among(&base, &live, &q, 10));
-        assert!(idx.search_with(&base, &q, l2sq_neon, 10, 5, 0, alive).iter().all(|&id| alive(id)));
+        for qs in 0..5 {
+            let q = synthetic(1, 16, 7 + qs).data;
+            for k in [1, 10, live.len()] {
+                assert_eq!(idx.search_with(&base, &q, l2sq_neon, k, 5, 400, alive), topk_among(&base, &live, &q, k), "k={k}");
+                assert!(idx.search_with(&base, &q, l2sq_neon, k, 5, 0, alive).iter().all(|&id| alive(id)));
+            }
+        }
     }
 
     #[test]

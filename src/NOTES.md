@@ -38,10 +38,28 @@
 - **Counters.** `Stats { hops, dists }` per search. A hop is one expanded node: one greedy step on an upper layer, or one candidate popped on layer 0. **The chain is the hop count**: each expansion pops the best remaining candidate, which depends on the heap state the previous expansion's distances left, so no two expansions can overlap. `dists` counts kernel calls and is the cost denominator (touched).
 - **Search state.** Visited marks are an epoch-stamped `Vec<u32>` behind a `RefCell`, so a search allocates only its heaps and the index is single-threaded (`!Sync`).
 
-## Write path (V-15, phase 1)
+## Write path (V-15)
 - **Inserts.**
   - `Ivf::insert` assigns a row to its nearest fixed centroid and appends it to that list's **tail**, a per-list `Vec<f32>` plus ids. Rows stay contiguous within a tail, and the built array is never shifted. Flat is `Ivf` at nlist = 1 (V-07's control).
   - `IvfPq::insert` does the same and also encodes the residual with the fixed codebooks into `tail_codes[l]`.
   - `Hnsw::new(n)` draws every node's level and allocates all adjacency up front. `Hnsw::insert(v)` is the build step (`build` = `new` + insert 0..n in order, so the V-09 graph is unchanged), so later inserts in any order use exactly the build code path. `Hnsw::bytes()` therefore counts the allocated capacity for all n nodes, not just the inserted ones.
-- **Deletes are tombstones** held by the caller and passed as `keep(id)` to `search_with` (`search` = `search_with(.., |_| true)`). IVF/PQ skip dead ids while scanning. HNSW still expands dead nodes but never puts them in the result heap, so a beam over many tombstones does more work before it fills.
+- **Deletes are tombstones** held by the caller and passed as `keep(id)` to `search_with` (`search` = `search_with(.., |_| true)`).
+  - IVF-Flat still scores dead rows and only drops them before the heap.
+  - IVF-PQ skips dead codes before ADC.
+  - HNSW still expands dead nodes but never puts them in the result heap, so a beam over many tombstones does more work before it fills.
+- **`Hnsw::bytes_used(inserted)`** is the adjacency a graph would allocate for only the inserted nodes, with one slot entry per node per layer. `bytes()` is the preallocated total for all n.
 - **Live ground truth.** `data::topk_among(base, live_ids, q, k)` gives the exact top-k over the live set, ordered by (distance, id).
+- **`src/bin/fresh.rs`**, run as `fresh sift <n> <nq> <random|drift>`:
+  - **Build** Flat (`Ivf` at nlist 1), IVF-Flat (nlist = √n), IVF-PQ (m 16, re-rank 40) and HNSW (M 16, efC 200) on half the rung.
+    - `random`: build on the first half, and stream the second half shuffled (seed 13).
+    - `drift`: reorder every row by distance to [1000]^d, build on the nearest half, and stream the rest outward.
+  - **Settings.** Fixed at build: the smallest nprobe / ef reaching recall 0.95 on the build-time live set. A miss is labelled `_target_missed`.
+  - **Steps.** Stream 5 × 10%, then tombstone 10/30/50% of the initial rows (seed 17).
+    - Each step prints `insert` lines (one-shot per step, not 5 reps), plus `bytes` and `lists` (min/median/max) lines.
+    - It then runs one cell per index against ground truth recomputed for the live set.
+    - Every cell first asserts, untimed, that no tombstoned id is returned.
+  - **Counters per cell.**
+    - IVF: `scanned_per_query`.
+    - IVF-PQ: `scanned_per_query` (rows iterated) and `scored_per_query` (live rows ADC-scored); touched = scored + nlist + table entries.
+    - HNSW: `hops_per_query` and `dists_per_query`.
+  - **`control rebuild`** runs after insert5 and after delete50. It rebuilds IVF and IVF-PQ (centroids retrained) and HNSW on the live set, with HNSW inserted in a seeded shuffle (seed 19), since an insert-order rebuild equals the incremental graph by construction. Result ids are mapped back to rung ids.
