@@ -30,9 +30,16 @@ fn alive(dead: &[bool]) -> impl Fn(u32) -> bool + '_ {
     move |id| !dead[id as usize]
 }
 
-/// Smallest setting in `opts` whose recall reaches 0.95 (the last one if none does).
-fn pick(opts: &[usize], rec: impl Fn(usize) -> f64) -> usize {
-    *opts.iter().find(|&&o| rec(o) >= 0.95).unwrap_or(opts.last().unwrap())
+/// Smallest setting in `opts` whose recall reaches 0.95, as "<setting>"; else "<last>_target_missed".
+fn pick(opts: &[usize], rec: impl Fn(usize) -> f64) -> (usize, &'static str) {
+    opts.iter().find(|&&o| rec(o) >= 0.95).map_or((*opts.last().unwrap(), "_target_missed"), |&o| (o, ""))
+}
+
+/// "min/median/max" rows per list: the skew fixed centroids pick up under inserts.
+fn skew(ivf: &Ivf) -> String {
+    let mut lens: Vec<usize> = (0..ivf.centroids.n()).map(|l| ivf.list_len(l)).collect();
+    lens.sort_unstable();
+    format!("{}/{}/{}", lens[0], lens[lens.len() / 2], lens[lens.len() - 1])
 }
 
 fn main() -> std::io::Result<()> {
@@ -72,15 +79,16 @@ fn main() -> std::io::Result<()> {
     set_gt(&mut r, &dead);
     // Fixed settings: the smallest reaching recall 0.95 on the build-time live set.
     let probes = [1, 2, 4, 8, 16, 32, 64, 128];
-    let nprobe = pick(&probes, |p| recall(&r, |q| ix.ivf.search_with(q, l2sq_neon, K, p, alive(&dead))));
-    let pq_nprobe = pick(&probes, |p| recall(&r, |q| ix.pq.search_with(&r.base, q, l2sq_neon, K, p, RERANK, alive(&dead))));
-    let ef = pick(&[10, 20, 40, 80, 160, 320, 640], |e| recall(&r, |q| ix.hnsw.search_with(&r.base, q, K, e, alive(&dead)).0));
-    println!("settings ivf_nprobe={nprobe} pq_nprobe={pq_nprobe} pq_rerank={RERANK} hnsw_ef={ef}");
+    let (nprobe, m1) = pick(&probes, |p| recall(&r, |q| ix.ivf.search_with(q, l2sq_neon, K, p, alive(&dead))));
+    let (pq_nprobe, m2) = pick(&probes, |p| recall(&r, |q| ix.pq.search_with(&r.base, q, l2sq_neon, K, p, RERANK, alive(&dead))));
+    let (ef, m3) = pick(&[10, 20, 40, 80, 160, 320, 640], |e| recall(&r, |q| ix.hnsw.search_with(&r.base, q, K, e, alive(&dead)).0));
+    println!("settings ivf_nprobe={nprobe}{m1} pq_nprobe={pq_nprobe}{m2} pq_rerank={RERANK} hnsw_ef={ef}{m3}");
 
     let query_cells = |r: &Rung, ix: &Indexes, dead: &[bool], phase: &str, live_n: usize| {
         let at = format!("order={order} phase={phase} live={live_n} per=query");
         let bytes = [ix.flat.bytes(), ix.ivf.bytes(), ix.pq.bytes(), ix.hnsw.bytes()];
         println!("bytes {at} flat={} ivf={} ivfpq={} hnsw={}", bytes[0], bytes[1], bytes[2], bytes[3]);
+        println!("lists {at} ivf_min_median_max={} ivfpq_min_median_max={}", skew(&ix.ivf), skew(&ix.pq.ivf));
         run_config_approx(&format!("fresh index=flat {at}"), r, K, 1.0, |q| ix.flat.search_with(q, l2sq_neon, K, 1, alive(dead)));
         run_config_approx(&format!("fresh index=ivf nprobe={nprobe} {at}"), r, K, 1.0, |q| {
             ix.ivf.search_with(q, l2sq_neon, K, nprobe, alive(dead))
