@@ -94,3 +94,4 @@
 - 2026-12-02 V-09: correctness PASS, simplicity PASS; wording nits applied; done.
 - 2026-12-02 V-15: merged into main (e0bf3e1) after correctness PASS + simplicity PASS; 100K gated runs (random, drift) started.
 - 2026-12-02 01:58 V-15: AC cut for ~15 s (01:58:06 battery → 01:58:19 AC, no sleep, LPM 0 on battery) during drift run 4; run 4 excluded (results/V-15/n100000-drift-power-cut.txt). Random runs (done 01:32) unaffected.
+- 2026-12-02 V-15: 100K gated done (random 7/8; drift 6 used: run4 AC cut, run8 slept between runs); caffeinate now covers whole bench/gated scripts; Answer part 1 (100K) written.

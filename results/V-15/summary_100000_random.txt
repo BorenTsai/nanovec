@@ -1,0 +1,65 @@
+$ python3 -I scripts/v15-summary.py results/V-15/table_100000_random_cycles.txt results/V-15/n100000-random-1_run{1,2,3,4,6,7,8} (run5 failed the marker)
+insert: order index step | cycles/insert median (min-max) n | burst ns/insert median (n at >=3.3 GHz, p_share >= 0.99)
+random flat 1 | 2367 (1003-2643) n=5 | 541.7 (2)
+random flat 2 | 1008 (952-1149) n=6 | 295.6 (6)
+random flat 3 | 706 (692-762) n=6 | 207.4 (5)
+random flat 4 | 775 (716-855) n=6 | 232.1 (4)
+random flat 5 | 720 (680-907) n=7 | 212.3 (4)
+random ivf 1 | 11244 (11077-11419) n=5 | 3268.7 (3)
+random ivf 2 | 11153 (11102-11411) n=6 | 3277.6 (6)
+random ivf 3 | 11209 (10997-11711) n=6 | 3280.3 (5)
+random ivf 4 | 11333 (10980-12092) n=6 | 3278.4 (4)
+random ivf 5 | 11222 (10973-11598) n=6 | 3232.6 (3)
+random ivfpq 1 | 49703 (49493-50052) n=4 | 14583.1 (3)
+random ivfpq 2 | 49642 (49544-49704) n=6 | 14589.5 (5)
+random ivfpq 3 | 49706 (49499-50840) n=6 | 14589.4 (5)
+random ivfpq 4 | 49673 (49589-50171) n=4 | 14589.2 (4)
+random ivfpq 5 | 49898 (49500-50244) n=5 | 14687.3 (3)
+random hnsw 1 | 622974 (622128-703122) n=4 | 182885.0 (3)
+random hnsw 2 | 709494 (695822-767198) n=6 | 205335.2 (5)
+random hnsw 3 | 758834 (756659-832507) n=5 | 222931.3 (5)
+random hnsw 4 | 815399 (797147-873826) n=5 | 237794.3 (4)
+random hnsw 5 | 839166 (829943-879561) n=5 | 246077.9 (3)
+query: kind index phase live | recall cycles/query (touched x cycles/touched)
+fresh flat build 50000 | 1.0000 1900.1K
+fresh ivf build 50000 | 0.9519 129.4K
+fresh ivfpq build 50000 | 0.9533 2826.4K
+fresh hnsw build 50000 | 0.9843 121.2K
+fresh flat insert1 60000 | 1.0000 2280.0K
+fresh ivf insert1 60000 | 0.9540 162.3K
+fresh ivfpq insert1 60000 | 0.9524 2884.5K
+fresh hnsw insert1 60000 | 0.9832 150.0K
+fresh flat insert2 70000 | 1.0000 2669.4K
+fresh ivf insert2 70000 | 0.9559 195.1K
+fresh ivfpq insert2 70000 | 0.9461 2943.8K
+fresh hnsw insert2 70000 | 0.9776 167.4K
+fresh flat insert3 80000 | 1.0000 3037.9K
+fresh ivf insert3 80000 | 0.9578 223.1K
+fresh ivfpq insert3 80000 | 0.9440 3003.8K
+fresh hnsw insert3 80000 | 0.9778 180.4K
+fresh flat insert4 90000 | 1.0000 3433.5K
+fresh ivf insert4 90000 | 0.9615 253.4K
+fresh ivfpq insert4 90000 | 0.9402 3070.0K
+fresh hnsw insert4 90000 | 0.9773 190.2K
+fresh flat insert5 100000 | 1.0000 3827.8K
+fresh ivf insert5 100000 | 0.9612 281.6K
+fresh ivfpq insert5 100000 | 0.9407 3125.6K
+fresh hnsw insert5 100000 | 0.9779 199.4K
+control ivf insert5 100000 | 0.9573 251.8K
+control ivfpq insert5 100000 | 0.9430 3092.0K
+control hnsw insert5 100000 | 0.9758 198.7K
+fresh flat delete10 95000 | 1.0000 3952.4K
+fresh ivf delete10 95000 | 0.9610 289.9K
+fresh ivfpq delete10 95000 | 0.9407 3136.4K
+fresh hnsw delete10 95000 | 0.9791 207.7K
+fresh flat delete30 85000 | 1.0000 4195.9K
+fresh ivf delete30 85000 | 0.9608 303.1K
+fresh ivfpq delete30 85000 | 0.9429 3152.0K
+fresh hnsw delete30 85000 | 0.9822 226.6K
+fresh flat delete50 75000 | 1.0000 4379.8K
+fresh ivf delete50 75000 | 0.9585 312.4K
+fresh ivfpq delete50 75000 | 0.9461 3144.2K
+fresh hnsw delete50 75000 | 0.9844 253.9K
+control ivf delete50 75000 | 0.9575 192.6K
+control ivfpq delete50 75000 | 0.9482 2956.2K
+control hnsw delete50 75000 | 0.9795 174.9K

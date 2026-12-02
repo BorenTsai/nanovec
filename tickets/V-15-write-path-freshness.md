@@ -153,3 +153,46 @@ Ways it could be wrong, each worth a finding:
     - So IVF-PQ pays almost no scoring tax for tombstones: it only iterates and filters 21663 / 39898 ids.
     - The 1.37–1.46× tombstone tax in rows scored is IVF-Flat's alone.
   - **1M peak RSS estimate: NOT VERIFIED (not run).** The 100K peak, 403 MB, comes from the base, Flat and IVF (≈ 51 MB each), HNSW at 15 MB, and the control's live copy, IVF and HNSW (≈ 120 MB). All of these scale linearly in n, so expect about 4 GB at 1M, plus Vec growth slack in the tails. The drift index sort and its reorder copy add a transient 0.5 GB.
+- 2026-12-02 (100K gated, AC, `lowpowermode 0`; `scripts/gated.sh results/V-15 n100000-<order>- /usr/bin/time -l target/release/fresh sift 100000 1000 <order>`):
+  - **Random:** 7/8 kept (run5 start marker 1,086 ns).
+  - **Drift:** 8/8 passed the marker; 2 excluded by the architect, so 6 used:
+    - run4: AC cut 01:58:06–01:58:19 mid-run (`n100000-drift-power-cut.txt`);
+    - run8: the Mac idle-slept between runs (system sleep is 1 min on AC; `caffeinate` covered only each run), and run8 ran 2,614 s wall for 345 s CPU.
+  - `bench.sh` and `gated.sh` now hold `caffeinate -i -w $$` for the whole script. Peak RSS 405–411 MB.
+  - Tables: `table_100000_<order>{,_cycles}.txt`; summaries: `summary_100000_<order>.txt` (`scripts/v15-summary.py`: insert medians from p_share ≥ 0.99 lines, burst ns at ≥ 3.3 GHz; cycles per query = cycles/touched × touched).
+  - Reps dropped for p_share < 0.99: 322 of 1,470 (random), 150 of 1,260 (drift).
+
+## Answer, part 1: 100K (2026-12-02; 1M, buffered segment and SPFresh-style not yet run)
+Cycles unless marked burst. "Rebuild" = the `control rebuild` line on the same live set (IVF/IVF-PQ retrained, HNSW inserted in a seeded shuffle). The fixed settings (IVF nprobe 16 random / 32 drift, IVF-PQ nprobe 64 + rerank 40, HNSW ef 40) were picked for recall ≥ 0.95 at build; they are not cost-optimal across indexes, so compare each index with its own rebuild, not with the others.
+
+**Insert cost per vector** (median over runs, steps 1–5; `summary_100000_<order>.txt`):
+
+| index | cycles | burst | vs prediction |
+|---|---|---|---|
+| Flat | 500–1,000 (2,367 in random step 1) | 150–300 ns | **missed** (< 100 ns predicted); cause not isolated |
+| IVF-Flat | 10,850–11,330 | 3.2–3.3 µs | **held** at 100K scale: nlist × centroid distance = 316 × ~35 ≈ 11.1K |
+| IVF-PQ | 49,500–49,900 | 14.6–14.7 µs | — (IVF + encoding) |
+| HNSW (M 16, efC 200) | random 623K → 839K; drift 659K → 428K | 126–246 µs | 1M prediction (0.5–2 ms) pending |
+
+- **HNSW / IVF insert ratio: 55–75× (random), 39–61× (drift)**, at or just below the predicted ~50–200× (made for 1M).
+- Random-order HNSW inserts get dearer as n grows (+35% from 50K to 100K live). Drift-order inserts get *cheaper* at the end (428K at step 5): consecutive drift rows are similar, so their search paths may stay cached. **NOT VERIFIED** (no distance count or cache counters per insert).
+- **Cross-check for V-08:** IVF-PQ insert minus IVF insert = 38.4K cycles for encoding one residual, i.e. 16 × 256 = 4,096 sub-distances at **~9.4 cycles each**. That is the same arithmetic as one per-probe ADC table, measured independently, and agrees with V-08's free fit (9.0–9.2 at 1M), not with its forced 7 or 11.
+
+**Query cost and recall, fresh index vs rebuild on the same live set** (cycles per query; recall@10):
+
+| order | index | after +50% inserts (100K) | after 50% of the first half deleted (75K live) |
+|---|---|---|---|
+| random | IVF-Flat | 282K vs 252K (**1.12×**); 0.961 vs 0.957 | 312K vs 193K (**1.62×**); 0.959 vs 0.958 |
+| random | IVF-PQ | 3.13M vs 3.09M (1.01×); 0.941 vs 0.943 | 3.14M vs 2.96M (1.06×); 0.946 vs 0.948 |
+| random | HNSW | 199K vs 199K (1.00×); 0.978 vs 0.976 | 254K vs 175K (**1.45×**); 0.984 vs 0.980 |
+| drift | IVF-Flat | 528K vs 466K (**1.13×**); 0.992 vs 0.992 | 601K vs 352K (**1.71×**); 0.989 vs 0.993 |
+| drift | IVF-PQ | 6.12M vs 6.07M (1.01×); 0.935 vs 0.939 | 6.16M vs 5.80M (1.06×); 0.943 vs 0.949 |
+| drift | HNSW | 212K vs 203K (1.04×); 0.981 vs 0.975 | 274K vs 172K (**1.59×**); 0.989 vs 0.978 |
+
+- **Inserts cost almost nothing in recall** (every fresh index within 0.006 of its rebuild; drift IVF within 0.004). The predictions "IVF recall within 0.01 (random)" and "HNSW recall within 0.01" **held**.
+- **Drift did not cost IVF recall: predicted drop ≥ 0.05, measured +0.003 → missed.** Stale centroids made lists lopsided (largest 2,303 rows vs 1,025 after rebuild), but that lands as work: IVF-Flat pays 1.13× under drift against 1.12× in random order, so this drift (a split by distance to one far point) adds almost nothing beyond the inserted tails themselves. A stronger drift (held-out clusters) is untested.
+- **Inserted tails cost IVF-Flat 12–13% in cycles but only 4% in rows** (5,856 vs 5,625 random): rows in a separate tail segment cost more per row than the rebuilt contiguous lists (13.5 vs 12.4 burst ns per touched row). Mechanism **NOT VERIFIED**.
+- **Deletes are the main freshness cost.** With half the original rows tombstoned, against a rebuild on the live set: IVF-Flat 1.62–1.71× (it still scores dead rows), HNSW 1.45–1.59× (dead nodes still expanded: 1.27–1.38× distances), IVF-PQ 1.06× (dead codes are skipped before ADC; the 6% is iterating and filtering them).
+- **HNSW tombstone prediction (recall drops, cycles ≥ 1.5×): missed on recall** (it rises: dead nodes still route, and fewer live rows compete), **and split on cost**: 1.45× (random) / 1.59× (drift) vs a rebuild, but only 1.27–1.29× vs the same index before the deletes.
+- **When a rebuild pays** (arithmetic; single-thread 100K builds from V-07/V-08/V-09, same code paths per the rebuild check): IVF-Flat rebuilds in ~1.5 s (~5G cycles), recouped after ~40K queries at the 120K-cycle tax; HNSW in ~15 s (~52G cycles), recouped after ~0.6M queries at the 79K tax. **NOT VERIFIED** as an end-to-end policy (no rebuild was timed inside V-15).
+- **Write throughput per core** (from burst insert ns): Flat ~3–7M/s, IVF-Flat ~300K/s, IVF-PQ ~68K/s, HNSW ~4–8K/s. Concurrency stays **NOT VERIFIED**.

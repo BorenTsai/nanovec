@@ -4,6 +4,7 @@
 # Usage: scripts/bench.sh <dir> <tag> <runs> <cmd...>
 set -euo pipefail
 dir=$1; tag=$2; runs=$3; shift 3
+caffeinate -i -w $$ &  # no idle sleep for the whole batch, gaps included (V-09 1M run1, V-15 drift run8 slept)
 mkdir -p "$dir"
 ac() { pmset -g batt | grep -q "AC Power" && pmset -g | grep -Eq "lowpowermode +0"; }
 power() { date; pmset -g batt; pmset -g | grep lowpowermode; uptime; }
@@ -12,6 +13,6 @@ quiet() { until awk '{exit !($2 < 6)}' <<<"$(sysctl -n vm.loadavg | tr -d '{}')"
 for i in $(seq 1 "$runs"); do
   ac || { echo "bench.sh: not on AC power with Low Power Mode off; stopping $tag before run $i" >&2; power >> "$dir/power_$tag.txt"; exit 1; }
   quiet; sysctl -n vm.loadavg >> "$dir/power_$tag.txt"
-  caffeinate -i scripts/bench-lock.sh "$@" > "$dir/${tag}_run$i.txt" 2>&1  # no idle sleep mid-run (V-09 1M run1 slept)
+  scripts/bench-lock.sh "$@" > "$dir/${tag}_run$i.txt" 2>&1
 done
 power >> "$dir/power_$tag.txt"

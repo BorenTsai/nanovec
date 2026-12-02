@@ -3,6 +3,7 @@
 # Usage: scripts/gated.sh <dir> <tag-prefix> <cmd...>   (run from the repo root)
 set -euo pipefail
 dir=$1; pre=$2; shift 2; attempted=0; b=0; kept=0
+caffeinate -i -w $$ &  # stay awake between batches too
 if compgen -G "$dir/$pre[0-9]*_run*.txt" > /dev/null; then
   echo "gated.sh: $dir/$pre* already exists; pick a new prefix or move the old files" >&2; exit 1
 fi
