@@ -102,3 +102,4 @@
 - 2026-12-02 V-15: Answer part 1 (100K): correctness PASS, simplicity PASS (two nits applied). Ticket stays in-progress for phase 2 (buffered segment) and 1M random.
 - 2026-12-02 V-15 phase 2 built (buffered.rs, rebuild timing, Flat skipped >100K); decisions: PQ rerank 40/160 and buffered ef 40/80 by rung; run order buffered 100K → buffered 1M → fresh 1M ×5.
 - 2026-12-02 Process change (user: speed up): parallel implementers in worktrees (V-17 → nanovec-v17, V-10 → nanovec-v10; builds under taskpolicy -b while timing runs); one timing queue run back to back on AC; one review round per stage, nits fixed by the architect under the override rule (CLAUDE.md), only wrong numbers or claims block.
+- 2026-12-02 V-15 phase 2 merged into main: correctness PASS; simplicity findings applied and verified by architect (equivalence identical: V-09 hnsw 28 lines, buffered smoke 8 lines) under the one-round policy.
