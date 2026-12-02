@@ -242,3 +242,7 @@ Cycles unless marked burst. "Rebuild" = the `control rebuild` line on the same l
 - **Prediction refined before any buffered run (arithmetic from part 1, not measured):** HNSW at 100K costs ~199K cycles per query at ef 40. A buffer of B rows at ~36 cycles each adds ~36K (B = 1K, 1.18×), ~72K (2K, 1.36×), ~180K (5K, 1.9×) and ~360K (10K, 2.8×). So B ≈ 1–5% of n stays within 2×, as predicted. Recall should match the reference within 0.01, because the buffer scan is exact.
 - **Drift and SPFresh (plan revision 2026-12-02):** after phase 2, a held-out-cluster drift test at 100K replaces the one-point drift: k-means the base, build on clusters A, stream clusters B, and query near B. SPFresh-style rebalancing is built only if that test shows a real recall or cost problem (complexity not yet earned).
 
+- **Architect decisions (2026-12-02, after the phase-2 build):**
+  - IVF-PQ re-rank: 40 at n ≤ 100K (as measured) and 160 at 1M, where 40 caps recall at 0.882 (V-08's 1M table) and the pick would miss its target.
+  - `buffered` ef: 40 at n ≤ 100K and 80 at 1M, the smallest ef reaching recall ≥ 0.95 with M 16 at each rung (V-09), matching fresh's 100K pick.
+  - Run order: `buffered` 100K gated → `buffered` 1M gated → `fresh … random` 1M with `bench.sh … 5` (plus a top-up for marker failures, as V-09 did), ~3–4.5 h. The power log is checked after the first batch to verify `caffeinate -is`.
