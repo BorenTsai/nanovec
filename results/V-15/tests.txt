@@ -1,43 +1,43 @@
 $ git rev-parse HEAD
-e333fa513e88c5295595d0d75e9341da4679a8bf
+74a9a8403dd54ba6be210a1fbc79194e27848bfa
 $ cargo build --release
    Compiling nanovec v0.1.0 (/Users/user/Projects/dbs/nanovec-v15)
-    Finished `release` profile [optimized] target(s) in 2.17s
+    Finished `release` profile [optimized] target(s) in 3.12s
 $ cargo clippy --all-targets
     Checking nanovec v0.1.0 (/Users/user/Projects/dbs/nanovec-v15)
-    Finished `dev` profile [unoptimized + debuginfo] target(s) in 0.38s
+    Finished `dev` profile [unoptimized + debuginfo] target(s) in 0.39s
 $ cargo test --release
    Compiling nanovec v0.1.0 (/Users/user/Projects/dbs/nanovec-v15)
-    Finished `release` profile [optimized] target(s) in 2.14s
+    Finished `release` profile [optimized] target(s) in 2.12s
      Running unittests src/lib.rs (target/release/deps/nanovec-4aaf6252e1e35a8a)
 
 running 28 tests
-test bench::tests::recall_counts_overlap_ignoring_order ... ok
 test bench::tests::recall_counts_exact_ties_only_and_ids_once ... ok
-test data::tests::empty_base_or_zero_k_gives_empty_results ... ok
+test bench::tests::recall_counts_overlap_ignoring_order ... ok
 test access::tests::dependent_walk_matches_a_plain_reference_loop ... ok
+test data::tests::empty_base_or_zero_k_gives_empty_results ... ok
+test data::tests::ivecs_roundtrip_and_rejects_truncation ... ok
 test data::tests::synthetic_is_deterministic_and_ground_truth_is_exact ... ok
 test data::tests::topk_on_hand_made_points ... ok
-test data::tests::ivecs_roundtrip_and_rejects_truncation ... ok
+test bench::tests::counters_are_monotonic_and_p_share_is_a_fraction ... ok
 test exec::push::tests::wrong_query_length_panics - should panic ... ok
 test exec::vectorized::tests::wrong_query_length_panics - should panic ... ok
-test exec::volcano::tests::flat_matches_brute_force ... ok
-test bench::tests::counters_are_monotonic_and_p_share_is_a_fraction ... ok
-test ivf::tests::all_lists_probed_equals_brute_force ... ok
-test ivf::tests::inserts_and_tombstones_match_brute_force_over_the_live_set ... ok
-test ivf::tests::kmeans_recovers_hand_made_clusters ... ok
 test access::tests::contiguous_and_random_sum_exactly_the_same ... ok
-test kernels::tests::exact_on_small_integers ... ok
-test kernels::tests::all_versions_agree ... ok
-test exec::vectorized::tests::flat_matches_brute_force_at_any_batch_size ... ok
+test exec::volcano::tests::flat_matches_brute_force ... ok
+test ivf::tests::inserts_and_tombstones_match_brute_force_over_the_live_set ... ok
 test exec::push::tests::flat_matches_brute_force_at_any_chunk_size ... ok
+test ivf::tests::all_lists_probed_equals_brute_force ... ok
+test exec::vectorized::tests::flat_matches_brute_force_at_any_batch_size ... ok
+test ivf::tests::kmeans_recovers_hand_made_clusters ... ok
+test kernels::tests::all_versions_agree ... ok
+test kernels::tests::exact_on_small_integers ... ok
 test pq::tests::one_dim_subspaces_on_small_integers_are_exact ... ok
-test pq::tests::inserted_codes_are_found_and_tombstones_never_returned ... ok
 test hnsw::tests::inserts_after_build_and_tombstones_match_brute_force_over_the_live_set ... ok
-test pq::tests::rerank_with_every_candidate_equals_brute_force ... ok
+test pq::tests::inserted_codes_are_found_and_tombstones_never_returned ... ok
 test hnsw::tests::ef_at_least_n_equals_brute_force ... ok
-test pq::tests::adc_equals_exact_distance_to_the_decoded_vector ... ok
+test pq::tests::rerank_with_every_candidate_equals_brute_force ... ok
 test pq::tests::adc_search_matches_an_independent_per_list_reference ... ok
+test pq::tests::adc_equals_exact_distance_to_the_decoded_vector ... ok
 test exec::morsel::tests::parallel_matches_brute_force_with_ties ... ok
 test hnsw::tests::degrees_are_capped_and_layer0_is_connected ... ok
 
