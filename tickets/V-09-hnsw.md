@@ -81,10 +81,10 @@ Evidence: `results/V-09/{summary,speedup}.txt`, `table_<n>{,_cycles}.txt`, `n100
 
 **Speedup vs Flat, cycles per query** (best cell per threshold; each engine against its own same-process Flat control; only recall ≥ 0.90 thresholds measured):
 
-| recall | 10K HNSW / IVF-Flat | 100K HNSW / IVF-Flat | 1M HNSW / IVF-Flat | HNSW ÷ IVF-Flat (10K / 100K / 1M) |
+| recall | 10K HNSW / IVF-Flat | 100K HNSW / IVF-Flat | 1M HNSW / IVF-Flat | ratio (10K / 100K / 1M) |
 |---|---|---|---|---|
 | ≥ 0.90 | 15.8× / 9.1× | 33.2× / 19.5× | 106.0× / 61.8× | 1.7 / 1.7 / 1.7 |
-| ≥ 0.95 | 11.0× / 6.1× | 20.6× / 19.5× | 63.8× / 35.7× | 1.8 / 1.06 / 1.8 |
+| ≥ 0.95 | 11.0× / 6.1× | 20.6× / 19.5× | 63.8× / 35.7× | 1.8 / 1.1 / 1.8 |
 | ≥ 0.99 | 6.8× / 4.8× | 12.4× / 8.4× | 36.8× / 20.1× | 1.4 / 1.5 / 1.8 |
 
 Best HNSW cells are M = 32 (except 10K ≥ 0.90, M = 16); at 1M they are ef = 20 / 40 / 80. HNSW leads at every threshold and n; the lead is not monotonic in n but is widest and most consistent at 1M.
@@ -112,4 +112,4 @@ Best HNSW cells are M = 32 (except 10K ≥ 0.90, M = 16); at 1M they are ef = 20
 - Index footprint at 1M: HNSW needs the base plus adjacency, 615 / 670 / 794 MB (adjacency 103 / 158 / 282 MB). IVF-Flat's reordered copy replaces the base: 518 MB. **HNSW is 97–276 MB larger.** Peak RSS (HNSW 0.80 GB, IVF-Flat 1.20–1.57 GB) reflects each harness holding extra copies during the build, not the index.
 - Writes (insert, delete) are V-15's question.
 
-**In one line:** in RAM, HNSW does 1.7–1.8× less work than IVF-Flat at recall 0.90–0.99 on SIFT1M by computing 12–14× fewer, 7× dearer distances; it pays in build time (3.3×) and 19–53% more index memory.
+**In one line:** in memory-resident search, HNSW does 1.7–1.8× less work than IVF-Flat at recall 0.90–0.99 on SIFT1M by computing 12–14× fewer, 7× dearer distances; it pays in build time (3.3×) and 19–53% more index memory.
