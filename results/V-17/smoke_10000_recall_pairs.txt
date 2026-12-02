@@ -1,0 +1,75 @@
+# recall10 of each V-08 cell and its tables=per_query pair in results/V-17/smoke_10000.txt (NOT REPRESENTATIVE run; recall only).
+# command: python3 -I <script below> results/V-17/smoke_10000.txt
+#   import re, sys
+#   rows = {}
+#   for line in open(sys.argv[1]):
+#       m = re.match(r"(control )?ivfpq neon (tables=per_query )?nlist=(\d+) m=(\d+) nprobe=(\d+) rerank=(\d+) .* recall10=(\S+)", line)
+#       if m:
+#           key = f"{m[1] or ''}nlist={m[3]} m={m[4]} nprobe={m[5]} rerank={m[6]}"
+#           rows.setdefault(key, {})["per_query" if m[2] else "per_probe"] = m[7]
+#   for k, v in rows.items():
+#       p, q = v.get("per_probe"), v.get("per_query")
+#       print(f"{k} recall10 per_probe={p} per_query={q} {'equal' if p == q else 'DIFFERENT'}")
+#   print(f"pairs={len(rows)} equal={sum(v.get('per_probe') == v.get('per_query') for v in rows.values())}")
+control nlist=1 m=128 nprobe=1 rerank=0 recall10 per_probe=0.976100 per_query=0.976100 equal
+nlist=100 m=8 nprobe=1 rerank=0 recall10 per_probe=0.358300 per_query=0.358300 equal
+nlist=100 m=8 nprobe=1 rerank=10 recall10 per_probe=0.358300 per_query=0.358300 equal
+nlist=100 m=8 nprobe=1 rerank=40 recall10 per_probe=0.435400 per_query=0.435400 equal
+nlist=100 m=8 nprobe=1 rerank=160 recall10 per_probe=0.437900 per_query=0.437900 equal
+nlist=100 m=8 nprobe=1 rerank=640 recall10 per_probe=0.437900 per_query=0.437900 equal
+nlist=100 m=8 nprobe=4 rerank=0 recall10 per_probe=0.516300 per_query=0.516300 equal
+nlist=100 m=8 nprobe=4 rerank=10 recall10 per_probe=0.516300 per_query=0.516300 equal
+nlist=100 m=8 nprobe=4 rerank=40 recall10 per_probe=0.759700 per_query=0.759700 equal
+nlist=100 m=8 nprobe=4 rerank=160 recall10 per_probe=0.798200 per_query=0.798200 equal
+nlist=100 m=8 nprobe=4 rerank=640 recall10 per_probe=0.798300 per_query=0.798300 equal
+nlist=100 m=8 nprobe=16 rerank=0 recall10 per_probe=0.551400 per_query=0.551400 equal
+nlist=100 m=8 nprobe=16 rerank=10 recall10 per_probe=0.551400 per_query=0.551400 equal
+nlist=100 m=8 nprobe=16 rerank=40 recall10 per_probe=0.887300 per_query=0.887300 equal
+nlist=100 m=8 nprobe=16 rerank=160 recall10 per_probe=0.986800 per_query=0.986800 equal
+nlist=100 m=8 nprobe=16 rerank=640 recall10 per_probe=0.990300 per_query=0.990300 equal
+nlist=100 m=8 nprobe=64 rerank=0 recall10 per_probe=0.552100 per_query=0.552100 equal
+nlist=100 m=8 nprobe=64 rerank=10 recall10 per_probe=0.552100 per_query=0.552100 equal
+nlist=100 m=8 nprobe=64 rerank=40 recall10 per_probe=0.890400 per_query=0.890400 equal
+nlist=100 m=8 nprobe=64 rerank=160 recall10 per_probe=0.995500 per_query=0.995500 equal
+nlist=100 m=8 nprobe=64 rerank=640 recall10 per_probe=1.000000 per_query=1.000000 equal
+nlist=100 m=16 nprobe=1 rerank=0 recall10 per_probe=0.398400 per_query=0.398400 equal
+nlist=100 m=16 nprobe=1 rerank=10 recall10 per_probe=0.398400 per_query=0.398400 equal
+nlist=100 m=16 nprobe=1 rerank=40 recall10 per_probe=0.437700 per_query=0.437700 equal
+nlist=100 m=16 nprobe=1 rerank=160 recall10 per_probe=0.437900 per_query=0.437900 equal
+nlist=100 m=16 nprobe=1 rerank=640 recall10 per_probe=0.437900 per_query=0.437900 equal
+nlist=100 m=16 nprobe=4 rerank=0 recall10 per_probe=0.624900 per_query=0.624900 equal
+nlist=100 m=16 nprobe=4 rerank=10 recall10 per_probe=0.624900 per_query=0.624900 equal
+nlist=100 m=16 nprobe=4 rerank=40 recall10 per_probe=0.794600 per_query=0.794600 equal
+nlist=100 m=16 nprobe=4 rerank=160 recall10 per_probe=0.798300 per_query=0.798300 equal
+nlist=100 m=16 nprobe=4 rerank=640 recall10 per_probe=0.798300 per_query=0.798300 equal
+nlist=100 m=16 nprobe=16 rerank=0 recall10 per_probe=0.691700 per_query=0.691700 equal
+nlist=100 m=16 nprobe=16 rerank=10 recall10 per_probe=0.691700 per_query=0.691700 equal
+nlist=100 m=16 nprobe=16 rerank=40 recall10 per_probe=0.973000 per_query=0.973000 equal
+nlist=100 m=16 nprobe=16 rerank=160 recall10 per_probe=0.990100 per_query=0.990100 equal
+nlist=100 m=16 nprobe=16 rerank=640 recall10 per_probe=0.990300 per_query=0.990300 equal
+nlist=100 m=16 nprobe=64 rerank=0 recall10 per_probe=0.693900 per_query=0.693900 equal
+nlist=100 m=16 nprobe=64 rerank=10 recall10 per_probe=0.693900 per_query=0.693900 equal
+nlist=100 m=16 nprobe=64 rerank=40 recall10 per_probe=0.980700 per_query=0.980700 equal
+nlist=100 m=16 nprobe=64 rerank=160 recall10 per_probe=0.999800 per_query=0.999800 equal
+nlist=100 m=16 nprobe=64 rerank=640 recall10 per_probe=1.000000 per_query=1.000000 equal
+nlist=100 m=32 nprobe=1 rerank=0 recall10 per_probe=0.418800 per_query=0.418800 equal
+nlist=100 m=32 nprobe=1 rerank=10 recall10 per_probe=0.418800 per_query=0.418800 equal
+nlist=100 m=32 nprobe=1 rerank=40 recall10 per_probe=0.437900 per_query=0.437900 equal
+nlist=100 m=32 nprobe=1 rerank=160 recall10 per_probe=0.437900 per_query=0.437900 equal
+nlist=100 m=32 nprobe=1 rerank=640 recall10 per_probe=0.437900 per_query=0.437900 equal
+nlist=100 m=32 nprobe=4 rerank=0 recall10 per_probe=0.700000 per_query=0.700000 equal
+nlist=100 m=32 nprobe=4 rerank=10 recall10 per_probe=0.700000 per_query=0.700000 equal
+nlist=100 m=32 nprobe=4 rerank=40 recall10 per_probe=0.798200 per_query=0.798200 equal
+nlist=100 m=32 nprobe=4 rerank=160 recall10 per_probe=0.798300 per_query=0.798300 equal
+nlist=100 m=32 nprobe=4 rerank=640 recall10 per_probe=0.798300 per_query=0.798300 equal
+nlist=100 m=32 nprobe=16 rerank=0 recall10 per_probe=0.801700 per_query=0.801700 equal
+nlist=100 m=32 nprobe=16 rerank=10 recall10 per_probe=0.801700 per_query=0.801700 equal
+nlist=100 m=32 nprobe=16 rerank=40 recall10 per_probe=0.989200 per_query=0.989200 equal
+nlist=100 m=32 nprobe=16 rerank=160 recall10 per_probe=0.990300 per_query=0.990300 equal
+nlist=100 m=32 nprobe=16 rerank=640 recall10 per_probe=0.990300 per_query=0.990300 equal
+nlist=100 m=32 nprobe=64 rerank=0 recall10 per_probe=0.804400 per_query=0.804400 equal
+nlist=100 m=32 nprobe=64 rerank=10 recall10 per_probe=0.804400 per_query=0.804400 equal
+nlist=100 m=32 nprobe=64 rerank=40 recall10 per_probe=0.998800 per_query=0.998800 equal
+nlist=100 m=32 nprobe=64 rerank=160 recall10 per_probe=1.000000 per_query=1.000000 equal
+nlist=100 m=32 nprobe=64 rerank=640 recall10 per_probe=1.000000 per_query=1.000000 equal
+pairs=61 equal=61

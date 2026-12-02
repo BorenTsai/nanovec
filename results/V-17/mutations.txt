@@ -1,0 +1,16 @@
+# Mutation check at dc85d25: one deliberate bug at a time in src/pq.rs (perl -0pi -e), then
+# taskpolicy -b cargo test --release --lib pq::  (only FAILED and summary lines kept); file restored after each.
+== M1 drop the term: perl -0pi -e 's/Cand\(cd \+ t - 2\.0/Cand(cd - 2.0/'
+test pq::tests::per_query_table_search_returns_the_per_probe_ids ... FAILED
+test result: FAILED. 6 passed; 1 failed; 0 ignored; 0 measured; 23 filtered out; finished in 0.11s
+== M2 ignore keep in the per-query path: perl -0pi -e 's/(\.zip\(terms\)\.zip\(ids\))\.filter\(\|\(_, &id\)\| keep\(id\)\)/$1/'
+test pq::tests::per_query_table_search_returns_the_per_probe_ids ... FAILED
+test result: FAILED. 6 passed; 1 failed; 0 ignored; 0 measured; 23 filtered out; finished in 0.18s
+== M3 inserted terms use centroid 0: perl -0pi -e 's/self\.pq\.term\(self\.ivf\.centroids\.row\(l\), &code\)/self.pq.term(self.ivf.centroids.row(0), &code)/'
+test pq::tests::per_query_terms_reproduce_the_per_probe_adc ... FAILED
+test pq::tests::per_query_table_search_returns_the_per_probe_ids ... FAILED
+test result: FAILED. 5 passed; 2 failed; 0 ignored; 0 measured; 23 filtered out; finished in 0.14s
+== M4 drop the probe's centroid distance: perl -0pi -e 's/Cand\(cd \+ t - 2\.0/Cand(t - 2.0/'
+test pq::tests::per_query_table_search_returns_the_per_probe_ids ... FAILED
+test result: FAILED. 6 passed; 1 failed; 0 ignored; 0 measured; 23 filtered out; finished in 0.12s
+== restored: src/pq.rs matches HEAD
