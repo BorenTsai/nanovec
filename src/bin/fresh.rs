@@ -10,7 +10,6 @@ use std::time::Instant;
 
 const K: usize = 10;
 const EFC: usize = 200;
-const RERANK: usize = 40;
 const PQ_M: usize = 16;
 
 /// The indexes under test; `flat` is None in a control rebuild and above 100K (flat is exact either way).
@@ -26,6 +25,7 @@ struct Settings {
     nlist: usize,
     nprobe: usize,
     pq_nprobe: usize,
+    rerank: usize,
     ef: usize,
 }
 
@@ -99,8 +99,8 @@ fn cells(tag: &str, at: &str, r: &Rung, dead: &[bool], s: &Settings, ix: &Indexe
         mapped(ix.ivf.search_with(q, l2sq_neon, K, s.nprobe, v.keep))
     });
     let ((sc, so), table) = (scan(&ix.pq.ivf, r, s.pq_nprobe, v.keep), (PQ_M * KSUB * s.pq_nprobe) as f64);
-    let label = format!("index=ivfpq nprobe={} rerank={RERANK} scanned_per_query={sc:.1} scored_per_query={so:.1}", s.pq_nprobe);
-    cell(label, so + s.nlist as f64 + table, &|q| mapped(ix.pq.search_with(v.base, q, l2sq_neon, K, s.pq_nprobe, RERANK, v.keep)));
+    let label = format!("index=ivfpq nprobe={} rerank={} scanned_per_query={sc:.1} scored_per_query={so:.1}", s.pq_nprobe, s.rerank);
+    cell(label, so + s.nlist as f64 + table, &|q| mapped(ix.pq.search_with(v.base, q, l2sq_neon, K, s.pq_nprobe, s.rerank, v.keep)));
     let qs = &r.queries;
     let st = (0..qs.n()).map(|q| ix.hnsw.search_with(v.base, qs.row(q), K, s.ef, v.keep).1);
     let st = st.fold((0, 0), |a, x| (a.0 + x.hops, a.1 + x.dists));
@@ -154,11 +154,13 @@ fn main() -> std::io::Result<()> {
     // Fixed settings: the smallest reaching recall 0.95 on the build-time live set.
     let probes = [1, 2, 4, 8, 16, 32, 64, 128];
     let (nprobe, m1) = pick(&probes, |p| recall(&r, |q| ix.ivf.search_with(q, l2sq_neon, K, p, alive(&dead))));
+    // IVF-PQ re-rank by rung (architect, phase 2): at 1M, 40 caps recall at 0.882 (results/V-08/n1000000-1_run1.txt).
+    let rerank = if n <= 100_000 { 40 } else { 160 };
     let pq_probes = [1, 2, 4, 8, 16, 32, 64, 128, 256];
-    let (pq_nprobe, m2) = pick(&pq_probes, |p| recall(&r, |q| ix.pq.search_with(&r.base, q, l2sq_neon, K, p, RERANK, alive(&dead))));
+    let (pq_nprobe, m2) = pick(&pq_probes, |p| recall(&r, |q| ix.pq.search_with(&r.base, q, l2sq_neon, K, p, rerank, alive(&dead))));
     let (ef, m3) = pick(&[10, 20, 40, 80, 160, 320, 640], |e| recall(&r, |q| ix.hnsw.search_with(&r.base, q, K, e, alive(&dead)).0));
-    println!("settings ivf_nprobe={nprobe}{m1} pq_nprobe={pq_nprobe}{m2} pq_rerank={RERANK} hnsw_ef={ef}{m3}");
-    let s = Settings { nlist, nprobe, pq_nprobe, ef };
+    println!("settings ivf_nprobe={nprobe}{m1} pq_nprobe={pq_nprobe}{m2} pq_rerank={rerank} hnsw_ef={ef}{m3}");
+    let s = Settings { nlist, nprobe, pq_nprobe, rerank, ef };
 
     let at = |dead: &[bool], phase: &str| format!("order={order} phase={phase} live={} per=query", dead.iter().filter(|&&x| !x).count());
     let fresh = |r: &Rung, ix: &Indexes, dead: &[bool], ins: &[bool], phase: &str| {

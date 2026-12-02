@@ -10,7 +10,6 @@ use std::time::Instant;
 const K: usize = 10;
 const M: usize = 16;
 const EFC: usize = 200;
-const EF: usize = 40;
 
 /// An empty Flat index (`Ivf` at nlist 1, as fresh's Flat): inserts append to its one tail.
 fn empty_flat(d: usize) -> Ivf {
@@ -25,10 +24,10 @@ fn search_buffered(g: &Hnsw, base: &Vecs<f32>, buf: &Ivf, q: &[f32], k: usize, e
     topk_among(base, &cands, q, k)
 }
 
-/// Mean (hops, distances) per query of graph `g` at EF (V-09's counters).
-fn counters(g: &Hnsw, r: &Rung) -> (f64, f64) {
+/// Mean (hops, distances) per query of graph `g` at `ef` (V-09's counters).
+fn counters(g: &Hnsw, r: &Rung, ef: usize) -> (f64, f64) {
     let qs = &r.queries;
-    let st = (0..qs.n()).map(|q| g.search(&r.base, qs.row(q), K, EF).1).fold((0, 0), |a, s| (a.0 + s.hops, a.1 + s.dists));
+    let st = (0..qs.n()).map(|q| g.search(&r.base, qs.row(q), K, ef).1).fold((0, 0), |a, s| (a.0 + s.hops, a.1 + s.dists));
     (st.0 as f64 / qs.n() as f64, st.1 as f64 / qs.n() as f64)
 }
 
@@ -37,6 +36,8 @@ fn main() -> std::io::Result<()> {
     let mut r = start(&args, K)?;
     let (n, d) = (r.base.n(), r.base.dim);
     let n0 = n / 2;
+    // V-09's smallest ef reaching recall 0.95 with M 16 at each rung (architect, phase 2).
+    let ef = if n <= 100_000 { 40 } else { 80 };
     // fresh's random-order stream (same seed), so the B rows are fresh's first inserts.
     let stream: Vec<u32> = sample_ids(n - n0, n - n0, 13).into_iter().map(|i| (n0 + i) as u32).collect();
     let t = Instant::now();
@@ -44,7 +45,7 @@ fn main() -> std::io::Result<()> {
     for v in 0..n0 as u32 {
         g.insert(&r.base, v, EFC);
     }
-    println!("build n0={n0} hnsw_m={M} ef_construction={EFC} ef={EF} build_s={:.2} reference=clone", t.elapsed().as_secs_f64());
+    println!("build n0={n0} hnsw_m={M} ef_construction={EFC} ef={ef} build_s={:.2} reference=clone", t.elapsed().as_secs_f64());
     let mut reference = g.clone();
     let (mut buf, mut live, mut done) = (empty_flat(d), (0..n0 as u32).collect::<Vec<u32>>(), 0);
     for pct in [1, 2, 5, 10] {
@@ -67,12 +68,12 @@ fn main() -> std::io::Result<()> {
         let qs = &r.queries;
         r.gt = Vecs { dim: K, data: (0..qs.n()).flat_map(|q| topk_among(&r.base, &live, qs.row(q), K)).collect() };
         let at = format!("b={b} live={} per=query", live.len());
-        let (hops, dists) = counters(&g, &r);
-        let label = format!("buffered ef={EF} hops_per_query={hops:.1} dists_per_query={dists:.1} {at}");
-        run_config_approx(&label, &r, K, dists + b as f64, |q| search_buffered(&g, &r.base, &buf, q, K, EF));
-        let (hops, dists) = counters(&reference, &r);
-        let label = format!("reference ef={EF} hops_per_query={hops:.1} dists_per_query={dists:.1} {at}");
-        run_config_approx(&label, &r, K, dists, |q| reference.search(&r.base, q, K, EF).0);
+        let (hops, dists) = counters(&g, &r, ef);
+        let label = format!("buffered ef={ef} hops_per_query={hops:.1} dists_per_query={dists:.1} {at}");
+        run_config_approx(&label, &r, K, dists + b as f64, |q| search_buffered(&g, &r.base, &buf, q, K, ef));
+        let (hops, dists) = counters(&reference, &r, ef);
+        let label = format!("reference ef={ef} hops_per_query={hops:.1} dists_per_query={dists:.1} {at}");
+        run_config_approx(&label, &r, K, dists, |q| reference.search(&r.base, q, K, ef).0);
     }
     end(&r);
     Ok(())

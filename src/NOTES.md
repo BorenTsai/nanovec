@@ -50,7 +50,8 @@
 - **`Hnsw::bytes_used(inserted)`** is the adjacency a graph would allocate for only the inserted nodes, with one slot entry per node per layer. `bytes()` is the preallocated total for all n.
 - **Live ground truth.** `data::topk_among(base, live_ids, q, k)` gives the exact top-k over the live set, ordered by (distance, id).
 - **`src/bin/fresh.rs`**, run as `fresh sift <n> <nq> <random|drift>`:
-  - **Build** Flat (`Ivf` at nlist 1), IVF-Flat (nlist = √n), IVF-PQ (m 16, re-rank 40) and HNSW (M 16, efC 200) on half the rung.
+  - **Build** Flat (`Ivf` at nlist 1), IVF-Flat (nlist = √n), IVF-PQ (m 16) and HNSW (M 16, efC 200) on half the rung.
+    - IVF-PQ re-ranks 40 candidates at n ≤ 100K and 160 above (architect, phase 2). At 1M, 40 caps recall at 0.882 (`results/V-08/n1000000-1_run1.txt`), so the 0.95 pick would miss.
     - Flat is skipped above 100K (user decision, phase 2): it is a known linear control and would cost ~0.5 GB and minutes per 1M process.
     - `random`: build on the first half, and stream the second half shuffled (seed 13).
     - `drift`: reorder every row by distance to [1000]^d, build on the nearest half, and stream the rest outward.
@@ -65,7 +66,8 @@
     - HNSW: `hops_per_query` and `dists_per_query`.
   - **`control rebuild`** runs after insert5 and after delete50. It rebuilds IVF and IVF-PQ (centroids retrained) and HNSW on the live set, with HNSW inserted in a seeded shuffle (seed 19), since an insert-order rebuild equals the incremental graph by construction. Result ids are mapped back to rung ids.
     - One `control rebuild build_s` line gives each index's rebuild wall time (one-shot), the price a periodic rebuild pays to remove the per-query tax.
-- **`src/bin/buffered.rs`**, run as `buffered sift <n> <nq>`, HNSW only (M 16, efC 200, ef 40):
+- **`src/bin/buffered.rs`**, run as `buffered sift <n> <nq>`, HNSW only (M 16, efC 200):
+  - ef is 40 at n ≤ 100K and 80 above (architect, phase 2): V-09's smallest ef reaching recall 0.95 with M 16 at each rung.
   - Builds on the first half and takes fresh's random stream (seed 13). At B = 1, 2, 5 and 10% of n (nested; rows added incrementally) it measures two variants in one process.
   - **`buffered`:** the half graph plus the B rows in a Flat buffer.
     - The buffer is an `Ivf` at nlist 1, like fresh's Flat: inserts append to its one tail, and its scan breaks ties by id.
