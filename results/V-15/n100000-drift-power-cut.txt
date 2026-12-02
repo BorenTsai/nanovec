@@ -1,0 +1,7 @@
+$ pmset -g log | grep -E "^2026-12-02 01:5[5-9]" | grep -E "Using (Batt|AC)|chimeOnAttach"
+2026-12-02 01:58:06 -0500 Assertions          	Summary- [System: PrevIdle DeclUser kDisp] Using Batt(Charge: 100)          
+2026-12-02 01:58:19 -0500 Assertions          	Summary- [System: PrevIdle DeclUser IPushSrvc kCPU kDisp] Using AC(Charge: 100)          
+2026-12-02 01:58:19 -0500 Assertions          	PID 4447(PowerChime) Created DisplayWake "com.apple.chimeOnAttach" 00:00:00  id:0x0xe00008de1 [System: 
+2026-12-02 01:58:20 -0500 Assertions          	PID 4447(PowerChime) Released DisplayWake "com.apple.chimeOnAttach" 00:00:01  id:0x0xe00008de1 [System:
+
+# Drift run 4 (n100000-drift-1_run4.txt) was in progress during this battery window; excluded from V-15 tables.

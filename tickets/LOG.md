@@ -93,3 +93,4 @@
 - 2026-12-02 V-09: correctness FAIL (RAM claim compared harness RSS, chain range, unsaved run1 check) and simplicity FAIL (merge parts); Answer merged and corrected: HNSW index is 97–276 MB larger than IVF-Flat's.
 - 2026-12-02 V-09: correctness PASS, simplicity PASS; wording nits applied; done.
 - 2026-12-02 V-15: merged into main (e0bf3e1) after correctness PASS + simplicity PASS; 100K gated runs (random, drift) started.
+- 2026-12-02 01:58 V-15: AC cut for ~15 s (01:58:06 battery → 01:58:19 AC, no sleep, LPM 0 on battery) during drift run 4; run 4 excluded (results/V-15/n100000-drift-power-cut.txt). Random runs (done 01:32) unaffected.
