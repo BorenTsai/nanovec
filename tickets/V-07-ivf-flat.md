@@ -91,7 +91,7 @@ Every number is in cycles (clock-independent, `table_<n>_cycles.txt`) unless it 
   - At 1M and recall 0.992 (nlist 4000, nprobe 128): burst p99 is 750 µs and 1,836 QPS single-thread (`table_1000000.txt`, 8 reps). Flat burst is 92.5 QPS (3 reps).
   - With the clock not controlled (`--min-pshare` only): 804 µs, 1,704 QPS.
 - **What it costs.**
-  - **RAM:** the reordered copy doubles it (peak RSS 1.20–1.57 GB at 1M for a 512 MB base).
+  - **RAM (corrected 2026-12-02):** the finished index is 516–518 MB for a 512 MB base (`build_1000000.txt` index_bytes: the reordered copy plus ids and centroids), because the copy replaces the base for search. Peak RSS 1.20–1.57 GB at 1M is the harness holding the base, the copy and the k-means sample at once during the build. The earlier wording, "the reordered copy doubles RAM", conflated that build peak with the index (the same mistake V-09's review caught for HNSW).
   - **Build time** (sustained, ungated, `build_1000000.txt`): nlist 250 / 1000 / 4000 take 3.1 / 23.0 / 178 s median, so the 20.1× config costs 57× the build of nlist 250.
   - The cheap build is still 7.1× faster than Flat at 0.99 (nlist 250, nprobe 32: recall 0.9991, 139.4K touched, 36.5 cycles).
 - **List skew:** at 1M nlist 4000, lists run from 1 to 1,386 rows (median 232), and at nlist 250 from 45 to 12,054. The link from skew to p99 wasn't isolated: **NOT VERIFIED**.

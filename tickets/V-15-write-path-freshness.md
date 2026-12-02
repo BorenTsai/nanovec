@@ -218,3 +218,5 @@ Cycles unless marked burst. "Rebuild" = the `control rebuild` line on the same l
   - skip the Flat index above 100K (user decision: a known linear control; saves ~0.5 GB and minutes per 1M process).
 - **1M runs:** `fresh sift 1000000 1000 random` and `buffered sift 1000000 1000`, gated. Drift order is not run at 1M.
 - **Prediction refined before any buffered run (arithmetic from part 1, not measured):** HNSW at 100K costs ~199K cycles per query at ef 40. A buffer of B rows at ~36 cycles each adds ~36K (B = 1K, 1.18×), ~72K (2K, 1.36×), ~180K (5K, 1.9×) and ~360K (10K, 2.8×). So B ≈ 1–5% of n stays within 2×, as predicted. Recall should match the reference within 0.01, because the buffer scan is exact.
+- **Drift and SPFresh (plan revision 2026-12-02):** after phase 2, a held-out-cluster drift test at 100K replaces the one-point drift: k-means the base, build on clusters A, stream clusters B, and query near B. SPFresh-style rebalancing is built only if that test shows a real recall or cost problem (complexity not yet earned).
+
