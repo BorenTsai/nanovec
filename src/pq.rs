@@ -34,14 +34,17 @@ impl Pq {
         (0..self.m).map(|j| nearest(&self.books[j], &v[j * self.dsub..(j + 1) * self.dsub], kernel) as u8).collect()
     }
 
-    pub fn decode(&self, code: &[u8]) -> Vec<f32> {
+    #[cfg(test)]
+    fn decode(&self, code: &[u8]) -> Vec<f32> {
         code.iter().enumerate().flat_map(|(j, &c)| self.books[j].row(c as usize).to_vec()).collect()
     }
 
-    /// ‖r̂‖² + 2⟨c, r̂⟩ with r̂ = decode(code): a code's precomputed term for per-query tables (V-17).
+    /// ‖r̂‖² + 2⟨c, r̂⟩ for r̂ = decode(code), summed per subspace from the codebooks with no allocation:
+    /// a code's precomputed term for per-query tables (V-17).
     fn term(&self, c: &[f32], code: &[u8]) -> f32 {
-        let r = self.decode(code);
-        dot_neon(&r, &r) + 2.0 * dot_neon(c, &r)
+        let s = self.dsub;
+        let sub = |j: usize, b: &[f32]| dot_neon(b, b) + 2.0 * dot_neon(&c[j * s..(j + 1) * s], b);
+        code.iter().enumerate().map(|(j, &k)| sub(j, self.books[j].row(k as usize))).sum()
     }
 
     /// Entry j·KSUB + c is `kernel`(subspace j of `q`, centroid c): the squared distance for V-08's ADC tables,
@@ -265,6 +268,7 @@ mod tests {
         for v in 200..400 {
             idx.insert(v as u32, base.row(v), l2sq_scalar);
         }
+        let m = idx.pq.m;
         let (mut ip, mut res) = (Vec::new(), Vec::new());
         for qs in 0..3 {
             let q = synthetic(1, 32, 30 + qs).data;
@@ -273,8 +277,8 @@ mod tests {
                 let qr: Vec<f32> = q.iter().zip(idx.ivf.centroids.row(l)).map(|(x, c)| x - c).collect();
                 idx.pq.table(&qr, l2sq_neon, &mut res);
                 let (lo, hi) = (idx.ivf.offsets[l], idx.ivf.offsets[l + 1]);
-                let built = idx.codes[lo * 8..hi * 8].chunks_exact(8).zip(&idx.terms[lo..hi]);
-                for (code, &t) in built.chain(idx.tail_codes[l].chunks_exact(8).zip(&idx.tail_terms[l])) {
+                let built = idx.codes[lo * m..hi * m].chunks_exact(m).zip(&idx.terms[lo..hi]);
+                for (code, &t) in built.chain(idx.tail_codes[l].chunks_exact(m).zip(&idx.tail_terms[l])) {
                     let (a, b) = (adc(&res, code), cd + t - 2.0 * adc(&ip, code));
                     assert!((a - b).abs() <= 1e-5 * a.max(1.0), "list {l}: per-probe {a} vs per-query {b}");
                 }
