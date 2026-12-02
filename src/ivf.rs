@@ -180,7 +180,7 @@ mod tests {
         for v in 150..300 {
             idx.insert(v as u32, base.row(v), l2sq_neon);
         }
-        let alive = |id: u32| id % 7 != 0;
+        let alive = |id: u32| !id.is_multiple_of(7);
         let live: Vec<u32> = (0..300).filter(|&i| alive(i)).collect();
         for q in 0..6 {
             let query: Vec<f32> = (0..4).map(|j| ((q * 5 + j * 3) % 7) as f32).collect();

@@ -26,6 +26,10 @@ fn recall(r: &Rung, search: impl Fn(&[f32]) -> Vec<u32>) -> f64 {
     (0..qs.n()).map(|q| recall_at_k(&r.base, qs.row(q), &search(qs.row(q)), r.gt.row(q), K)).sum::<f64>() / qs.n() as f64
 }
 
+fn alive(dead: &[bool]) -> impl Fn(u32) -> bool + '_ {
+    move |id| !dead[id as usize]
+}
+
 /// Smallest setting in `opts` whose recall reaches 0.95 (the last one if none does).
 fn pick(opts: &[usize], rec: impl Fn(usize) -> f64) -> usize {
     *opts.iter().find(|&&o| rec(o) >= 0.95).unwrap_or(opts.last().unwrap())
@@ -67,7 +71,6 @@ fn main() -> std::io::Result<()> {
     };
     set_gt(&mut r, &dead);
     // Fixed settings: the smallest reaching recall 0.95 on the build-time live set.
-    let alive = |dead: &[bool]| move |id: u32| !dead[id as usize];
     let probes = [1, 2, 4, 8, 16, 32, 64, 128];
     let nprobe = pick(&probes, |p| recall(&r, |q| ix.ivf.search_with(q, l2sq_neon, K, p, alive(&dead))));
     let pq_nprobe = pick(&probes, |p| recall(&r, |q| ix.pq.search_with(&r.base, q, l2sq_neon, K, p, RERANK, alive(&dead))));

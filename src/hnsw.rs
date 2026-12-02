@@ -302,7 +302,7 @@ mod tests {
         for v in (0..200).chain((200..400).rev()) {
             g.insert(&base, v, 64);
         }
-        let alive = |id: u32| id % 5 != 0;
+        let alive = |id: u32| !id.is_multiple_of(5);
         let live: Vec<u32> = (0..400).filter(|&i| alive(i)).collect();
         assert_eq!(g.reachable_on_layer0(), 400);
         for qs in 0..5 {

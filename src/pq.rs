@@ -218,7 +218,7 @@ mod tests {
         for v in 200..400 {
             idx.insert(v as u32, base.row(v), l2sq_scalar);
         }
-        let alive = |id: u32| id % 3 != 0;
+        let alive = |id: u32| !id.is_multiple_of(3);
         let live: Vec<u32> = (0..400).filter(|&i| alive(i)).collect();
         let q = synthetic(1, 16, 7).data;
         assert_eq!(idx.search_with(&base, &q, l2sq_neon, 10, 5, 400, alive), topk_among(&base, &live, &q, 10));
