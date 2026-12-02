@@ -92,3 +92,4 @@
 - 2026-12-02 V-09: 1M kept 5/5 (run1 spanned idle sleep, kept: cycles within 4.3%); bench.sh now uses caffeinate -i; Answer part 2 written; status review.
 - 2026-12-02 V-09: correctness FAIL (RAM claim compared harness RSS, chain range, unsaved run1 check) and simplicity FAIL (merge parts); Answer merged and corrected: HNSW index is 97–276 MB larger than IVF-Flat's.
 - 2026-12-02 V-09: correctness PASS, simplicity PASS; wording nits applied; done.
+- 2026-12-02 V-15: merged into main (e0bf3e1) after correctness PASS + simplicity PASS; 100K gated runs (random, drift) started.
