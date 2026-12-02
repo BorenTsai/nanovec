@@ -1,0 +1,38 @@
+$ /usr/bin/time -l ./target/release/buffered sift 100000 1000   (cwd nanovec-v15, data -> ../nanovec/data; uncommitted phase-2 review fixes on top of e75fae7)
+# NOT REPRESENTATIVE: plain untimed equivalence run; ns/cycles/qps/p50/p99/build_s columns are not evidence. Recall, counts (hops/dists), wall time and peak RSS only.
+Now drawing from 'Battery Power'
+qos_user_interactive_rc=0 set=sift n=100000 nq=1000 d=128
+marker start ns_per_dist=816.330,811.672,819.964,818.490,814.761
+build n0=50000 hnsw_m=16 ef_construction=200 build_s=6.04 reference=clone
+settings hnsw_ef=40
+insert index=reference b=1000 count=1000 ns_per_insert=192093.5 cycles_per_insert=649946.4 p_share=1.000
+buffered ef=40 hops_per_query=48.9 dists_per_query=782.4 b=1000 live=51000 per=query n=100000 passes=2 recall10=0.985000 ns_per_touched=30.442,30.064,30.751,30.713,30.163 qps=18429.823,18661.613,18244.945,18267.451,18600.636 p50_us=54.083,53.417,54.250,54.416,53.500 p99_us=86.417,87.084,90.750,82.958,88.167 p_share=1.000,1.000,1.000,1.000,1.000 cycles_per_touched=102.955,102.130,103.874,103.787,102.252
+reference ef=40 hops_per_query=48.9 dists_per_query=784.8 b=1000 live=51000 per=query n=100000 passes=4 recall10=0.983600 ns_per_touched=51.317,50.845,53.845,52.092,52.868 qps=24830.964,25061.261,23665.290,24461.370,24102.397 p50_us=40.250,40.000,41.416,40.583,41.000 p99_us=64.750,63.000,81.792,71.250,73.375 p_share=1.000,1.000,1.000,1.000,1.000 cycles_per_touched=173.886,172.617,181.144,176.082,178.890
+insert index=reference b=2000 count=1000 ns_per_insert=188426.1 cycles_per_insert=639053.1 p_share=1.000
+buffered ef=40 hops_per_query=48.9 dists_per_query=782.4 b=2000 live=52000 per=query n=100000 passes=2 recall10=0.986000 ns_per_touched=23.574,23.518,23.801,24.160,24.902 qps=15245.933,15282.111,15100.727,14876.163,14432.892 p50_us=65.334,64.917,65.917,66.125,68.125 p99_us=94.875,99.083,103.208,113.958,114.500 p_share=1.000,1.000,1.000,1.000,1.000 cycles_per_touched=79.834,79.627,80.418,81.592,83.372
+reference ef=40 hops_per_query=48.9 dists_per_query=786.4 b=2000 live=52000 per=query n=100000 passes=4 recall10=0.984000 ns_per_touched=53.189,52.577,54.115,53.173,52.680 qps=23907.810,24186.368,23498.568,23915.202,24138.917 p50_us=41.417,41.208,41.583,41.458,41.208 p99_us=71.292,67.292,89.375,70.167,72.000 p_share=1.000,1.000,1.000,1.000,1.000 cycles_per_touched=179.964,178.234,182.862,179.814,178.339
+insert index=reference b=5000 count=3000 ns_per_insert=198858.7 cycles_per_insert=672423.0 p_share=1.000
+buffered ef=40 hops_per_query=48.9 dists_per_query=782.4 b=5000 live=55000 per=query n=100000 passes=1 recall10=0.987400 ns_per_touched=17.073,17.938,16.861,17.302,17.256 qps=10129.252,9641.192,10256.665,9995.235,10021.920 p50_us=99.166,101.750,97.916,99.542,99.209 p99_us=127.250,174.458,117.750,143.166,145.916 p_share=1.000,1.000,1.000,1.000,1.000 cycles_per_touched=57.924,60.262,57.174,58.634,58.482
+reference ef=40 hops_per_query=48.9 dists_per_query=793.5 b=5000 live=55000 per=query n=100000 passes=4 recall10=0.983600 ns_per_touched=54.559,57.535,54.383,55.443,55.771 qps=23099.182,21904.261,23173.862,22730.682,22597.267 p50_us=43.417,45.250,43.250,43.750,44.292 p99_us=71.625,87.375,67.125,77.375,71.083 p_share=1.000,1.000,1.000,1.000,1.000 cycles_per_touched=185.154,193.791,184.451,187.900,188.353
+insert index=reference b=10000 count=5000 ns_per_insert=208900.1 cycles_per_insert=705745.8 p_share=1.000
+buffered ef=40 hops_per_query=48.9 dists_per_query=782.4 b=10000 live=60000 per=query n=100000 passes=1 recall10=0.989800 ns_per_touched=14.917,14.439,14.403,14.657,14.489 qps=6217.496,6423.083,6439.189,6327.576,6400.808 p50_us=158.125,155.375,154.833,157.000,155.667 p99_us=246.833,191.167,206.583,222.291,198.750 p_share=1.000,1.000,1.000,1.000,1.000 cycles_per_touched=50.278,48.872,48.857,49.557,49.045
+reference ef=40 hops_per_query=49.0 dists_per_query=800.1 b=10000 live=60000 per=query n=100000 passes=4 recall10=0.983200 ns_per_touched=113.867,67.650,62.521,60.924,58.127 qps=10977.039,18476.249,19991.945,20516.183,21503.366 p50_us=67.875,51.000,49.208,48.334,46.750 p99_us=596.583,162.875,89.916,95.166,71.666 p_share=0.911,0.986,0.996,1.000,1.000 cycles_per_touched=295.950,220.712,207.499,205.468,197.200
+marker end ns_per_dist=845.854,815.445,816.271,826.776,822.493
+       32.73 real        22.34 user         0.12 sys
+           101056512  maximum resident set size
+                   0  average shared memory size
+                   0  average unshared data size
+                   0  average unshared stack size
+                6806  page reclaims
+                   0  page faults
+                   0  swaps
+                   0  block input operations
+                   0  block output operations
+                   0  messages sent
+                   0  messages received
+                   0  signals received
+                  10  voluntary context switches
+                5159  involuntary context switches
+        198447626303  instructions retired
+         75606462127  cycles elapsed
+           101385728  peak memory footprint
