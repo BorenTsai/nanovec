@@ -123,3 +123,8 @@ Ways it could be wrong, each worth a finding:
     - **Insert penalty against rebuild:** every gap is ≤ 0.006 in both orders. The +50% recall changes match the controls, so they come from n growing at fixed settings, not from the write path.
     - **HNSW, 50% tombstoned:** recall does not drop. Distances per query rise 1.22–1.31×, under the 1.5× predicted for cycles. Cycles are NOT VERIFIED until the gated runs.
     - **HNSW drift insert5 control is identical by construction:** the drift stream inserts rows in rung order, so incremental build = `Hnsw::build` with the same seed. Only the random order tests the HNSW insert path.
+- **Architect decisions (2026-12-02, after the 1,000-query 100K runs):**
+  1. **HNSW control order.** Incremental insert is the same code path as build, so an insert-order rebuild is identical by construction (drift matched exactly). The HNSW `control rebuild` therefore inserts the live set in a fixed random shuffle: that isolates the cost of *arrival order* (drift) from the cost of *inserting*, which is zero by design. Say so in the Answer.
+  2. IVF-PQ nprobe sweep extends to 256 so the pick isn't at the sweep's edge.
+  3. IVF and IVF-PQ lines print `scanned_per_query` (as V-07), so list skew is costed without a clock.
+  4. HNSW reports bytes for inserted nodes (`bytes_used`) next to the preallocated total.
