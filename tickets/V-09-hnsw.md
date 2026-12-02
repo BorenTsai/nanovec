@@ -98,6 +98,6 @@ Every best HNSW cell is M = 32 except 10K at ≥ 0.90 (M = 16). At 100K, ≥ 0.9
 **Control (ef ≥ n, 10K):** recall 1.0 with 10,059–10,098 distances (≤ n + upper-layer work, as tested). It costs 467–603 cycles per distance, 13–17× Flat's 35, and the gap grows with M.
 
 **Build and memory:**
-- Single-thread build, sustained and ungated: 10K 0.57–0.58 / 0.78 / 1.36–1.63 s; 100K 10.1–10.6 / 15.2–17.5 / 25.0–30.1 s (M = 8 / 16 / 32). That is 17–21× from 10K to 100K, more than n log n alone (12.5×).
+- Single-thread build, sustained and ungated: 10K 0.57–0.58 / 0.78 / 1.36–1.63 s; 100K 10.1–10.6 / 15.2–17.5 / 25.0–30.1 s (M = 8 / 16 / 32). Per-M medians grow 18–20× from 10K to 100K, more than n log n alone (12.5×).
 - Adjacency: 0.95 / 1.50 / 2.78 MB at 10K and 9.5 / 15.4 / 27.8 MB at 100K, against 5.1 / 51.2 MB of base vectors (19–54%).
 - Peak RSS 16.6–18.9 MB at 10K, 102–114 MB at 100K. Unlike IVF-Flat, HNSW keeps no second copy of the base.
