@@ -103,8 +103,8 @@ impl Ivf {
         self.tails[l].ids.push(id);
     }
 
-    /// The `nprobe` lists whose centroids are nearest to `q`, ordered by (distance, list).
-    pub fn probes(&self, q: &[f32], kernel: Kernel, nprobe: usize) -> Vec<usize> {
+    /// The `nprobe` lists whose centroids are nearest to `q`, as (distance, list) ordered by (distance, list).
+    pub fn probe_dists(&self, q: &[f32], kernel: Kernel, nprobe: usize) -> Vec<(f32, usize)> {
         let mut cd: Vec<(f32, usize)> = (0..self.centroids.n()).map(|c| (kernel(q, self.centroids.row(c)), c)).collect();
         let p = nprobe.min(cd.len());
         let cmp = |a: &(f32, usize), b: &(f32, usize)| a.0.total_cmp(&b.0).then(a.1.cmp(&b.1));
@@ -113,7 +113,12 @@ impl Ivf {
         }
         cd.truncate(p);
         cd.sort_unstable_by(cmp);
-        cd.into_iter().map(|(_, c)| c).collect()
+        cd
+    }
+
+    /// The `nprobe` lists whose centroids are nearest to `q`, ordered by (distance, list).
+    pub fn probes(&self, q: &[f32], kernel: Kernel, nprobe: usize) -> Vec<usize> {
+        self.probe_dists(q, kernel, nprobe).into_iter().map(|(_, c)| c).collect()
     }
 
     /// List rows a query scans at `nprobe` (the sum of its probed list lengths).
