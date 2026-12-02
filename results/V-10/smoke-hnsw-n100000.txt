@@ -1,0 +1,32 @@
+NOT REPRESENTATIVE: untimed V-10 smoke run (code check only, not evidence of speed). Background QoS via taskpolicy -b (E-cores) while a timed V-15 queue held bench-lock; no AC/marker gate, one process.
+$ taskpolicy -b /usr/bin/time -l target/release/throughput sift 100000 100 hnsw 1,4   # 2026-12-02 16:52:01, git c0568a8 + uncommitted V-10 diff
+qos_user_interactive_rc=0 set=sift n=100000 nq=100 d=128
+marker start ns_per_dist=2989.780,2835.085,2426.603,2676.863,2563.510
+build hnsw m=32 ef_construction=200 build_s=209.91 adjacency_bytes=27820420
+hnsw neon m=32 ef=40 prefetch=0 hops_per_query=47.4 dists_per_query=1254.4 threads=1 recall10=0.994000 passes=2 qps=1376.626,1325.691,1305.846,1362.939,1449.433 gb_per_s=0.884,0.851,0.839,0.875,0.931 ghz_per_thread=1.003,1.042,0.996,1.012,1.128 p_share=0.000,0.000,0.000,0.000,0.000 cycles_per_query=728818.410,786303.590,762881.870,742381.430,778226.755
+hnsw neon m=32 ef=40 prefetch=0 hops_per_query=47.4 dists_per_query=1254.4 threads=4 recall10=0.994000 passes=4 qps=3448.975,3274.848,3560.774,5040.553,3746.616 gb_per_s=2.215,2.103,2.287,3.237,2.406 ghz_per_thread=0.599,0.559,0.668,0.622,0.697 p_share=0.000,0.000,0.000,0.002,0.000 cycles_per_query=694563.603,682822.998,750340.637,493290.453,744458.938
+hnsw neon m=32 ef=40 prefetch=1 hops_per_query=47.4 dists_per_query=1254.4 threads=1 recall10=0.994000 passes=8 qps=4132.368,4200.437,4587.556,4024.968,4023.229 gb_per_s=2.654,2.698,2.946,2.585,2.584 ghz_per_thread=1.088,1.172,1.126,1.060,1.107 p_share=0.000,0.000,0.000,0.000,0.000 cycles_per_query=263339.035,278988.010,245353.220,263317.374,275189.965
+hnsw neon m=32 ef=40 prefetch=1 hops_per_query=47.4 dists_per_query=1254.4 threads=4 recall10=0.994000 passes=8 qps=7967.076,8835.138,7455.242,8061.448,8509.394 gb_per_s=5.117,5.675,4.788,5.178,5.465 ghz_per_thread=0.590,0.627,0.630,0.590,0.647 p_share=0.000,0.000,0.000,0.000,0.000 cycles_per_query=295990.334,283712.643,338185.518,292522.066,304003.330
+hnsw neon m=32 ef=80 prefetch=0 hops_per_query=87.0 dists_per_query=1945.6 threads=1 recall10=0.999000 passes=2 qps=847.079,883.269,846.694,837.939,824.497 gb_per_s=0.844,0.880,0.843,0.835,0.821 ghz_per_thread=1.068,1.093,1.006,1.030,1.079 p_share=0.000,0.000,0.000,0.000,0.000 cycles_per_query=1260425.075,1237312.360,1187856.000,1229227.575,1308989.780
+hnsw neon m=32 ef=80 prefetch=0 hops_per_query=87.0 dists_per_query=1945.6 threads=4 recall10=0.999000 passes=4 qps=3308.358,2525.462,2209.514,2038.736,2071.671 gb_per_s=3.296,2.516,2.201,2.031,2.064 ghz_per_thread=0.838,0.580,0.610,0.588,0.608 p_share=0.000,0.000,0.000,0.000,0.000 cycles_per_query=1012947.730,919148.547,1104697.390,1153169.190,1174633.067
+hnsw neon m=32 ef=80 prefetch=1 hops_per_query=87.0 dists_per_query=1945.6 threads=1 recall10=0.999000 passes=4 qps=2352.496,2220.230,2216.292,2261.054,2350.317 gb_per_s=2.343,2.212,2.208,2.252,2.341 ghz_per_thread=1.069,1.023,1.010,1.064,1.043 p_share=0.000,0.000,0.000,0.000,0.000 cycles_per_query=454242.037,460986.920,455722.593,470566.753,443980.720
+hnsw neon m=32 ef=80 prefetch=1 hops_per_query=87.0 dists_per_query=1945.6 threads=4 recall10=0.999000 passes=8 qps=4863.689,4780.936,4508.847,6183.979,4777.916 gb_per_s=4.845,4.762,4.491,6.160,4.759 ghz_per_thread=0.644,0.623,0.631,0.740,0.616 p_share=0.000,0.000,0.000,0.000,0.000 cycles_per_query=529881.656,520968.289,560025.480,478828.125,516071.060
+marker end ns_per_dist=2769.785,2879.919,2841.126,2826.410,3115.049
+      230.69 real       168.87 user         4.41 sys
+            87801856  maximum resident set size
+                   0  average shared memory size
+                   0  average unshared data size
+                   0  average unshared stack size
+                9781  page reclaims
+                   0  page faults
+                   0  swaps
+                   0  block input operations
+                   0  block output operations
+                   0  messages sent
+                   0  messages received
+                   0  signals received
+                  54  voluntary context switches
+              498636  involuntary context switches
+        242640975842  instructions retired
+        266420285516  cycles elapsed
+            89507200  peak memory footprint

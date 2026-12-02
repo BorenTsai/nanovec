@@ -1,0 +1,25 @@
+NOT REPRESENTATIVE: untimed V-10 smoke run (code check only, not evidence of speed). Background QoS via taskpolicy -b (E-cores) while a timed V-15 queue held bench-lock; no AC/marker gate, one process.
+$ taskpolicy -b /usr/bin/time -l target/release/throughput sift 100000 100 flat 4 10   # 2026-12-02 16:56:06, git c0568a8 + uncommitted V-10 diff
+qos_user_interactive_rc=0 set=sift n=100000 nq=100 d=128
+marker start ns_per_dist=2624.353,2695.248,4782.064,2441.764,2847.928
+sustained flat vectorized neon batch=1024 threads=4 recall10=1.000000 t=5.0 queries=1958 qps=391.3 gb_per_s=20.03 ghz_per_thread=0.767 p_share=0.000
+sustained flat vectorized neon batch=1024 threads=4 recall10=1.000000 t=10.0 queries=1715 qps=342.4 gb_per_s=17.53 ghz_per_thread=0.684 p_share=0.000
+marker end ns_per_dist=6919.184,3713.782,4466.729,2029.339,2368.283
+      142.83 real        19.85 user         0.60 sys
+            55853056  maximum resident set size
+                   0  average shared memory size
+                   0  average unshared data size
+                   0  average unshared stack size
+                9263  page reclaims
+                  43  page faults
+                   0  swaps
+                   0  block input operations
+                   0  block output operations
+                   0  messages sent
+                   0  messages received
+                   0  signals received
+                  12  voluntary context switches
+               71358  involuntary context switches
+         79157352420  instructions retired
+         31681338680  cycles elapsed
+            55739456  peak memory footprint

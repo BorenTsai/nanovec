@@ -2,6 +2,7 @@ use crate::data::{ground_truth, read_fvecs, read_ivecs, synthetic, Vecs};
 use crate::kernels::{l2sq_auto, l2sq_scalar, Kernel};
 use std::hint::black_box;
 use std::path::Path;
+use std::sync::atomic::{AtomicUsize, Ordering::Relaxed};
 use std::time::Instant;
 
 pub const MIN_SECS: f64 = 0.1; // each timed rep runs at least this long
@@ -148,6 +149,28 @@ pub fn time_queries(queries: &Vecs<f32>, passes: usize, search: &mut impl FnMut(
     (lat.iter().sum::<f64>() / 1e9, lat)
 }
 
+/// Calls `work(i)` for i = 0, 1, … on `threads` scoped workers (P-cores requested) claiming i from one counter,
+/// until i reaches `total` or `until` passes; returns how many calls ran (V-10).
+pub fn parallel(threads: usize, total: usize, until: Option<Instant>, work: &(impl Fn(usize) + Sync)) -> usize {
+    let next = AtomicUsize::new(0);
+    let worker = || {
+        request_p_cores();
+        let mut done = 0;
+        loop {
+            let i = next.fetch_add(1, Relaxed);
+            if i >= total || until.is_some_and(|u| Instant::now() >= u) {
+                return done;
+            }
+            work(i);
+            done += 1;
+        }
+    };
+    std::thread::scope(|s| {
+        let hs: Vec<_> = (0..threads).map(|_| s.spawn(worker)).collect();
+        hs.into_iter().map(|h| h.join().unwrap()).sum()
+    })
+}
+
 /// Value at quantile `p` (0..=1) of `xs`, by sorting a copy.
 pub fn quantile(xs: &[f64], p: f64) -> f64 {
     let mut v = xs.to_vec();
@@ -272,5 +295,33 @@ mod tests {
         assert_eq!(recall_at_k(&b, &[0.0, 0.0], &[0, 1, 2, 5], &[0, 1, 2, 4], 4), 0.75);
         // found=[1, 1] against truth=[1, 2]
         assert_eq!(recall_at_k(&b, &[0.0, 0.0], &[1, 1], &[1, 2], 2), 0.5);
+    }
+
+    #[test]
+    fn parallel_runs_each_query_once_with_the_single_thread_results() {
+        use crate::{exec::vectorized, hnsw::Hnsw, ivf::Ivf, kernels::l2sq_neon, pq::IvfPq};
+        use std::sync::OnceLock;
+        // Integer data with many exact ties; every index shared by 1, 2, 3 and 8 threads.
+        let (base, qs) = (synthetic(2000, 16, 3), synthetic(40, 16, 4));
+        let check = |name: &str, search: &(dyn Fn(&[f32]) -> Vec<u32> + Sync)| {
+            let want: Vec<Vec<u32>> = (0..qs.n()).map(|q| search(qs.row(q))).collect();
+            for t in [1, 2, 3, 8] {
+                let got: Vec<OnceLock<Vec<u32>>> = (0..qs.n()).map(|_| OnceLock::new()).collect();
+                let ran = parallel(t, qs.n(), None, &|i| got[i].set(search(qs.row(i))).unwrap());
+                let got: Vec<Vec<u32>> = got.into_iter().map(|g| g.into_inner().expect("query not run")).collect();
+                assert_eq!((ran, &got), (qs.n(), &want), "{name} threads={t}");
+            }
+        };
+        check("flat", &|q| vectorized::search(&base, q, l2sq_neon, 10, 64));
+        let ivf = Ivf::build(&base, 20, 2000, 5, 7, l2sq_neon);
+        check("ivf", &|q| ivf.search(q, l2sq_neon, 10, 4));
+        let pq = IvfPq::build(&base, 20, 4, 2000, 5, 7, l2sq_neon);
+        check("ivfpq", &|q| pq.search(&base, q, l2sq_neon, 10, 4, 40));
+        let mut g = Hnsw::build(&base, 8, 64, 7, l2sq_neon);
+        for prefetch in [false, true] {
+            g.prefetch = prefetch;
+            check(&format!("hnsw prefetch={prefetch}"), &|q| g.search(&base, q, 10, 40).0);
+        }
+        assert_eq!(parallel(4, usize::MAX, Some(Instant::now()), &|_| panic!("ran past the deadline")), 0);
     }
 }

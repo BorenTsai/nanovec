@@ -1,0 +1,54 @@
+# V-10 prefetch evidence, 2026-12-02 17:03, release build of the V-10 diff as committed. Not timing data.
+
+## 1. Toolchain
+$ rustc --version
+rustc 1.91.0 (f8297e351 2025-10-28)
+
+## 2. The aarch64 prefetch intrinsic is unstable on this stable toolchain
+$ cat intrinsic.rs
+// Can stable Rust call the aarch64 prefetch intrinsic?
+use std::arch::aarch64::{_prefetch, _PREFETCH_LOCALITY3, _PREFETCH_READ};
+fn main() {
+    let v = vec![1.0f32; 128];
+    unsafe { _prefetch::<_PREFETCH_READ, _PREFETCH_LOCALITY3>(v.as_ptr() as *const i8) };
+    println!("{}", v[0]);
+}
+$ rustc --edition 2021 -O intrinsic.rs 2>&1 | grep -E '^error|note: see' | sort | uniq -c
+   6   = note: see issue #117217 <https://github.com/rust-lang/rust/issues/117217> for more information
+   1 error: aborting due to 6 previous errors
+   6 error[E0658]: use of unstable library feature `stdarch_aarch64_prefetch`
+
+## 3. Cache line size used for the prefetch stride (LINE = 128 in src/hnsw.rs)
+$ sysctl hw.cachelinesize hw.perflevel0.l1dcachesize hw.perflevel0.l2cachesize
+hw.cachelinesize: 128
+hw.perflevel0.l1dcachesize: 131072
+hw.perflevel0.l2cachesize: 16777216
+
+## 4. PRFM sites in the release binary (stable inline asm), by enclosing function
+$ objdump -d --no-show-raw-insn target/release/throughput | awk '/^[0-9a-f]+ <.*>:$/ {fn=$0} /prfm/ {print fn " :: " $0}'
+0000000100021cd4 <__ZN7nanovec4hnsw4Hnsw6greedy17h6a6046c7d14249f4E>: :: 100021e38:     	prfm	pldl1keep, [x8]
+0000000100021fe0 <__ZN7nanovec4hnsw4Hnsw6insert17h44f2dd6165f34aabE>: :: 100022600:     	prfm	pldl1keep, [x11]
+000000010002348c <__ZN7nanovec4hnsw4Hnsw6search17he585378fa71447cfE>: :: 100023994:     	prfm	pldl1keep, [x10]
+
+## 5. The pre-pass inside Hnsw::search (layer 0; search_layer inlined): per neighbour, load its id, bounds-check the row,
+##    align its address down to 128 B, then one prfm per 128-byte line (add #0x80); the distance loop follows
+$ objdump -d --no-show-raw-insn target/release/throughput | awk '/^[0-9a-f]+ <.*Hnsw6search.*>:$/ {p=1} p && /^$/ {p=0} p' | grep -B14 -A4 prfm
+10002395c:     	add	x1, x25, x0
+100023960:     	cmp	x1, x0
+100023964:     	ccmp	x1, x24, #0x2, hs
+100023968:     	b.hi	0x100023d38 <__ZN7nanovec4hnsw4Hnsw6search17he585378fa71447cfE+0x8ac>
+10002396c:     	add	x11, x23, x0, lsl #2
+100023970:     	and	x10, x11, #0xffffffffffffff80
+100023974:     	add	x11, x11, x25, lsl #2
+100023978:     	subs	x11, x11, x10
+10002397c:     	csel	x11, xzr, x11, lo
+100023980:     	lsr	x12, x11, #7
+100023984:     	tst	x11, #0x7c
+100023988:     	cinc	x11, x12, ne
+10002398c:     	cbz	x11, 0x10002394c <__ZN7nanovec4hnsw4Hnsw6search17he585378fa71447cfE+0x4c0>
+100023990:     	neg	x11, x11
+100023994:     	prfm	pldl1keep, [x10]
+100023998:     	add	x10, x10, #0x80
+10002399c:     	adds	x11, x11, #0x1
+1000239a0:     	b.lo	0x100023994 <__ZN7nanovec4hnsw4Hnsw6search17he585378fa71447cfE+0x508>
+1000239a4:     	b	0x10002394c <__ZN7nanovec4hnsw4Hnsw6search17he585378fa71447cfE+0x4c0>
