@@ -1,0 +1,41 @@
+$ pmset -g log | grep -E "^2026-12-01 2[12]:" | grep -E "	(Sleep|DarkWake|Wake) " | cut -c1-140 | head -20
+2026-12-01 21:30:26 -0500 DarkWake            	DarkWake from Deep Idle [CDNP] : due to smc.70070000 wifibt SMC.OutboxNotEmpty E_RX_IP_PACKET
+2026-12-01 21:31:14 -0500 DarkWake            	DarkWake from Deep Idle [CDNP] : due to smc.70070000 wifibt SMC.OutboxNotEmpty E_RX_IP_PACKET
+2026-12-01 21:32:06 -0500 DarkWake            	DarkWake from Deep Idle [CDNP] : due to smc.70070000 wifibt SMC.OutboxNotEmpty E_RX_IP_PACKET
+2026-12-01 21:32:59 -0500 DarkWake            	DarkWake from Deep Idle [CDNP] : due to smc.70070000 wifibt SMC.OutboxNotEmpty E_RX_IP_PACKET
+2026-12-01 21:33:45 -0500 DarkWake            	DarkWake from Deep Idle [CDNP] : due to smc.70070000 wifibt SMC.OutboxNotEmpty E_RX_IP_PACKET
+2026-12-01 21:49:55 -0500 DarkWake            	DarkWake from Deep Idle [CDNPB] : due to NUB.SPMI0.SW3 nub-spmi0.0x02 rtc/Maintenance Using A
+2026-12-01 21:53:04 -0500 DarkWake            	DarkWake from Deep Idle [CDNPB] : due to smc.70070000 wifibt SMC.OutboxNotEmpty E_RX_IP_PACKE
+2026-12-01 21:53:59 -0500 DarkWake            	DarkWake from Deep Idle [CDNPB] : due to smc.70070000 wifibt SMC.OutboxNotEmpty E_RX_IP_PACKE
+2026-12-01 21:55:40 -0500 DarkWake            	DarkWake from Deep Idle [CDNPB] : due to smc.70070000 wifibt SMC.OutboxNotEmpty E_RX_IP_PACKE
+2026-12-01 22:12:09 -0500 DarkWake            	DarkWake from Deep Idle [CDNPB] : due to NUB.SPMI0.SW3 nub-spmi0.0x02 rtc/Maintenance Using A
+2026-12-01 22:19:58 -0500 DarkWake            	DarkWake from Deep Idle [CDNPB] : due to smc.70070000 wifibt SMC.OutboxNotEmpty E_RX_IP_PACKE
+2026-12-01 22:25:24 -0500 DarkWake            	DarkWake from Deep Idle [CDNPB] : due to smc.70070000 wifibt SMC.OutboxNotEmpty E_RX_IP_PACKE
+2026-12-01 22:30:54 -0500 DarkWake            	DarkWake from Deep Idle [CDNPB] : due to smc.70070000 wifibt SMC.OutboxNotEmpty E_RX_IP_PACKE
+2026-12-01 22:36:03 -0500 DarkWake            	DarkWake from Deep Idle [CDNPB] : due to smc.70070000 wifibt SMC.OutboxNotEmpty E_RX_IP_PACKE
+2026-12-01 22:37:39 -0500 DarkWake            	DarkWake from Deep Idle [CDNPB] : due to smc.70070000 wifibt SMC.OutboxNotEmpty E_RX_IP_PACKE
+
+$ per-cell cycles_per_touched medians: run1 alone vs runs 2-5 (table.py --min-pshare 0.99)
+  4.5%  control vectorized neon batch=1024
+  1.4%  hnsw neon m=8 ef=10 hops_per_query=27.1 dists_per_query=267.0
+  1.9%  hnsw neon m=8 ef=20 hops_per_query=37.5 dists_per_query=379.2
+  1.3%  hnsw neon m=8 ef=40 hops_per_query=56.8 dists_per_query=574.1
+  1.5%  hnsw neon m=8 ef=80 hops_per_query=95.5 dists_per_query=938.7
+  1.4%  hnsw neon m=8 ef=160 hops_per_query=174.4 dists_per_query=1619.9
+  4.1%  hnsw neon m=8 ef=320 hops_per_query=333.8 dists_per_query=2862.8
+  1.3%  hnsw neon m=8 ef=640 hops_per_query=653.3 dists_per_query=5077.4
+  0.2%  hnsw neon m=16 ef=10 hops_per_query=23.1 dists_per_query=457.0
+  4.3%  hnsw neon m=16 ef=20 hops_per_query=32.7 dists_per_query=652.1
+  3.7%  hnsw neon m=16 ef=40 hops_per_query=51.9 dists_per_query=1011.8
+  2.5%  hnsw neon m=16 ef=80 hops_per_query=91.0 dists_per_query=1675.4
+  3.5%  hnsw neon m=16 ef=160 hops_per_query=170.5 dists_per_query=2875.0
+  3.7%  hnsw neon m=16 ef=320 hops_per_query=330.3 dists_per_query=4981.0
+  3.2%  hnsw neon m=16 ef=640 hops_per_query=650.1 dists_per_query=8575.9
+  1.4%  hnsw neon m=32 ef=10 hops_per_query=20.4 dists_per_query=757.8
+  1.5%  hnsw neon m=32 ef=20 hops_per_query=29.8 dists_per_query=1088.2
+  2.1%  hnsw neon m=32 ef=40 hops_per_query=49.1 dists_per_query=1689.5
+  1.6%  hnsw neon m=32 ef=80 hops_per_query=88.7 dists_per_query=2772.4
+  2.1%  hnsw neon m=32 ef=160 hops_per_query=168.4 dists_per_query=4643.4
+  1.8%  hnsw neon m=32 ef=320 hops_per_query=328.2 dists_per_query=7789.5
+  2.4%  hnsw neon m=32 ef=640 hops_per_query=648.1 dists_per_query=12951.1
+cells=22 max=4.5% mean=2.3%

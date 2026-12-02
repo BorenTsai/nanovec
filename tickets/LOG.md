@@ -90,3 +90,4 @@
 - 2026-12-01 V-09: Answer part 1 correctness re-review PASS. 1M still waiting for AC.
 - 2026-12-01 V-09: 1M started on AC (bench.sh, 5 processes, all M); V-15 implementer paused.
 - 2026-12-02 V-09: 1M kept 5/5 (run1 spanned idle sleep, kept: cycles within 4.3%); bench.sh now uses caffeinate -i; Answer part 2 written; status review.
+- 2026-12-02 V-09: correctness FAIL (RAM claim compared harness RSS, chain range, unsaved run1 check) and simplicity FAIL (merge parts); Answer merged and corrected: HNSW index is 97–276 MB larger than IVF-Flat's.
