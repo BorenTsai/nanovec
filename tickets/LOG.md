@@ -77,3 +77,14 @@
 2026-11-30 V-14 gated 100K/1M/d768 done (8/8, 7/8, 7/8); Answer written; sent to reviewers
 2026-11-30 V-14 final reviews: correctness PASS, simplicity PASS (wording fixes applied); V-14 done. T-01 corrected to local (../experiments/T-01) in V-08 note
 2026-11-30 V-15 filed (write path and freshness: Flat, IVF-Flat, IVF-PQ, HNSW, SPFresh-style IVF, buffered segment), predictions written
+- 2026-11-30 15:40 V-08: 100K gated kept 8/8, peak RSS 136–139 MB; tables saved (10K kept 6/8). 1M gated started.
+- 2026-11-30 23:30 V-08: 1M gated kept 7/8, RSS 1.19 GB; Answer written, status review.
+- 2026-11-30 23:32 V-09: 10K gated started.
+- 2026-11-30 V-08: both reviews FAIL (re-rank range, unidentified table/code split, RSS metric, overclaims); Answer revised; split script trimmed.
+- 2026-12-01 V-08: correctness PASS, simplicity PASS (second round); done.
+- 2026-12-01 V-09: 10K gated kept 8/8, peak RSS ~18.7 MB; 100K gated started.
+- 2026-12-01 V-09: 100K gated kept 8/8; user chose 1M with all M × 5 processes; started.
+- 2026-12-01 V-09: 1M blocked, machine on battery.
+- 2026-12-01 V-09: Answer part 1 (10K, 100K) written; 1M pending AC power.
+- 2026-12-01 V-09: part 1 correctness review FAIL (wrong V-07 table, cache claim too strong, chain floor by construction, single-run values); revised.
+- 2026-12-01 V-09: Answer part 1 correctness re-review PASS. 1M still waiting for AC.

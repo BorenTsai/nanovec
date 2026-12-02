@@ -1,0 +1,56 @@
+$ python3 -I scripts/v08-split.py results/V-08/table_100000_cycles.txt
+m=8 recall rerank=0 by nprobe 1/4/16/64: [0.2874, 0.4077, 0.4449, 0.4477]
+  fit: const=18K cycles, per table entry=9.09, per code=19.60; max rel err=0.003
+  forced table entry=7: per code=32.5; max rel err=0.030
+  forced table entry=9: per code=20.1; max rel err=0.001
+  forced table entry=11: per code=7.8; max rel err=0.033
+  nprobe=1: Q0=0.044M  rerank=160: +417/cand recall=0.399
+  nprobe=4: Q0=0.121M  rerank=160: +587/cand recall=0.729  rerank=640: +462/cand recall=0.733
+  nprobe=16: Q0=0.426M  rerank=160: +760/cand recall=0.931  rerank=640: +594/cand recall=0.957
+  nprobe=64: Q0=1.627M  rerank=160: +803/cand recall=0.961  rerank=640: +666/cand recall=0.997
+m=16 recall rerank=0 by nprobe 1/4/16/64: [0.3471, 0.5433, 0.6174, 0.6243]
+  fit: const=19K cycles, per table entry=8.71, per code=34.12; max rel err=0.001
+  forced table entry=7: per code=55.2; max rel err=0.035
+  forced table entry=9: per code=30.5; max rel err=0.007
+  forced table entry=11: per code=5.8; max rel err=0.048
+  nprobe=1: Q0=0.067M  rerank=160: +435/cand recall=0.399
+  nprobe=4: Q0=0.212M  rerank=160: +653/cand recall=0.733  rerank=640: +484/cand recall=0.733
+  nprobe=16: Q0=0.781M  rerank=160: +837/cand recall=0.956  rerank=640: +657/cand recall=0.957
+  nprobe=64: Q0=3.028M  rerank=160: +938/cand recall=0.997  rerank=640: +757/cand recall=0.999
+m=32 recall rerank=0 by nprobe 1/4/16/64: [0.3732, 0.6234, 0.7417, 0.7536]
+  fit: const=20K cycles, per table entry=7.41, per code=73.06; max rel err=0.005
+  forced table entry=7: per code=83.1; max rel err=0.006
+  forced table entry=9: per code=33.7; max rel err=0.046
+  forced table entry=11: per code=-15.8; max rel err=0.098
+  nprobe=1: Q0=0.108M  rerank=160: +466/cand recall=0.399
+  nprobe=4: Q0=0.371M  rerank=160: +720/cand recall=0.733  rerank=640: +519/cand recall=0.733
+  nprobe=16: Q0=1.402M  rerank=160: +902/cand recall=0.957  rerank=640: +718/cand recall=0.957
+  nprobe=64: Q0=5.461M  rerank=160: +1191/cand recall=1.000  rerank=640: +880/cand recall=1.000
+$ python3 -I scripts/v08-split.py results/V-08/table_1000000_cycles.txt
+m=8 recall rerank=0 by nprobe 1/4/16/64: [0.2334, 0.3269, 0.3573, 0.3613]
+  fit: const=46K cycles, per table entry=9.00, per code=16.17; max rel err=0.001
+  forced table entry=7: per code=19.9; max rel err=0.017
+  forced table entry=9: per code=16.2; max rel err=0.001
+  forced table entry=11: per code=12.4; max rel err=0.020
+  nprobe=1: Q0=0.084M  rerank=160: +715/cand recall=0.365  rerank=640: +518/cand recall=0.367
+  nprobe=4: Q0=0.197M  rerank=160: +863/cand recall=0.663  rerank=640: +731/cand recall=0.682
+  nprobe=16: Q0=0.639M  rerank=160: +898/cand recall=0.853  rerank=640: +829/cand recall=0.916
+  nprobe=64: Q0=2.352M  rerank=160: +932/cand recall=0.892  rerank=640: +849/cand recall=0.980
+m=16 recall rerank=0 by nprobe 1/4/16/64: [0.2999, 0.4673, 0.539, 0.5508]
+  fit: const=47K cycles, per table entry=9.15, per code=26.27; max rel err=0.006
+  forced table entry=7: per code=34.4; max rel err=0.022
+  forced table entry=9: per code=26.8; max rel err=0.004
+  forced table entry=11: per code=19.3; max rel err=0.030
+  nprobe=1: Q0=0.116M  rerank=160: +771/cand recall=0.367  rerank=640: +546/cand recall=0.367
+  nprobe=4: Q0=0.325M  rerank=160: +922/cand recall=0.682  rerank=640: +771/cand recall=0.682
+  nprobe=16: Q0=1.131M  rerank=160: +966/cand recall=0.918  rerank=640: +908/cand recall=0.923
+  nprobe=64: Q0=4.276M  rerank=160: +886/cand recall=0.987  rerank=640: +912/cand recall=0.995
+m=32 recall rerank=0 by nprobe 1/4/16/64: [0.3377, 0.5694, 0.6856, 0.7067]
+  fit: const=51K cycles, per table entry=10.08, per code=37.34; max rel err=0.011
+  forced table entry=7: per code=60.6; max rel err=0.041
+  forced table entry=9: per code=45.5; max rel err=0.007
+  forced table entry=11: per code=30.4; max rel err=0.027
+  nprobe=1: Q0=0.177M  rerank=160: +831/cand recall=0.367  rerank=640: +569/cand recall=0.367
+  nprobe=4: Q0=0.564M  rerank=160: +1035/cand recall=0.682  rerank=640: +840/cand recall=0.682
+  nprobe=16: Q0=2.061M  rerank=160: +1161/cand recall=0.923  rerank=640: +1010/cand recall=0.923
+  nprobe=64: Q0=7.940M  rerank=160: +1153/cand recall=0.995  rerank=640: +1011/cand recall=0.995

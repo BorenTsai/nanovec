@@ -1,0 +1,15 @@
+$ python3 -I scripts/v07-speedup.py 10000 results/V-08/table_10000_cycles.txt
+n=10000 flat cycles/query=0.35M
+recall>=0.9: ivfpq neon nlist=100 m=8 nprobe=16 rerank=160 scanned_per_query=1794.9 table_entries=32768 recall=0.9868 touched=34663 cycles/query=0.418M vs_flat=0.8x
+recall>=0.95: ivfpq neon nlist=100 m=8 nprobe=16 rerank=160 scanned_per_query=1794.9 table_entries=32768 recall=0.9868 touched=34663 cycles/query=0.418M vs_flat=0.8x
+recall>=0.99: ivfpq neon nlist=100 m=8 nprobe=16 rerank=640 scanned_per_query=1794.9 table_entries=32768 recall=0.9903 touched=34663 cycles/query=0.561M vs_flat=0.6x
+$ python3 -I scripts/v07-speedup.py 100000 results/V-08/table_100000_cycles.txt
+n=100000 flat cycles/query=3.62M
+recall>=0.9: ivfpq neon nlist=316 m=8 nprobe=16 rerank=160 scanned_per_query=5625.2 table_entries=32768 recall=0.9314 touched=38709 cycles/query=0.548M vs_flat=6.6x
+recall>=0.95: ivfpq neon nlist=316 m=8 nprobe=16 rerank=640 scanned_per_query=5625.2 table_entries=32768 recall=0.9568 touched=38709 cycles/query=0.806M vs_flat=4.5x
+recall>=0.99: ivfpq neon nlist=316 m=8 nprobe=64 rerank=640 scanned_per_query=21311.1 table_entries=131072 recall=0.9973 touched=152699 cycles/query=2.053M vs_flat=1.8x
+$ python3 -I scripts/v07-speedup.py 1000000 results/V-08/table_1000000_cycles.txt
+n=1000000 flat cycles/query=35.17M
+recall>=0.9: ivfpq neon nlist=1000 m=8 nprobe=16 rerank=640 scanned_per_query=18463.3 table_entries=32768 recall=0.9162 touched=52231 cycles/query=1.169M vs_flat=30.1x
+recall>=0.95: ivfpq neon nlist=1000 m=8 nprobe=64 rerank=640 scanned_per_query=69704.4 table_entries=131072 recall=0.9798 touched=201776 cycles/query=2.896M vs_flat=12.1x
+recall>=0.99: ivfpq neon nlist=1000 m=16 nprobe=64 rerank=640 scanned_per_query=69704.4 table_entries=262144 recall=0.9950 touched=332848 cycles/query=4.860M vs_flat=7.2x

@@ -69,3 +69,35 @@ How fast is a graph index in RAM, and what does its access pattern look like? Th
   - **Revised 1M projection, NOT VERIFIED.**
     - About 150× the 10K time gives 1.4 / 2.0 / 3.6 min per M, roughly 7 min for all three, or 14–21 min per process with the 2–3× DRAM factor.
     - × 5 gated processes ≈ 1.2–1.75 h, now under the ~2 h budget but close. Measure the 100K build first.
+- 2026-12-01 (gated 10K and 100K, AC, `lowpowermode 0`): kept 8/8 at both. Peak RSS 16.6–18.9 MB (10K), 102–114 MB (100K). 100K build: 10.1–10.6 / 15.2–17.5 / 25.0–30.1 s (M = 8 / 16 / 32), ~19× the 10K builds (n log n alone predicts 12.5×). Tables and summaries in `results/V-09/`.
+- **User decision (2026-12-01): 1M with all three M, 5 processes** (projection 2.7–4 h for 8 was over budget). Run as `scripts/bench.sh results/V-09 n1000000-1 5 /usr/bin/time -l target/release/hnsw sift 1000000 1000`; any marker failures are rerun as `n1000000-2` for the shortfall.
+
+## Answer, part 1: 10K and 100K (2026-12-01, revised after review; 1M pending)
+Evidence: `results/V-09/{summary,speedup}.txt` and `table_<n>{,_cycles}.txt`, 8/8 runs kept at both rungs. Cycles unless marked burst. Burst reps dropped below 3.3 GHz: 224 of 1,000 at 10K, 203 of 880 at 100K (V-07's 100K burst table: 811 of 1,000). `speedup.txt` comes from `scripts/v07-speedup.py`, which now also reads HNSW rows (cycles per query = cycles per distance × distances); V-07 and V-08 output unchanged.
+
+**Against Flat and IVF-Flat (V-07), speedup vs Flat in cycles per query:**
+
+| recall | 10K HNSW | 10K IVF-Flat | 100K HNSW | 100K IVF-Flat |
+|---|---|---|---|---|
+| ≥ 0.90 | 15.8× | 9.1× | 33.2× | 19.5× |
+| ≥ 0.95 | 11.0× | 6.1× | 20.6× | 19.5× |
+| ≥ 0.99 | 6.8× | 4.8× | 12.4× | 8.4× |
+
+Every best HNSW cell is M = 32 except 10K at ≥ 0.90 (M = 16). At 100K, ≥ 0.95 is nearly a tie: HNSW 0.174M cycles (recall 0.970) vs IVF-Flat 0.190M (0.951). Each column uses its own same-process Flat control (3.60M vs 3.69M cycles at 100K). Burst QPS is not compared: V-07's 100K burst cells rest on as few as 2 reps.
+
+**Why: far fewer distances, each far dearer.** At 100K HNSW computes 607–1,317 distances per query for those cells against IVF-Flat's 4,207–11,292 touched vectors (4.9–8.6× fewer, per threshold), at 179–220 cycles each against IVF-Flat's 39–45 (4.0–5.7× dearer).
+
+**Cost per distance on V-14's scale (100K, NEON):** contiguous 36–38 cycles, random-independent 271–291, dependent 400.
+- HNSW costs 179–321 cycles per distance, rising with ef at every M: 179–200 at ef = 10, 294–321 at ef = 640.
+- The cheap end sits below V-14's random-independent cell. That is consistent with more cache hits (upper layers, frequent nodes) or more memory-level parallelism (10–28 independent loads per hop) than uniform random reads; the two are **not separated** (no cache counters).
+- **The rise with ef is not memory evidence.** At 10K, where everything is cached, cost per distance rises by about the same amount (74 → 187 cycles at M = 32, ef 10 → 640) as at 100K (179 → 294). Most of the rise is heap and visited-set work. So the architect's prediction ("near random-independent at M ≥ 16") matching at ef ≥ 160 says nothing about the access pattern.
+- In burst ns at 100K: 52.6–94.7 ns per distance, 5–9.5× V-01's NEON d = 128 streaming cost (10.0 ns) and 6.6–12× its L1 cost (7.95 ns).
+
+**Chain length vs ef:** layer-0 hops are at least ef by construction (`search_layer` stops only when the best candidate is worse than the worst result, so every result was expanded). The measured excess over ef, upper-layer steps included, is 5.3–13.5 and depends on M and n (100K M = 8: 10.4–13.5; 10K M = 32: 5.3–6.3). Distances per hop grow with M: at 100K, ef = 40, there are 9.5 / 17 / 28 for M = 8 / 16 / 32, below 2M. Whether that is because visited nodes are skipped or because layer-0 degree is between M and 2M (new nodes link M) is **NOT VERIFIED**: degree was not measured.
+
+**Control (ef ≥ n, 10K):** recall 1.0 with 10,059–10,098 distances (≤ n + upper-layer work, as tested). It costs 467–603 cycles per distance, 13–17× Flat's 35, and the gap grows with M.
+
+**Build and memory:**
+- Single-thread build, sustained and ungated: 10K 0.57–0.58 / 0.78 / 1.36–1.63 s; 100K 10.1–10.6 / 15.2–17.5 / 25.0–30.1 s (M = 8 / 16 / 32). Per-M medians grow 18–20× from 10K to 100K, more than n log n alone (12.5×).
+- Adjacency: 0.95 / 1.50 / 2.78 MB at 10K and 9.5 / 15.4 / 27.8 MB at 100K, against 5.1 / 51.2 MB of base vectors (19–54%).
+- Peak RSS 16.6–18.9 MB at 10K, 102–114 MB at 100K. Unlike IVF-Flat, HNSW keeps no second copy of the base.
