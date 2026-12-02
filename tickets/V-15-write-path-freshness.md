@@ -205,3 +205,16 @@ Cycles unless marked burst. "Rebuild" = the `control rebuild` line on the same l
 - **IVF-PQ's** tax is small because most of its work, the per-probe tables (94–95% of touched units), doesn't shrink in a rebuild; its cost is flat from before to after the deletes (3.13 → 3.14M random, 6.12 → 6.16M drift).
 - **HNSW prediction (recall drops; cycles rise ≥ 1.5×): missed.** Recall rises instead (dead nodes still route; whether fewer live competitors also help is **NOT VERIFIED**), and cycles rise 1.27–1.29× over the same index before the deletes. The gap to a rebuild, 1.45× random / 1.59× drift (1.27–1.38× distances), is what a purge would buy; it also includes the shrink to 75K live rows and the control's shuffled insert order.
 - **When a rebuild pays** (arithmetic: 100K single-thread build seconds from `results/V-07/build_100000.txt` (1.49 s, nlist 316) and `results/V-09/n100000-1_run*.txt` (15.4 s median, M 16) at an assumed 3.4 GHz, against the taxes above): IVF-Flat ~5.1G cycles, repaid after ~42K queries (random, 120K tax) or ~20K (drift, 250K); HNSW ~52G, after ~0.66M (random, 79K) or ~0.51M (drift, 102K). **NOT VERIFIED** end to end: no rebuild was timed inside V-15 (added for the 1M run).
+
+## Phase 2 (architect, 2026-12-02, after the 100K Answer; user decision: buffered segment first, then 1M random order only)
+- **Buffered segment, HNSW only.** IVF-Flat inserts cost ~3 µs, so there is nothing to hide there. New binary `src/bin/buffered.rs` (`buffered sift <n> <nq>`):
+  - build HNSW (M 16, efC 200) on the first half;
+  - take the random-order stream; at B = 1, 2, 5 and 10% of n, measure two variants in the same process:
+    - **buffered:** HNSW over the first half (ef 40) plus a brute-force scan of the B buffered rows, top-k merged;
+    - **reference:** the same B rows inserted into a second copy of the graph, unbuffered;
+  - report recall vs exact ground truth on the live set, cycles per query (touched = HNSW distances + B), and the time to insert the B rows (the deferred merge cost per row).
+- **`fresh` changes for 1M:**
+  - time each control rebuild per index, so the payback claim is measured rather than assumed;
+  - skip the Flat index above 100K (user decision: a known linear control; saves ~0.5 GB and minutes per 1M process).
+- **1M runs:** `fresh sift 1000000 1000 random` and `buffered sift 1000000 1000`, gated. Drift order is not run at 1M.
+- **Prediction refined before any buffered run (arithmetic from part 1, not measured):** HNSW at 100K costs ~199K cycles per query at ef 40. A buffer of B rows at ~36 cycles each adds ~36K (B = 1K, 1.18×), ~72K (2K, 1.36×), ~180K (5K, 1.9×) and ~360K (10K, 2.8×). So B ≈ 1–5% of n stays within 2×, as predicted. Recall should match the reference within 0.01, because the buffer scan is exact.
