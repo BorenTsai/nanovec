@@ -103,6 +103,12 @@ pub fn topk_among(base: &Vecs<f32>, ids: &[u32], q: &[f32], k: usize) -> Vec<u32
     d.into_iter().map(|(_, i)| i).collect()
 }
 
+/// Exact top-k among the rows `ids` for every query (live-set ground truth, V-15); `dim` is `min(k, ids.len())`.
+pub fn ground_truth_among(base: &Vecs<f32>, ids: &[u32], queries: &Vecs<f32>, k: usize) -> Vecs<u32> {
+    let data = (0..queries.n()).flat_map(|q| topk_among(base, ids, queries.row(q), k)).collect();
+    Vecs { dim: k.min(ids.len()), data }
+}
+
 /// Exact top-k for every query; `dim` of the result is `min(k, base.n())`.
 pub fn ground_truth(base: &Vecs<f32>, queries: &Vecs<f32>, k: usize) -> Vecs<u32> {
     let data = (0..queries.n()).flat_map(|q| topk(base, queries.row(q), k)).collect();

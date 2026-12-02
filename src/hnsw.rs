@@ -8,6 +8,9 @@ use std::collections::BinaryHeap;
 
 const NONE: u32 = u32::MAX;
 
+/// ef values V-09 sweeps; V-15 fixes the smallest of them reaching recall 0.95 (bench::pick).
+pub const EF_SWEEP: [usize; 7] = [10, 20, 40, 80, 160, 320, 640];
+
 /// One layer: node v's neighbours are `nbrs[slot[v]·cap ..][..len[slot[v]]]`; `slot[v]` = NONE if v is absent.
 #[derive(Clone)]
 struct Layer {
@@ -230,6 +233,13 @@ impl Hnsw {
         }
         let w = self.search_layer(base, q, &[cur], ef.max(k), 0, &mut st, keep);
         (w.into_iter().take(k).map(|c| c.1).collect(), st)
+    }
+
+    /// Mean (hops, distances) per query of `search_with` over all `queries` (V-09's work counters).
+    pub fn mean_stats(&self, base: &Vecs<f32>, queries: &Vecs<f32>, k: usize, ef: usize, keep: impl Fn(u32) -> bool) -> (f64, f64) {
+        let st = (0..queries.n()).map(|q| self.search_with(base, queries.row(q), k, ef, &keep).1);
+        let (hops, dists) = st.fold((0, 0), |a, s| (a.0 + s.hops, a.1 + s.dists));
+        (hops as f64 / queries.n() as f64, dists as f64 / queries.n() as f64)
     }
 
     /// Adjacency bytes: neighbour arrays, lengths and slot maps over all layers.

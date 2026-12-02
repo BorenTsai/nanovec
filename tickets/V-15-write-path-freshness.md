@@ -176,17 +176,28 @@ Ways it could be wrong, each worth a finding:
   - **Buffered smoke run, 100K** (`results/V-15/buffered_100000_q1000_smoke.txt`): 31.6 s wall (21.0 s user), peak RSS 95 MB.
     - recall@10, buffered / reference: B 1K .985 / .984, 2K .986 / .984, 5K .987 / .984, 10K .990 / .983. Buffered is ≥ reference with a gap ≤ 0.007, so "within 0.01" holds at 100K.
     - Cross-checks, the same graphs by construction: the buffered graph's 782.4 distances per query equal fresh's build-phase HNSW cell. The reference at B = 10% (800.1 distances, .9832) equals fresh's random insert1 HNSW cell (`n100000-random-1_run1.txt`).
-  - **1M estimates: NOT VERIFIED** (not run; arithmetic from the 100K files and V-07/08/09's 1M builds):
-    - `fresh sift 1000000 1000 random`, no Flat: **≈ 35 min per process**. Slow gated 100K runs took up to 1.49× the fastest (258–385 s), so allow up to ~52 min. Peak RSS **≈ 2.7–3.0 GB**.
-      - CPU seconds by part:
-        - Build on 500K ≈ 180: HNSW 136 (this smoke run's 5.95 s half build × 355/15.4, the V-09 1M/100K build ratio), IVF 16 and IVF-PQ 26 (from the V-07/V-08 1M builds).
-        - Inserts ≈ 265: HNSW 500K × 218 µs (the 100K random average) × 2.3.
-        - Live ground truth ≈ 210: 7.05G distances at ~30 ns, inferred from this smoke run.
-        - Query cells ≈ 550, of which IVF-PQ is ≈ 505 (decision 1).
-        - Control rebuilds ≈ 720: 23 + 42 + 355 s at 1M, about 300 s at 750K.
-      - Add +8% (the same model under-predicts the 100K random run1, 247 s user, by 8%) plus the 10 s end sleep.
-      - RSS parts: base 0.51 GB, IVF with tail growth slack 0.51–0.77, HNSW 0.16, then the control's live copy 0.51, control IVF 0.52, and the 0.51 GB list copy the control IVF-PQ build holds while encoding. The same sum at 100K (with Flat) gives 342–393 MB, against a measured peak footprint of 383–414 MB.
-    - `buffered sift 1000000 1000`: **≈ 5 min per process** (about 9.5× this smoke run: build 136 s, reference inserts 46 s, ground truth 65 s, cells about 21 s). Peak RSS **≈ 0.9 GB**: base 512 MB, two 158 MB graphs and a buffer up to about 0.1 GB.
+  - **1M estimates: NOT VERIFIED** (arithmetic, not run; revised in the review round below):
+    - `fresh sift 1000000 1000 random` (no Flat, re-rank 160): ≈ 28 min per process, up to ~42 min. Peak RSS ≈ 2.7–3.0 GB.
+    - `buffered sift 1000000 1000`: ≈ 5 min per process. Peak RSS ≈ 0.9 GB.
+- 2026-12-02 (implementer, rung rules and phase-2 review fixes; untimed checks only):
+  - **e333fa5 / e75fae7:** IVF-PQ re-rank 40/160 and buffered ef 40/80 by rung (architect decisions); `tests.txt` resaved.
+  - **Review round** (commit "V-15: phase-2 review fixes"):
+    - **S1, shared helpers:**
+      - `Hnsw::mean_stats` (used by buffered, fresh and `bin/hnsw.rs`);
+      - `bench::time_inserts` (fresh and buffered; the same `insert …` format);
+      - `data::ground_truth_among` (fresh and buffered);
+      - `bench::once` times one-shot costs.
+    - **S2:** buffered measures its graph's counters once, before the B loop.
+    - **S3:** `bench::mean_recall` and `bench::pick` moved out of fresh, and `measure` now uses `mean_recall`.
+      - Buffered picks ef with the same rule on its build half, over `hnsw::EF_SWEEP`. This is the architect's decision, replacing the ef 40/80 rule: one selection rule keeps the B = 10% cross-check against fresh's insert1 cell valid at 1M.
+      - fresh writes `let small = n <= 100_000;` once, for the Flat skip and re-rank 40/160.
+    - **C1:** the fresh 1M estimate is redone with re-rank 160 (totals above). IVF-PQ reaches 0.9865 at nprobe 64 at 1M (V-08), so its cells take ≈ 120 s instead of ≈ 505 s. V-08's median 1M build, 35.1 s, replaces run1's 41.8 s.
+    - **C2:** `control rebuild build_s` lines add `cycles_*` and `p_share_*`.
+    - **C3:** `scripts/v15-recall-table.sh` prints `-` for an absent index. It still reproduces `recall_100000_q1000_r4.txt` exactly.
+  - **Equivalence check** (untimed; `results/V-15/equivalence_phase2.txt`, from `scripts/v15-equiv-check.sh`):
+    - `hnsw sift 10000 100`: hops, dists and recall are identical on all 28 label lines before and after (`equiv_hnsw_10000_{before,after}.txt`).
+    - `buffered sift 100000 1000`: picks ef 40 and matches the saved smoke run on all 8 label lines (`buffered_100000_q1000_smoke_r2.txt`; 32.7 s wall, 101 MB peak RSS).
+  - `results/V-15/tests.txt` resaved: no warnings; 28 lib tests and 1 buffered test pass.
 
 ## Answer, part 1: 100K (2026-12-02; 1M random and the buffered segment pending; SPFresh-style not built)
 **HNSW is the only write-bottlenecked index, and the bottleneck is insert CPU: 39–75× IVF-Flat's cost, ~4–8K inserts/s per core. Inserts and this drift cost no measurable recall. Deletes are the main freshness cost, paid in query cycles until a rebuild: IVF-Flat 1.62–1.71×, HNSW 1.45–1.59×, IVF-PQ 1.06× against a rebuild on the live set.**
