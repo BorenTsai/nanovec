@@ -60,39 +60,23 @@ Ways it could be wrong, each worth a finding:
 ## Work log
 - 2026-11-30: filed by the architect after a user question on HNSW write cost. Index 5 is built only once 1–4 are measured; complexity is earned.
 - 2026-11-30 (phase 1 code, edits only, **not yet built or tested**; V-08 timing was running):
-  - **Inserts.** `Ivf::insert` adds per-list append tails. `IvfPq::insert` encodes into `tail_codes`. Flat is `Ivf` at nlist = 1. HNSW is refactored into `new` + `insert` with `build` = `new` + insert 0..n, so incremental inserts use the build path.
-  - **Tombstones.** Each index gets `search_with(.., keep)`, and `search` calls it with `|_| true`. `data::topk_among` gives the live-set ground truth.
-  - **Tests.** `ivf::inserts_and_tombstones_match_brute_force_over_the_live_set`, `hnsw::inserts_after_build_and_tombstones_match_brute_force_over_the_live_set` (with a reachability check), and `pq::inserted_codes_are_found_and_tombstones_never_returned`.
-  - **Binary.** `src/bin/fresh.rs`, run as `fresh sift <n> <nq> <random|drift>`:
-    - Build on the first 50%: Flat, IVF (nlist = √n), IVF-PQ (m = 16, rerank 40), HNSW (M = 16, efC 200).
-    - Pick the smallest nprobe / ef reaching recall 0.95 on the build-time live set.
-    - Stream the second half in 5 × 10% steps, in random or drift order (sorted by distance to the point [1000]^d). Then tombstone 10/30/50% of the initial rows.
-    - Each step prints `insert` lines (ns/cycles per insert and p_share, one-shot per step, not 5 reps) and `bytes` lines, then runs the 4 query cells against live ground truth (per-query ns/cycles).
-  - **Note for timing.** `Ivf::search` and `IvfPq::search` now route through `search_with`, with tails and a keep filter. Rebuilding changes the code the V-07/V-08 binaries measure, so build only after V-08 timing ends.
-- 2026-12-01 (implementer, on battery, untimed): phase-1 code builds. Fixes: `fresh.rs` `alive` closure returned a borrow of its argument (lifetime error), now a fn; three test closures use `is_multiple_of` for clippy. `cargo build --release` and `cargo clippy --all-targets` have no warnings, and `cargo test --release` passes 28/28, including the three V-15 tests. These cover acceptance test 1 (IVF and IVF-PQ at nprobe = nlist with full re-rank, HNSW at ef = n, all equal `topk_among` over the live set). Outputs were not saved; rerun them before the ticket closes. Paused at the architect's request for V-09's 1M timed run. Still to do: list skew output in `fresh.rs`, the rebuild check against main, and the 100K recall-only runs.
+  - **Inserts.** Per-list tails for `Ivf`/`IvfPq` (Flat = `Ivf` at nlist 1); HNSW split into `new` + `insert`, `build` = both.
+  - **Tombstones.** `search_with(.., keep)` on each index; `data::topk_among` gives live-set ground truth.
+  - **Tests.** One insert-plus-tombstone vs brute-force test each in ivf.rs, pq.rs and hnsw.rs.
+  - **Binary.** `src/bin/fresh.rs` (current behaviour in `src/NOTES.md`, "Write path").
+  - **Note for timing.** `Ivf::search` and `IvfPq::search` now route through `search_with`, so build only after V-08 timing ends.
+- 2026-12-01 (implementer, on battery): phase-1 code builds after two small fixes (a lifetime error in `fresh.rs`, clippy `is_multiple_of`); tests 28/28. Paused for V-09's 1M run.
 - **Architect decisions (2026-12-01, while V-09 1M timing runs):**
   - Recall-only runs keep `run_config_approx`'s timed reps: no new no-timing path in shared bench code. On battery their timing is labelled NOT REPRESENTATIVE; on AC the same runs become the gated evidence.
   - `pick` must not fall back silently. If no setting reaches recall 0.95, the label says so (e.g. `target_missed`), and the Answer reports the fixed setting actually used.
   - Rebuild check: proceed as planned (main built in a separate `--target-dir`); identical ids are the acceptance bar, including the chunked `Ivf::search`.
   - Re-run and save test and clippy output (`results/V-15/tests.txt`) before the ticket closes.
 - 2026-12-02 (implementer, on AC, plain runs that are **not** gated; all timing NOT REPRESENTATIVE):
-  - Merged main (2072e45). `pick` now labels a miss as `<setting>_target_missed`. `fresh` prints a `lists` line with min/median/max list lengths for IVF and IVF-PQ. `results/V-15/tests.txt`: build and clippy have no warnings, and tests pass 28/28 at 46b1caa.
-  - **Rebuild check PASS.** `results/V-15/rebuild_check.txt`, from `scripts/v15-rebuild-check.sh`. That script builds `scripts/v15_rebuild_ids.rs` (the binaries print recall only, not ids) in scratch clones of main 2072e45 and v15-wip. SIFT 10K, 100 queries, 23 configs (IVF nlist 25/100/400 × 3 nprobe; IVF-PQ m 8/16 × 4 nprobe/re-rank; HNSW M 8/16 × ef 10/80/640): all 2,300 id lists are byte-identical, the chunked `Ivf::search` included.
-  - **100K runs.** `results/V-15/fresh_100000_{random,drift}.txt`; recall pivot in `results/V-15/recall_100000.txt`. Peak RSS is 237 MB (random) and 206 MB (drift). The fixed settings all reached 0.95, with no `target_missed`: IVF nprobe 16, IVF-PQ nprobe 16 re-rank 40, HNSW ef 20.
-    | order | build 50K | +50% (100K) | delete 50% (75K) |
-    |---|---|---|---|
-    | random: ivf / ivfpq / hnsw | 0.979 / 0.950 / 0.956 | 0.981 / 0.935 / 0.940 | 0.979 / 0.935 / 0.956 |
-    | drift: ivf / ivfpq / hnsw | same | 0.981 / 0.935 / 0.946 | 0.979 / 0.935 / 0.958 |
-
-    Flat is 1.000 throughout.
-  - **List skew** (min/median/max): 3/153/449 at build, 7/293/1262 at 100K in both orders, since it's the same final set. Under drift the max stays 449 through +10%, then reaches 509, 636, 983 and 1262. Random goes 626, 802, 941, 1104, 1262.
-  - **Bytes.** IVF goes from 26.0 MB to 51.8 MB, IVF-PQ from 1.30 MB to 2.30 MB. HNSW stays at 15.4 MB, because `new(n)` allocates every node up front. Tombstones free nothing.
-  - **What the recall data already says** (100 queries, so a gap of about 0.01 is within noise):
-    - IVF random: within 0.01. Consistent with the prediction.
-    - IVF drift: no drop at all (0.979 → 0.981), against a predicted drop of ≥ 0.05. This matches the listed failure mode: this drift stream doesn't move IVF recall, though the lists do skew mid-stream.
-    - HNSW +50%: −0.016 (random) and −0.010 (drift) at a fixed ef = 20, at or just past the 0.01 bound. The confound is that n doubled at a fixed ef. For comparison, V-09's full 100K build reaches 0.926 at M = 16, ef = 20 (`results/V-09/n100000-1_run1.txt`, but with 1,000 queries).
-    - HNSW 50% tombstoned: recall at fixed ef doesn't drop (0.940 → 0.956), so the recall half of that prediction missed at 100K. The query-cycles half needs gated runs.
-    - IVF-PQ drifts −0.015 under inserts in both orders.
+  - Merged main (2072e45); `pick` labels misses `_target_missed`; `fresh` prints list skew; `tests.txt` saved (no warnings, 28/28).
+  - **Rebuild check PASS** (`results/V-15/rebuild_check.txt`): 23 configs (2,300 id lists) of the V-07/08/09 search paths on SIFT 10K are byte-identical. It was a one-off run, main 2072e45 vs v15 7d29f3b, and `scripts/v15-rebuild-check.sh` hard-codes the branch names `main` and `v15-wip`.
+  - **100K, 100 queries, reorder-only drift** (`results/V-15/fresh_100000_{random,drift}.txt`, `recall_100000.txt`; RSS 237 MB): IVF 0.979 → 0.981 and HNSW 0.956 → 0.940–0.946 at ef 20 after +50%; recall doesn't drop with 50% tombstones.
+  - **List skew and bytes:** max list 449 → 1262 in both orders (same final set); IVF 26.0 → 51.8 MB, IVF-PQ 1.30 → 2.30 MB, HNSW 15.4 MB preallocated.
+  - **Reading:** at 100 queries ±0.01 is noise, and this drift only reordered the stream, so it couldn't move IVF recall (superseded by the redefinition below).
 - **Architect decisions (2026-12-02, after the 100K recall-only runs):**
   1. **Drift is redefined; predictions unchanged.** The first drift stream only reordered the second half; the build half was still a random 50% of SIFT, so the centroids covered every region and recall could not move. That is the workload's fault, not a finding. New `drift`: sort all n rows by distance to the far point, build on the nearest 50%, stream the rest in increasing distance. The reorder-only result (no drop) stays in this log as measured. `random` remains the control.
   2. **1,000 queries** in all further runs (as V-07 to V-09); 100 queries can't resolve the ±0.01 predictions.
@@ -132,7 +116,7 @@ Ways it could be wrong, each worth a finding:
   - **Code:**
     - The HNSW control inserts the live set in a seeded shuffle (`sample_ids(.., 19)`).
     - The IVF-PQ sweep goes to nprobe 256.
-    - IVF and IVF-PQ lines print `scanned_per_query`. It includes tombstoned rows, which are still scored.
+    - IVF and IVF-PQ lines print `scanned_per_query`, which includes tombstoned rows. Only IVF-Flat scores dead rows; IVF-PQ skips them before ADC, so its touched count was overstated (fixed in r4 with `scored_per_query`).
     - `Hnsw::bytes_used(inserted)` is printed as `hnsw_bytes_used`.
     - `results/V-15/tests.txt` resaved: no warnings, 28/28 pass.
   - **Runs.** `results/V-15/fresh_100000_q1000_r3_{random,drift}.txt`, pivoted in `results/V-15/recall_100000_q1000_r3.txt`. Peak RSS is 382 / 373 MB.
@@ -149,8 +133,23 @@ Ways it could be wrong, each worth a finding:
     - Random, nprobe 16: 5856 against 5625 at insert5 (+4%); 5856 against 4270 at delete50 (1.37×).
     - Drift, nprobe 32: 11982 against 10847 at insert5 (+10%); 11982 against 8181 at delete50 (1.46×). Per probe, drift scans 374 rows and random 366.
     - IVF-PQ under drift: 39898 against a control of 40212 at insert5.
-    - So the drift skew (max list 2303 against 1025) costs about 10% more rows scanned. Tombstones cost more (37–46%), because dead rows are still scored.
+    - So the drift skew (max list 2303 against 1025) costs about 10% more rows scanned. Tombstones cost IVF-Flat more (37–46%), because it still scores dead rows; IVF-PQ only iterates them.
   - **HNSW bytes:** 6.9 MB used at build and 13.9 MB at 100K, against 15.4 MB preallocated. A shuffled rebuild at 75K uses 10.4 MB, so the 13.9 MB held after deletes is the tombstone overhead.
 - **Architect decisions (2026-12-02, round 3):**
   - **No purge path.** The `control rebuild` lines already measure what a perfect purge buys (1.27–1.46× less work at 50% deleted). A purge or compaction is earned only if the gated runs show the rebuild itself is too expensive to run periodically; the Answer states the trade as rebuild time vs per-query tax.
   - **Superseded result files stay** (the Work log cites them); each is listed as superseded in the log, and the Answer cites only the `_r3` files and later gated runs.
+- 2026-12-02 (implementer, review fixes, r4; plain runs, **not gated**, timing NOT REPRESENTATIVE):
+  - **Superseded:** `fresh_100000_{random,drift}.txt` with `recall_100000.txt`; `fresh_100000_q1000_{random,drift}.txt` with `recall_100000_q1000.txt`; `fresh_100000_q1000_r3_*` with `recall_100000_q1000_r3.txt`. **Current:** `results/V-15/fresh_100000_q1000_r4_{random,drift}.txt` and `results/V-15/recall_100000_q1000_r4.txt`.
+  - **Code** (d8a1bee):
+    - IVF-PQ lines add `scored_per_query` (live rows ADC-scored); touched = scored + nlist + table entries.
+    - Each cell asserts, untimed, that no tombstoned id is returned.
+    - PQ insert test covers 5 queries × k ∈ {1, 10, live}.
+    - The drift sort is an index sort on cached keys.
+    - One `cells()` serves fresh and control. `topk` = `topk_among` over all ids. `Ivf::insert` returns `()`. Details are in `src/NOTES.md`.
+    - `tests.txt` resaved: no warnings, 28/28 pass.
+  - **r4 against r3:** every recall, scanned and dists value is identical in both orders, so the index sort reproduces the drift order. Peak RSS is 385 MB (random) and 403 MB (drift).
+  - **Correction to round 3:**
+    - At delete50, IVF-PQ scores 16379 rows (random) and 29539 (drift), against rebuild controls of 16084 and 30072 (1.02× and 0.98×).
+    - So IVF-PQ pays almost no scoring tax for tombstones: it only iterates and filters 21663 / 39898 ids.
+    - The 1.37–1.46× tombstone tax in rows scored is IVF-Flat's alone.
+  - **1M peak RSS estimate: NOT VERIFIED (not run).** The 100K peak, 403 MB, comes from the base, Flat and IVF (≈ 51 MB each), HNSW at 15 MB, and the control's live copy, IVF and HNSW (≈ 120 MB). All of these scale linearly in n, so expect about 4 GB at 1M, plus Vec growth slack in the tails. The drift index sort and its reorder copy add a transient 0.5 GB.
