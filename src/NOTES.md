@@ -89,9 +89,9 @@
   - **flat:** `vectorized::search` at batch 1024 (exact).
   - **ivf:** nlist = 4√n (4000 at 1M), nprobe 64 and 128.
   - **ivfpq:** nlist = √n (1000 at 1M); (m 8, nprobe 64, rerank 640) and (m 16, nprobe 64, rerank 640). That is two builds, one alive at a time.
-  - **hnsw:** M 32, efConstruction 200, ef 40 and 80, each with prefetch off and then on.
+  - **hnsw:** M 32, efConstruction 200, ef 40 and 80, each with prefetch off and then on. Sustained runs use prefetch on only (architect, 2026-12-02). Hops and distances per query come from `Hnsw::mean_stats`.
   - **Other rungs.** The nlist formulas give V-07/V-08's 100K builds (1265 / 316), while nprobe, rerank and ef stay at their 1M values.
-- **Burst cells** (no `secs`). Recall over all nq queries on one thread, then for each T `bench::reps` (passes double until ≥ 100 ms, then 5 reps); query i runs row i mod nq.
+- **Burst cells** (no `secs`). Recall over all nq queries on one thread (`bench::mean_recall`), then for each T `bench::reps` (passes double until ≥ 100 ms, then 5 reps); query i runs row i mod nq.
   - **Per rep:** `qps` (machine-wide), `gb_per_s`, `ghz_per_thread`, `p_share`, and `cycles_per_query`. `cycles_per_query` is summed over all threads; at T = 1 it is comparable with the speedup files' cycles/query.
   - **Tail.** At the end of a rep each worker can idle for up to one query, at most about (T − 1)/Q of the rep for Q queries per rep.
 - **`ghz_per_thread`** = process cycles / (wall ns × T). This is V-05's ghz/T: a lower bound on the busy threads' clock (spawn, join and the tail add wall time without cycles), quotable only at p_share = 1.00 and T ≤ 4. The lines carry no `ghz` field, so `table.py --min-ghz` refuses them.
@@ -100,11 +100,16 @@
   - **IVF-Flat:** scanned·(4d + 4) + nlist·4d.
   - **IVF-PQ:** scanned·(m + 4) + (nlist + rerank)·4d.
   - **HNSW:** dists·4d; adjacency (about hops·2M·4 B) is left out.
-- **Sustained** (`secs` given). For each cell and T: sleep 120 s (V-12: enough after 300 s of load), then `secs` of 5 s windows. Each window is one `parallel` call with a deadline and prints `t`, `queries`, `qps`, `gb_per_s`, `ghz_per_thread` and `p_share`. These lines start with `sustained` and have no comma lists, so `table.py` skips them.
+- **Sustained** (`secs` given). For each cell and T: sleep 120 s (V-12: enough after 300 s of load), then `secs` of 5 s windows. Each window is one `parallel` call with a deadline.
+  - **Line format.** Each window prints V-12's stream format, `t=… kernel=<cell> queries=… qps=… gb_per_s=… ghz=… p_share=…`, so `scripts/v12-stream-minutes.py` gives per-minute medians of GHz and GB/s for each cell.
+  - **`kernel`** is the cell's label (with threads and recall) as one token: spaces become `/` and `=` becomes `:`.
+  - **`ghz`** is per busy thread, like `ghz_per_thread` in burst lines; at T = 1 it matches V-12's stream `ghz`.
+  - **QPS.** That script does not print QPS. Within a cell, GB/s = QPS × a fixed bytes per query, so the GB/s medians scale to QPS by the ratio `qps` / `gb_per_s` on any of the cell's window lines.
+  - The lines have no comma lists, so `table.py` skips them.
 
 ## HNSW neighbour prefetch (V-10)
 - **What.** With `Hnsw::prefetch` on (default off), each expanded node is handled in two steps. This covers every greedy step on the upper layers and every layer-0 pop.
   - First, `prefetch_rows` issues `PRFM PLDL1KEEP` for each 128-byte line of each neighbour's row, visited or not.
   - Then the unchanged V-09 loop scores them. With prefetch off, the only added work is one flag test per hop. Builds never prefetch: `new` starts with it off.
 - **Stable Rust.** `core::arch::aarch64::_prefetch` is unstable on rustc 1.91 (E0658, feature `stdarch_aarch64_prefetch`), so the prefetch is stable inline `asm!` (`results/V-10/prefetch_evidence.txt`). Lines are 128 B (`sysctl hw.cachelinesize`). Addresses start at the line holding the row's first byte, so rows that are not aligned are covered too.
-- **Checks.** `prefetch_changes_neither_results_nor_work` requires equal ids, hops and distances. The disassembly shows PRFM in `greedy`, `search` and `insert` (`search_layer` inlined), with a stride of 0x80.
+- **Checks.** `prefetch_changes_neither_results_nor_work` requires a prefetching `clone()` to return the same ids, hops and distances as the original. The two are searched in turn on one thread's visited marks. The disassembly shows PRFM, with a stride of 0x80, in `greedy`, `search` and `insert` (where `search_layer` is inlined). It also appears in an out-of-line `prefetch_rows`, which only `mean_stats` (the untimed label stats) calls.

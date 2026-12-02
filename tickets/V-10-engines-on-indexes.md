@@ -68,3 +68,30 @@ Every M2 number so far is one query on one thread, in a short burst. How many qu
     3. Sustained: T per index, prefetch on only or both, how many processes, and whether to keep the built-in 120 s rest.
     4. `table.py`: these lines have no `ghz` field, so `--min-ghz` refuses them. Filtering T = 1 burst cells would need a change, and the sustained lines need a summary script.
     5. Merge with v15-wip's `hnsw.rs`: the `visited` field is gone, so `derive(Clone)` still applies. `mean_stats` can replace the binary's two `mean` passes.
+- **Architect decisions (2026-12-02):**
+  1. **nq 1000 for every index**, Flat included: the idle tail is under 1% at 8 threads, consistent with other tickets.
+  2. **`bench.sh` × 5 per index**, plus top-ups for marker failures, as in V-09.
+  3. **Sustained:** one process per index at 4 threads, HNSW with prefetch on only, 120 s of windows after the built-in 120 s rest. Window lines must parse with `scripts/v12-stream-minutes.py` after a small format change; otherwise add the smallest summary script.
+  4. **Filtering (V-05 policy):** multi-thread cells are reported unfiltered (QPS + p_share) and never with `--min-ghz`. T = 1 cells are compared in cycles with `--min-pshare 0.99`. `table.py` must aggregate the lines without `--min-ghz`; any missing field goes on the line, not into a special case in `table.py`.
+  5. **Merge `main` now** (V-15 phase 2: `derive(Clone)`, `Hnsw::mean_stats`), keep `Clone` working with the thread-local visited set, use `mean_stats` in the binary, and re-run the tests.
+- 2026-12-02 (implementer, after the decisions):
+  - **Merge.** `main` merged into `v10-wip`; the only conflict was the end of `src/NOTES.md`, kept as main's V-15 text and then the V-10 sections. `derive(Clone)` works because the visited set is no longer a field.
+    - `prefetch_changes_neither_results_nor_work` now compares a prefetching `clone()` with the original, searched in turn on one thread's visited marks.
+    - The binary uses `Hnsw::mean_stats` and `bench::mean_recall`.
+  - **Sustained format** (decision 3). Each window line now reads `t=… kernel=<cell> queries=… qps=… gb_per_s=… ghz=… p_share=…`.
+    - `kernel` is the cell label as one token; `ghz` is per busy thread.
+    - `scripts/v12-stream-minutes.py` parses it unchanged. `results/V-10/smoke-sustained-flat-n100000.txt` was re-run in this format (NOT REPRESENTATIVE, E-cores), and the script's output is in `results/V-10/smoke-sustained-minutes.txt`.
+    - The script prints GHz and GB/s but not QPS. Within a cell, QPS = GB/s × (`qps` / `gb_per_s` on any of its window lines), because bytes per query are fixed.
+    - With `secs`, HNSW runs prefetch-on cells only.
+  - **`table.py` check** (decision 4). Unchanged, it aggregates the burst lines (`qps`, `gb_per_s`, `ghz_per_thread`, `p_share`, `cycles_per_query`); `--min-pshare 0.99` filters by rep. No field was missing.
+    - These lines carry no `ghz` field, so `--min-ghz` cannot be applied by mistake.
+    - `--min-pshare` counts dropped reps over the whole file. To count T = 1 drops only, pass the marker lines plus the `threads=1` lines.
+  - **Tests** after the merge: 30/30 lib plus 1/1 in `buffered`; build and clippy are clean (`results/V-10/tests.txt`, `build_clippy.txt`).
+  - **Planned commands** (for the architect to run):
+    - Burst: `scripts/bench.sh results/V-10 n1000000-<index>-1 5 /usr/bin/time -l target/release/throughput sift 1000000 1000 <index> 1,2,4,8`
+    - Sustained: `scripts/bench.sh results/V-10 sustained-<index>-1 1 /usr/bin/time -l target/release/throughput sift 1000000 1000 <index> 4 120`
+  - **Revised 1M estimate under these decisions, NOT VERIFIED** (same basis as above):
+    - **Flat at nq 1000** takes ~4 min per process. Its T = 1 cell streams 64 s single-threaded, which crosses V-12's 20–40 s clock drop, so its ns are not burst. T = 1 is compared in cycles anyway.
+    - **Burst:** one set ≈ 20–21 min, so × 5 ≈ 1.7 h.
+    - **Sustained:** flat ~4.5 min, ivf ~11.5, ivfpq ~9.5, hnsw ~18 (build plus 2 cells), ≈ 44 min.
+    - **Total** ≈ 2.4 h plus top-ups. Peak RSS is unchanged: at most ~1.4 GB (IVF-Flat).

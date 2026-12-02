@@ -373,17 +373,16 @@ mod tests {
 
     #[test]
     fn prefetch_changes_neither_results_nor_work() {
-        // Prefetch only issues loads, so ids, hops and distances must match exactly. n = 3000 has upper layers
-        // (greedy steps), and d = 100 gives rows that are not 128-byte aligned.
+        // A prefetching clone, searched in turn on one thread's visited marks, must match ids, hops and distances.
+        // n = 3000 has upper layers (greedy steps); d = 100 gives rows that are not 128-byte aligned.
         let base = synthetic(3000, 100, 4);
-        let mut g = Hnsw::build(&base, 8, 64, 9, l2sq_neon);
+        let g = Hnsw::build(&base, 8, 64, 9, l2sq_neon);
+        let mut p = g.clone();
+        p.prefetch = true;
         for qs in 0..10 {
             let q = synthetic(1, 100, 300 + qs).data;
             for (k, ef) in [(1, 10), (10, 40), (100, 200)] {
-                g.prefetch = false;
-                let (ids, st) = g.search(&base, &q, k, ef);
-                g.prefetch = true;
-                let (pids, pst) = g.search(&base, &q, k, ef);
+                let ((ids, st), (pids, pst)) = (g.search(&base, &q, k, ef), p.search(&base, &q, k, ef));
                 assert_eq!((pids, pst.hops, pst.dists), (ids, st.hops, st.dists), "k={k} ef={ef}");
             }
         }

@@ -1,6 +1,6 @@
 //! V-10: queries per second of one index at its 1M configs for recall 0.95 and 0.99, shared read-only by T threads.
 //! Usage: throughput sift <n> <nq> <flat|ivf|ivfpq|hnsw> <threads>[,<threads>..] [secs]; secs: sustained 5 s windows.
-use nanovec::bench::{counter_fields, end, join, parallel, recall_at_k, reps, start, Counters, Rung};
+use nanovec::bench::{counter_fields, end, join, mean_recall, parallel, reps, start, Counters, Rung};
 use nanovec::exec::vectorized;
 use nanovec::hnsw::Hnsw;
 use nanovec::ivf::Ivf;
@@ -29,16 +29,17 @@ fn burst(at: &str, t: usize, nq: usize, bytes: f64, work: &(impl Fn(usize) + Syn
     println!("{at} passes={passes} qps={} gb_per_s={} ghz_per_thread={} {counters}", join(&qps), join(&gbs), join(&ghz));
 }
 
-/// After REST, `secs` of 5 s windows at `t` threads; prints QPS, GB/s, per-thread GHz and p_share per window.
+/// After REST, `secs` of 5 s windows at `t` threads; one line per window in V-12's stream format, so
+/// `scripts/v12-stream-minutes.py` reads it (`kernel` = this cell, `ghz` = per-thread GHz).
 fn sustained(at: &str, t: usize, secs: u64, bytes: f64, work: &(impl Fn(usize) + Sync)) {
     std::thread::sleep(REST);
-    let t0 = Instant::now();
+    let (t0, cell) = (Instant::now(), at.replace(' ', "/").replace('=', ":"));
     while t0.elapsed().as_secs() < secs {
         let (before, start) = (Counters::now(), Instant::now());
         let done = parallel(t, usize::MAX, Some(start + WINDOW), work);
         let (c, s) = (Counters::now().since(before), start.elapsed().as_secs_f64());
         println!(
-            "sustained {at} t={:.1} queries={done} qps={:.1} gb_per_s={:.2} ghz_per_thread={:.3} p_share={:.3}",
+            "t={:.1} kernel={cell} queries={done} qps={:.1} gb_per_s={:.2} ghz={:.3} p_share={:.3}",
             t0.elapsed().as_secs_f64(),
             done as f64 / s,
             done as f64 * bytes / s / 1e9,
@@ -51,8 +52,7 @@ fn sustained(at: &str, t: usize, secs: u64, bytes: f64, work: &(impl Fn(usize) +
 /// Recall over all queries, then burst runs (sustained with `secs`) at each thread count in `ts`, query i on row
 /// i mod nq. `bytes` is the index data one query reads, for GB/s.
 fn cell(r: &Rung, ts: &[usize], secs: Option<u64>, label: &str, bytes: f64, search: impl Fn(&[f32]) -> Vec<u32> + Sync) {
-    let (qs, nq) = (&r.queries, r.queries.n());
-    let recall = (0..nq).map(|q| recall_at_k(&r.base, qs.row(q), &search(qs.row(q)), r.gt.row(q), K)).sum::<f64>() / nq as f64;
+    let (qs, nq, recall) = (&r.queries, r.queries.n(), mean_recall(r, K, &search));
     let work = |i: usize| {
         black_box(search(black_box(qs.row(i % nq))));
     };
@@ -107,10 +107,11 @@ fn main() -> std::io::Result<()> {
             let t = Instant::now();
             let mut g = Hnsw::build(b, 32, 200, 7, l2sq_neon); // V-09's M = 32, efConstruction 200
             println!("build hnsw m=32 ef_construction=200 build_s={:.2} adjacency_bytes={}", t.elapsed().as_secs_f64(), g.bytes());
+            let prefetches: &[bool] = if secs.is_some() { &[true] } else { &[false, true] }; // sustained: on only (architect)
             for ef in [40, 80] {
-                for prefetch in [false, true] {
+                for &prefetch in prefetches {
                     g.prefetch = prefetch;
-                    let (hops, dists) = (mean(&|q| g.search(b, q, K, ef).1.hops as f64), mean(&|q| g.search(b, q, K, ef).1.dists as f64));
+                    let (hops, dists) = g.mean_stats(b, qs, K, ef, |_| true);
                     let label = format!("hnsw neon m=32 ef={ef} prefetch={} hops_per_query={hops:.1} dists_per_query={dists:.1}", prefetch as u8);
                     cell(&r, &ts, secs, &label, dists * row, |q| g.search(b, q, K, ef).0);
                 }

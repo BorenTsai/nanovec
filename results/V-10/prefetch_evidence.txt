@@ -1,4 +1,4 @@
-# V-10 prefetch evidence, 2026-12-02 17:03, release build of the V-10 diff as committed. Not timing data.
+# V-10 prefetch evidence, 2026-12-02 17:15, release build at 4342fcf (merge of main) + the follow-up commit's diff. Not timing data.
 
 ## 1. Toolchain
 $ rustc --version
@@ -26,29 +26,30 @@ hw.perflevel0.l2cachesize: 16777216
 
 ## 4. PRFM sites in the release binary (stable inline asm), by enclosing function
 $ objdump -d --no-show-raw-insn target/release/throughput | awk '/^[0-9a-f]+ <.*>:$/ {fn=$0} /prfm/ {print fn " :: " $0}'
-0000000100021cd4 <__ZN7nanovec4hnsw4Hnsw6greedy17h6a6046c7d14249f4E>: :: 100021e38:     	prfm	pldl1keep, [x8]
-0000000100021fe0 <__ZN7nanovec4hnsw4Hnsw6insert17h44f2dd6165f34aabE>: :: 100022600:     	prfm	pldl1keep, [x11]
-000000010002348c <__ZN7nanovec4hnsw4Hnsw6search17he585378fa71447cfE>: :: 100023994:     	prfm	pldl1keep, [x10]
+0000000100021d68 <__ZN7nanovec4hnsw4Hnsw13prefetch_rows17h07d03f38d8dc0ec0E>: :: 100021dd4:     	prfm	pldl1keep, [x12]
+00000001000221a4 <__ZN7nanovec4hnsw4Hnsw6greedy17h6a6046c7d14249f4E>: :: 100022308:     	prfm	pldl1keep, [x8]
+00000001000224b0 <__ZN7nanovec4hnsw4Hnsw6insert17h44f2dd6165f34aabE>: :: 100022ad0:     	prfm	pldl1keep, [x11]
+000000010002395c <__ZN7nanovec4hnsw4Hnsw6search17he585378fa71447cfE>: :: 100023e64:     	prfm	pldl1keep, [x10]
 
 ## 5. The pre-pass inside Hnsw::search (layer 0; search_layer inlined): per neighbour, load its id, bounds-check the row,
 ##    align its address down to 128 B, then one prfm per 128-byte line (add #0x80); the distance loop follows
 $ objdump -d --no-show-raw-insn target/release/throughput | awk '/^[0-9a-f]+ <.*Hnsw6search.*>:$/ {p=1} p && /^$/ {p=0} p' | grep -B14 -A4 prfm
-10002395c:     	add	x1, x25, x0
-100023960:     	cmp	x1, x0
-100023964:     	ccmp	x1, x24, #0x2, hs
-100023968:     	b.hi	0x100023d38 <__ZN7nanovec4hnsw4Hnsw6search17he585378fa71447cfE+0x8ac>
-10002396c:     	add	x11, x23, x0, lsl #2
-100023970:     	and	x10, x11, #0xffffffffffffff80
-100023974:     	add	x11, x11, x25, lsl #2
-100023978:     	subs	x11, x11, x10
-10002397c:     	csel	x11, xzr, x11, lo
-100023980:     	lsr	x12, x11, #7
-100023984:     	tst	x11, #0x7c
-100023988:     	cinc	x11, x12, ne
-10002398c:     	cbz	x11, 0x10002394c <__ZN7nanovec4hnsw4Hnsw6search17he585378fa71447cfE+0x4c0>
-100023990:     	neg	x11, x11
-100023994:     	prfm	pldl1keep, [x10]
-100023998:     	add	x10, x10, #0x80
-10002399c:     	adds	x11, x11, #0x1
-1000239a0:     	b.lo	0x100023994 <__ZN7nanovec4hnsw4Hnsw6search17he585378fa71447cfE+0x508>
-1000239a4:     	b	0x10002394c <__ZN7nanovec4hnsw4Hnsw6search17he585378fa71447cfE+0x4c0>
+100023e2c:     	add	x1, x25, x0
+100023e30:     	cmp	x1, x0
+100023e34:     	ccmp	x1, x24, #0x2, hs
+100023e38:     	b.hi	0x100024208 <__ZN7nanovec4hnsw4Hnsw6search17he585378fa71447cfE+0x8ac>
+100023e3c:     	add	x11, x23, x0, lsl #2
+100023e40:     	and	x10, x11, #0xffffffffffffff80
+100023e44:     	add	x11, x11, x25, lsl #2
+100023e48:     	subs	x11, x11, x10
+100023e4c:     	csel	x11, xzr, x11, lo
+100023e50:     	lsr	x12, x11, #7
+100023e54:     	tst	x11, #0x7c
+100023e58:     	cinc	x11, x12, ne
+100023e5c:     	cbz	x11, 0x100023e1c <__ZN7nanovec4hnsw4Hnsw6search17he585378fa71447cfE+0x4c0>
+100023e60:     	neg	x11, x11
+100023e64:     	prfm	pldl1keep, [x10]
+100023e68:     	add	x10, x10, #0x80
+100023e6c:     	adds	x11, x11, #0x1
+100023e70:     	b.lo	0x100023e64 <__ZN7nanovec4hnsw4Hnsw6search17he585378fa71447cfE+0x508>
+100023e74:     	b	0x100023e1c <__ZN7nanovec4hnsw4Hnsw6search17he585378fa71447cfE+0x4c0>
