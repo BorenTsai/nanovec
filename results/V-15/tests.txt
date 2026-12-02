@@ -1,0 +1,111 @@
+$ git rev-parse HEAD
+46b1caa43266e676497005c488f0801f2b5fd43d
+$ cargo build --release
+   Compiling nanovec v0.1.0 (/Users/user/Projects/dbs/nanovec-v15)
+    Finished `release` profile [optimized] target(s) in 2.07s
+$ cargo clippy --all-targets
+    Checking nanovec v0.1.0 (/Users/user/Projects/dbs/nanovec-v15)
+    Finished `dev` profile [unoptimized + debuginfo] target(s) in 0.29s
+$ cargo test --release
+   Compiling nanovec v0.1.0 (/Users/user/Projects/dbs/nanovec-v15)
+    Finished `release` profile [optimized] target(s) in 2.07s
+     Running unittests src/lib.rs (target/release/deps/nanovec-4aaf6252e1e35a8a)
+
+running 28 tests
+test bench::tests::recall_counts_exact_ties_only_and_ids_once ... ok
+test bench::tests::recall_counts_overlap_ignoring_order ... ok
+test data::tests::topk_on_hand_made_points ... ok
+test data::tests::empty_base_or_zero_k_gives_empty_results ... ok
+test access::tests::dependent_walk_matches_a_plain_reference_loop ... ok
+test data::tests::synthetic_is_deterministic_and_ground_truth_is_exact ... ok
+test exec::push::tests::wrong_query_length_panics - should panic ... ok
+test exec::vectorized::tests::wrong_query_length_panics - should panic ... ok
+test data::tests::ivecs_roundtrip_and_rejects_truncation ... ok
+test exec::volcano::tests::flat_matches_brute_force ... ok
+test bench::tests::counters_are_monotonic_and_p_share_is_a_fraction ... ok
+test access::tests::contiguous_and_random_sum_exactly_the_same ... ok
+test ivf::tests::inserts_and_tombstones_match_brute_force_over_the_live_set ... ok
+test ivf::tests::kmeans_recovers_hand_made_clusters ... ok
+test ivf::tests::all_lists_probed_equals_brute_force ... ok
+test kernels::tests::all_versions_agree ... ok
+test kernels::tests::exact_on_small_integers ... ok
+test exec::push::tests::flat_matches_brute_force_at_any_chunk_size ... ok
+test exec::vectorized::tests::flat_matches_brute_force_at_any_batch_size ... ok
+test pq::tests::one_dim_subspaces_on_small_integers_are_exact ... ok
+test pq::tests::inserted_codes_are_found_and_tombstones_never_returned ... ok
+test hnsw::tests::inserts_after_build_and_tombstones_match_brute_force_over_the_live_set ... ok
+test pq::tests::rerank_with_every_candidate_equals_brute_force ... ok
+test hnsw::tests::ef_at_least_n_equals_brute_force ... ok
+test pq::tests::adc_search_matches_an_independent_per_list_reference ... ok
+test pq::tests::adc_equals_exact_distance_to_the_decoded_vector ... ok
+test exec::morsel::tests::parallel_matches_brute_force_with_ties ... ok
+test hnsw::tests::degrees_are_capped_and_layer0_is_connected ... ok
+
+test result: ok. 28 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.16s
+
+     Running unittests src/bin/access.rs (target/release/deps/access-21b2eb47a7793682)
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+     Running unittests src/bin/clock.rs (target/release/deps/clock-a8c811c2d183f0c3)
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+     Running unittests src/bin/engines.rs (target/release/deps/engines-8dfab7908136e279)
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+     Running unittests src/bin/fresh.rs (target/release/deps/fresh-cfc647929ed5a857)
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+     Running unittests src/bin/gt.rs (target/release/deps/gt-74443dc216aa8d8a)
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+     Running unittests src/bin/hnsw.rs (target/release/deps/hnsw-78b2ce7c9050429a)
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+     Running unittests src/bin/ivf.rs (target/release/deps/ivf-4a68960be034fa68)
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+     Running unittests src/bin/kernels.rs (target/release/deps/kernels-b043242a7533d6ba)
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+     Running unittests src/bin/pq.rs (target/release/deps/pq-3983bcdce2eabd34)
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+     Running unittests src/bin/stream.rs (target/release/deps/stream-d10680a8dd1b5915)
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+   Doc-tests nanovec
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+

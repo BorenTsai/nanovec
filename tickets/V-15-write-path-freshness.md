@@ -75,3 +75,21 @@ Ways it could be wrong, each worth a finding:
   - `pick` must not fall back silently. If no setting reaches recall 0.95, the label says so (e.g. `target_missed`), and the Answer reports the fixed setting actually used.
   - Rebuild check: proceed as planned (main built in a separate `--target-dir`); identical ids are the acceptance bar, including the chunked `Ivf::search`.
   - Re-run and save test and clippy output (`results/V-15/tests.txt`) before the ticket closes.
+- 2026-12-02 (implementer, on AC, plain runs that are **not** gated; all timing NOT REPRESENTATIVE):
+  - Merged main (2072e45). `pick` now labels a miss as `<setting>_target_missed`. `fresh` prints a `lists` line with min/median/max list lengths for IVF and IVF-PQ. `results/V-15/tests.txt`: build and clippy have no warnings, and tests pass 28/28 at 46b1caa.
+  - **Rebuild check PASS.** `results/V-15/rebuild_check.txt`, from `scripts/v15-rebuild-check.sh`. That script builds `scripts/v15_rebuild_ids.rs` (the binaries print recall only, not ids) in scratch clones of main 2072e45 and v15-wip. SIFT 10K, 100 queries, 23 configs (IVF nlist 25/100/400 × 3 nprobe; IVF-PQ m 8/16 × 4 nprobe/re-rank; HNSW M 8/16 × ef 10/80/640): all 2,300 id lists are byte-identical, the chunked `Ivf::search` included.
+  - **100K runs.** `results/V-15/fresh_100000_{random,drift}.txt`; recall pivot in `results/V-15/recall_100000.txt`. Peak RSS is 237 MB (random) and 206 MB (drift). The fixed settings all reached 0.95, with no `target_missed`: IVF nprobe 16, IVF-PQ nprobe 16 re-rank 40, HNSW ef 20.
+    | order | build 50K | +50% (100K) | delete 50% (75K) |
+    |---|---|---|---|
+    | random: ivf / ivfpq / hnsw | 0.979 / 0.950 / 0.956 | 0.981 / 0.935 / 0.940 | 0.979 / 0.935 / 0.956 |
+    | drift: ivf / ivfpq / hnsw | same | 0.981 / 0.935 / 0.946 | 0.979 / 0.935 / 0.958 |
+
+    Flat is 1.000 throughout.
+  - **List skew** (min/median/max): 3/153/449 at build, 7/293/1262 at 100K in both orders, since it's the same final set. Under drift the max stays 449 through +10%, then reaches 509, 636, 983 and 1262. Random goes 626, 802, 941, 1104, 1262.
+  - **Bytes.** IVF goes from 26.0 MB to 51.8 MB, IVF-PQ from 1.30 MB to 2.30 MB. HNSW stays at 15.4 MB, because `new(n)` allocates every node up front. Tombstones free nothing.
+  - **What the recall data already says** (100 queries, so a gap of about 0.01 is within noise):
+    - IVF random: within 0.01. Consistent with the prediction.
+    - IVF drift: no drop at all (0.979 → 0.981), against a predicted drop of ≥ 0.05. This matches the listed failure mode: this drift stream doesn't move IVF recall, though the lists do skew mid-stream.
+    - HNSW +50%: −0.016 (random) and −0.010 (drift) at a fixed ef = 20, at or just past the 0.01 bound. The confound is that n doubled at a fixed ef. For comparison, V-09's full 100K build reaches 0.926 at M = 16, ef = 20 (`results/V-09/n100000-1_run1.txt`, but with 1,000 queries).
+    - HNSW 50% tombstoned: recall at fixed ef doesn't drop (0.940 → 0.956), so the recall half of that prediction missed at 100K. The query-cycles half needs gated runs.
+    - IVF-PQ drifts −0.015 under inserts in both orders.

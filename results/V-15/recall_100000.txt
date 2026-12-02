@@ -1,0 +1,21 @@
+$ scripts/v15-recall-table.sh random:results/V-15/fresh_100000_random.txt drift:results/V-15/fresh_100000_drift.txt
+# recall@10 vs live-set ground truth, 100 queries; settings fixed at build: ivf nprobe=16, ivfpq nprobe=16 rerank=40, hnsw ef=20
+order phase live flat ivf ivfpq hnsw
+random build 50000 1.000 0.979 0.950 0.956
+random insert1 60000 1.000 0.979 0.949 0.961
+random insert2 70000 1.000 0.983 0.945 0.948
+random insert3 80000 1.000 0.980 0.939 0.942
+random insert4 90000 1.000 0.980 0.934 0.938
+random insert5 100000 1.000 0.981 0.935 0.940
+random delete10 95000 1.000 0.980 0.935 0.946
+random delete30 85000 1.000 0.984 0.938 0.952
+random delete50 75000 1.000 0.979 0.935 0.956
+drift build 50000 1.000 0.979 0.950 0.956
+drift insert1 60000 1.000 0.979 0.942 0.949
+drift insert2 70000 1.000 0.981 0.943 0.959
+drift insert3 80000 1.000 0.982 0.934 0.944
+drift insert4 90000 1.000 0.981 0.931 0.942
+drift insert5 100000 1.000 0.981 0.935 0.946
+drift delete10 95000 1.000 0.980 0.935 0.953
+drift delete30 85000 1.000 0.984 0.938 0.954
+drift delete50 75000 1.000 0.979 0.935 0.958
