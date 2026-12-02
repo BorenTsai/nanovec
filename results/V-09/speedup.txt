@@ -1,0 +1,10 @@
+$ python3 -I scripts/v07-speedup.py 10000 results/V-09/table_10000_cycles.txt
+n=10000 flat cycles/query=0.35M
+recall>=0.9: hnsw neon m=16 ef=10 hops_per_query=17.1 dists_per_query=289.1 recall=0.9186 touched=289 cycles/query=0.022M vs_flat=15.8x
+recall>=0.95: hnsw neon m=32 ef=10 hops_per_query=16.3 dists_per_query=430.3 recall=0.9656 touched=430 cycles/query=0.032M vs_flat=11.0x
+recall>=0.99: hnsw neon m=32 ef=20 hops_per_query=25.9 dists_per_query=606.0 recall=0.9926 touched=606 cycles/query=0.052M vs_flat=6.8x
+$ python3 -I scripts/v07-speedup.py 100000 results/V-09/table_100000_cycles.txt
+n=100000 flat cycles/query=3.60M
+recall>=0.9: hnsw neon m=32 ef=10 hops_per_query=18.5 dists_per_query=607.2 recall=0.9108 touched=607 cycles/query=0.108M vs_flat=33.2x
+recall>=0.95: hnsw neon m=32 ef=20 hops_per_query=27.9 dists_per_query=866.8 recall=0.9702 touched=867 cycles/query=0.174M vs_flat=20.6x
+recall>=0.99: hnsw neon m=32 ef=40 hops_per_query=47.5 dists_per_query=1316.7 recall=0.9934 touched=1317 cycles/query=0.289M vs_flat=12.4x

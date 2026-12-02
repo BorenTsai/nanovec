@@ -71,3 +71,33 @@ How fast is a graph index in RAM, and what does its access pattern look like? Th
     - × 5 gated processes ≈ 1.2–1.75 h, now under the ~2 h budget but close. Measure the 100K build first.
 - 2026-12-01 (gated 10K and 100K, AC, `lowpowermode 0`): kept 8/8 at both. Peak RSS 18.7 MB (10K), 102–114 MB (100K). 100K build: 10.1–10.6 / 15.2–17.5 / 25.0–30.1 s (M = 8 / 16 / 32), ~19× the 10K builds (n log n alone predicts 12.5×). Tables and summaries in `results/V-09/`.
 - **User decision (2026-12-01): 1M with all three M, 5 processes** (projection 2.7–4 h for 8 was over budget). Run as `scripts/bench.sh results/V-09 n1000000-1 5 /usr/bin/time -l target/release/hnsw sift 1000000 1000`; any marker failures are rerun as `n1000000-2` for the shortfall.
+
+## Answer, part 1: 10K and 100K (2026-12-01; 1M pending)
+Evidence: `results/V-09/{summary,speedup}.txt` and `table_<n>{,_cycles}.txt`, 8/8 runs kept at both rungs. Cycles unless marked burst. `speedup.txt` comes from `scripts/v07-speedup.py`, which now also reads HNSW rows (cycles per query = cycles per distance × distances); V-07 and V-08 output unchanged.
+
+**Against Flat and IVF-Flat (V-07), speedup vs Flat in cycles per query:**
+
+| recall | 10K HNSW | 10K IVF-Flat | 100K HNSW | 100K IVF-Flat |
+|---|---|---|---|---|
+| ≥ 0.90 | 15.8× | 9.1× | 33.2× | 19.5× |
+| ≥ 0.95 | 11.0× | 6.1× | 20.6× | 19.5× |
+| ≥ 0.99 | 6.8× | 4.8× | 12.4× | 8.4× |
+
+Every best HNSW cell is M = 32 except 10K at ≥ 0.90 (M = 16). At 100K, ≥ 0.95 is nearly a tie: HNSW 0.174M cycles (recall 0.970) vs IVF-Flat 0.190M (0.951). In burst QPS at 100K: HNSW M = 32, ef = 40 gives recall 0.993 at 11,755 QPS, p99 122 µs; IVF-Flat nlist = 316, nprobe = 32 gives 0.991 at 7,112 QPS, p99 186 µs.
+
+**Why: far fewer distances, each far dearer.** At 100K HNSW computes 607–1,317 distances per query for those cells against IVF-Flat's 4,207–11,292 touched vectors (7–9× fewer), at 179–220 cycles each against IVF-Flat's ~41–47 (4–5× dearer).
+
+**Cost per distance on V-14's scale (100K, NEON):** contiguous 36–38 cycles, random-independent 271–291, dependent 400.
+- HNSW costs 179–321 cycles per distance, rising with ef at every M: 179–200 at ef = 10, 285–321 at ef = 640. The cheap end sits **below V-14's random-independent cell**, even though HNSW's cost also includes heap and visited-set work. Some reads must be hitting cache. That fits the open worry that upper layers and frequently visited nodes stay cached. No cache counters were read, so which nodes hit is **NOT VERIFIED**.
+- The architect's prediction (near random-independent at M ≥ 16) held for ef ≥ 160 (M = 16: 258–298; M = 32: 250–294) and missed low for small ef.
+- At 10K (5 MB base, cache-resident) it is 74–200 cycles, around V-14's in-cache dependent control (109 at 100K).
+- In burst ns at 100K: 52.6–95.3 ns per distance, 5–10× V-01's NEON d = 128 streaming cost (10.0 ns) and 7–12× its L1 cost (7.95 ns).
+
+**Chain length vs ef:** hops = ef + 5 to 14 at every M and both n (e.g. M = 16, 100K: 21 hops at ef = 10, 649 at ef = 640). The chain is set by ef, not by n or M. M changes the distances per hop instead: at 100K, ef = 40, there are 9.5 / 17 / 28 distances per hop for M = 8 / 16 / 32, below 2M because visited nodes are skipped.
+
+**Control (ef ≥ n, 10K):** recall 1.0 with 10,059–10,098 distances (≤ n + upper-layer work, as tested). It costs 467–603 cycles per distance, 13–17× Flat's 35: a full scan through the graph costs far more than the plain scan, and the gap grows with M.
+
+**Build and memory:**
+- Single-thread build, sustained and ungated: 10K 0.57 / 0.78 / 1.40 s; 100K 10.1–10.6 / 15.2–17.5 / 25.0–30.1 s (M = 8 / 16 / 32). That is 18–21× from 10K to 100K, more than n log n alone (12.5×).
+- Adjacency: 0.95 / 1.50 / 2.78 MB at 10K and 9.5 / 15.4 / 27.8 MB at 100K, against 5.1 / 51.2 MB of base vectors (19–54%).
+- Peak RSS 18.7 MB at 10K, 102–114 MB at 100K. Unlike IVF-Flat, HNSW keeps no second copy of the base.

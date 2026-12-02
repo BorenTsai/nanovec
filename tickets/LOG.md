@@ -84,3 +84,5 @@
 - 2026-12-01 V-08: correctness PASS, simplicity PASS (second round); done.
 - 2026-12-01 V-09: 10K gated kept 8/8, peak RSS ~18.7 MB; 100K gated started.
 - 2026-12-01 V-09: 100K gated kept 8/8; user chose 1M with all M × 5 processes; started.
+- 2026-12-01 V-09: 1M blocked, machine on battery.
+- 2026-12-01 V-09: Answer part 1 (10K, 100K) written; 1M pending AC power.
