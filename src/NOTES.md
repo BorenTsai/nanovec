@@ -51,6 +51,7 @@
 - **Live ground truth.** `data::topk_among(base, live_ids, q, k)` gives the exact top-k over the live set, ordered by (distance, id).
 - **`src/bin/fresh.rs`**, run as `fresh sift <n> <nq> <random|drift>`:
   - **Build** Flat (`Ivf` at nlist 1), IVF-Flat (nlist = √n), IVF-PQ (m 16, re-rank 40) and HNSW (M 16, efC 200) on half the rung.
+    - Flat is skipped above 100K (user decision, phase 2): it is a known linear control and would cost ~0.5 GB and minutes per 1M process.
     - `random`: build on the first half, and stream the second half shuffled (seed 13).
     - `drift`: reorder every row by distance to [1000]^d, build on the nearest half, and stream the rest outward.
   - **Settings.** Fixed at build: the smallest nprobe / ef reaching recall 0.95 on the build-time live set. A miss is labelled `_target_missed`.
@@ -63,3 +64,14 @@
     - IVF-PQ: `scanned_per_query` (rows iterated) and `scored_per_query` (live rows ADC-scored); touched = scored + nlist + table entries.
     - HNSW: `hops_per_query` and `dists_per_query`.
   - **`control rebuild`** runs after insert5 and after delete50. It rebuilds IVF and IVF-PQ (centroids retrained) and HNSW on the live set, with HNSW inserted in a seeded shuffle (seed 19), since an insert-order rebuild equals the incremental graph by construction. Result ids are mapped back to rung ids.
+    - One `control rebuild build_s` line gives each index's rebuild wall time (one-shot), the price a periodic rebuild pays to remove the per-query tax.
+- **`src/bin/buffered.rs`**, run as `buffered sift <n> <nq>`, HNSW only (M 16, efC 200, ef 40):
+  - Builds on the first half and takes fresh's random stream (seed 13). At B = 1, 2, 5 and 10% of n (nested; rows added incrementally) it measures two variants in one process.
+  - **`buffered`:** the half graph plus the B rows in a Flat buffer.
+    - The buffer is an `Ivf` at nlist 1, like fresh's Flat: inserts append to its one tail, and its scan breaks ties by id.
+    - Each side returns its exact top k, and `topk_among` merges them by exact distance.
+    - touched = graph distances + B. Not counted: the buffer's one centroid distance and the ≤ 2k re-scored candidates.
+  - **`reference`:** a `clone()` of the half graph with the same B rows inserted.
+    - Clone is identical by construction and cheaper than building twice with the same seed.
+    - Each step's inserts print as `insert index=reference` (one-shot): the deferred merge cost per row.
+  - Recall is against exact ground truth on the live set (first half plus the B rows) at each B.

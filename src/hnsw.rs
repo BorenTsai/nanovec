@@ -9,6 +9,7 @@ use std::collections::BinaryHeap;
 const NONE: u32 = u32::MAX;
 
 /// One layer: node v's neighbours are `nbrs[slot[v]·cap ..][..len[slot[v]]]`; `slot[v]` = NONE if v is absent.
+#[derive(Clone)]
 struct Layer {
     cap: usize,
     slot: Vec<u32>,
@@ -36,6 +37,7 @@ pub struct Stats {
     pub dists: usize,
 }
 
+#[derive(Clone)]
 pub struct Hnsw {
     m: usize,
     /// Level of every node, drawn up front so rows can be inserted later in any order (V-15).

@@ -13,7 +13,7 @@ const EFC: usize = 200;
 const RERANK: usize = 40;
 const PQ_M: usize = 16;
 
-/// The indexes under test; `flat` is None in a control rebuild (flat is exact either way).
+/// The indexes under test; `flat` is None in a control rebuild and above 100K (flat is exact either way).
 struct Indexes {
     flat: Option<Ivf>,
     ivf: Ivf,
@@ -35,6 +35,13 @@ struct View<'a> {
     keep: &'a dyn Fn(u32) -> bool,
     map: &'a dyn Fn(u32) -> u32,
     ins: &'a dyn Fn(u32) -> bool,
+}
+
+/// Runs `f` once; returns its result and wall seconds.
+fn secs<T>(f: impl FnOnce() -> T) -> (T, f64) {
+    let t = Instant::now();
+    let x = f();
+    (x, t.elapsed().as_secs_f64())
 }
 
 /// Mean recall@K of `search` against the rung's current (live-set) ground truth; untimed.
@@ -74,7 +81,7 @@ fn skew(ivf: &Ivf) -> String {
 /// Bytes, list skew and one recall/cost line per index; first asserts (untimed) no result is a tombstone.
 fn cells(tag: &str, at: &str, r: &Rung, dead: &[bool], s: &Settings, ix: &Indexes, v: &View) {
     let (hb, hu) = (ix.hnsw.bytes(), ix.hnsw.bytes_used(v.ins));
-    let flat_b = ix.flat.as_ref().map_or(0, |f| f.bytes());
+    let flat_b = ix.flat.as_ref().map_or("-".to_string(), |f| f.bytes().to_string());
     println!("{tag} bytes {at} flat={flat_b} ivf={} ivfpq={} hnsw={hb} hnsw_bytes_used={hu}", ix.ivf.bytes(), ix.pq.bytes());
     println!("{tag} lists {at} ivf_min_median_max={} ivfpq_min_median_max={}", skew(&ix.ivf), skew(&ix.pq.ivf));
     let cell = |label: String, touched: f64, f: &dyn Fn(&[f32]) -> Vec<u32>| {
@@ -123,7 +130,8 @@ fn main() -> std::io::Result<()> {
     let half = Vecs { dim: d, data: r.base.data[..n0 * d].to_vec() };
     let t = Instant::now();
     let mut ix = Indexes {
-        flat: Some(Ivf::build(&half, 1, n0.min(64), 1, 7, l2sq_neon)),
+        // User decision (V-15 phase 2): no Flat above 100K, a known linear control (~0.5 GB, minutes per 1M process).
+        flat: (n <= 100_000).then(|| Ivf::build(&half, 1, n0.min(64), 1, 7, l2sq_neon)),
         ivf: Ivf::build(&half, nlist, (64 * nlist).min(n0), 10, 7, l2sq_neon),
         pq: IvfPq::build(&half, nlist, PQ_M, (64 * KSUB).min(n0), 10, 7, l2sq_neon),
         hnsw: Hnsw::new(n, 16, 7, l2sq_neon),
@@ -161,16 +169,17 @@ fn main() -> std::io::Result<()> {
     let control = |r: &Rung, dead: &[bool], phase: &str| {
         let live = live_ids(dead);
         let (sub, m) = (Vecs { dim: d, data: live.iter().flat_map(|&i| r.base.row(i as usize)).copied().collect() }, live.len());
-        let mut hnsw = Hnsw::new(m, 16, 7, l2sq_neon);
-        for v in sample_ids(m, m, 19) {
-            hnsw.insert(&sub, v as u32, EFC);
-        }
-        let ix = Indexes {
-            flat: None,
-            ivf: Ivf::build(&sub, nlist, (64 * nlist).min(m), 10, 7, l2sq_neon),
-            pq: IvfPq::build(&sub, nlist, PQ_M, (64 * KSUB).min(m), 10, 7, l2sq_neon),
-            hnsw,
-        };
+        let (ivf, ivf_s) = secs(|| Ivf::build(&sub, nlist, (64 * nlist).min(m), 10, 7, l2sq_neon));
+        let (pq, pq_s) = secs(|| IvfPq::build(&sub, nlist, PQ_M, (64 * KSUB).min(m), 10, 7, l2sq_neon));
+        let (hnsw, hnsw_s) = secs(|| {
+            let mut g = Hnsw::new(m, 16, 7, l2sq_neon);
+            for v in sample_ids(m, m, 19) {
+                g.insert(&sub, v as u32, EFC);
+            }
+            g
+        });
+        println!("control rebuild build_s order={order} phase={phase} live={m} ivf={ivf_s:.2} ivfpq={pq_s:.2} hnsw={hnsw_s:.2}");
+        let ix = Indexes { flat: None, ivf, pq, hnsw };
         let v = View { base: &sub, keep: &|_| true, map: &|id| live[id as usize], ins: &|_| true };
         cells("control rebuild", &at(dead, phase), r, dead, &s, &ix, &v);
     };
@@ -190,8 +199,9 @@ fn main() -> std::io::Result<()> {
             );
         };
         let b = &r.base;
-        let flat = ix.flat.as_mut().unwrap();
-        timed("flat", &mut |v| flat.insert(v, b.row(v as usize), l2sq_neon));
+        if let Some(flat) = ix.flat.as_mut() {
+            timed("flat", &mut |v| flat.insert(v, b.row(v as usize), l2sq_neon));
+        }
         timed("ivf", &mut |v| ix.ivf.insert(v, b.row(v as usize), l2sq_neon));
         timed("ivfpq", &mut |v| ix.pq.insert(v, b.row(v as usize), l2sq_neon));
         timed("hnsw", &mut |v| ix.hnsw.insert(b, v, EFC));
