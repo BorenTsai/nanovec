@@ -1,0 +1,25 @@
+$ scripts/v15-recall-table.sh random:results/V-15/fresh_100000_q1000_random.txt drift:results/V-15/fresh_100000_q1000_drift.txt
+# recall@10 vs live-set ground truth, 1000 queries; fixed settings from each file's settings line; kind=control rows are fresh rebuilds on the live set (no flat)
+order kind phase live flat ivf ivfpq hnsw hnsw_dists
+random fresh build 50000 1.000 0.951 0.953 0.984 782.4
+random fresh insert1 60000 1.000 0.954 0.952 0.983 800.1
+random fresh insert2 70000 1.000 0.955 0.946 0.977 811.9
+random fresh insert3 80000 1.000 0.957 0.944 0.977 824.0
+random fresh insert4 90000 1.000 0.961 0.940 0.977 834.1
+random fresh insert5 100000 1.000 0.961 0.940 0.977 837.8
+random control insert5 100000 - 0.957 0.943 0.976 841.7
+random fresh delete10 95000 1.000 0.961 0.940 0.979 867.5
+random fresh delete30 85000 1.000 0.960 0.942 0.982 934.7
+random fresh delete50 75000 1.000 0.958 0.946 0.984 1019.4
+random control delete50 75000 - 0.957 0.948 0.978 815.4
+drift fresh build 50000 1.000 0.989 0.950 0.983 855.1
+drift fresh insert1 60000 1.000 0.990 0.946 0.981 863.4
+drift fresh insert2 70000 1.000 0.991 0.946 0.981 862.6
+drift fresh insert3 80000 1.000 0.991 0.946 0.982 864.7
+drift fresh insert4 90000 1.000 0.991 0.942 0.980 862.9
+drift fresh insert5 100000 1.000 0.991 0.934 0.980 857.1
+drift control insert5 100000 - 0.992 0.938 0.980 857.1
+drift fresh delete10 95000 1.000 0.991 0.935 0.983 889.9
+drift fresh delete30 85000 1.000 0.990 0.940 0.985 973.0
+drift fresh delete50 75000 1.000 0.989 0.943 0.988 1091.8
+drift control delete50 75000 - 0.993 0.949 0.983 830.6

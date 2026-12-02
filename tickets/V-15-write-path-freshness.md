@@ -98,3 +98,28 @@ Ways it could be wrong, each worth a finding:
   2. **1,000 queries** in all further runs (as V-07 to V-09); 100 queries can't resolve the ±0.01 predictions.
   3. **Fresh-build controls**, only where they separate "insert penalty" from "n grew": after the last insert step, and after the 50% delete, rebuild each index (IVF and IVF-PQ with retrained centroids, HNSW) on the live set and report the same recall/cost line labelled `control rebuild`.
   4. **HNSW hops and distances per query** on every HNSW line (as in V-09). They test "dead nodes are still expanded" without a clock.
+- 2026-12-02 (implementer, after decisions 1–4; plain runs, **not gated**, all timing NOT REPRESENTATIVE):
+  - **Code** (dd0ed14):
+    - `drift` reorders the rung by distance to [1000]^d, builds on the nearest half, and streams the rest outward.
+    - `control rebuild` bytes, lists and recall lines appear after insert5 and after delete50. Each rebuilds IVF, IVF-PQ (centroids retrained) and HNSW on the live set; result ids are mapped back to rung ids.
+    - Every HNSW line carries `hops_per_query` and `dists_per_query`.
+    - `results/V-15/tests.txt` resaved: no warnings, 28/28 pass.
+  - **Runs.** `results/V-15/fresh_100000_q1000_{random,drift}.txt` (1,000 queries), pivoted in `results/V-15/recall_100000_q1000.txt`. Peak RSS is 396 MB (random) and 386 MB (drift). No `target_missed`.
+    - Random settings: ivf nprobe 16, ivfpq nprobe 64, hnsw ef 40.
+    - Drift settings: ivf nprobe 32, ivfpq nprobe 128, hnsw ef 40. 128 is the largest option, and it reached exactly 0.950.
+    - The 100-query files above stay as the measured reorder-only result.
+  - **Recall at fixed settings** (build → insert5 [control] → delete50 [control]):
+    - random: ivf .951 → .961 [.957] → .958 [.957]; ivfpq .953 → .940 [.943] → .946 [.948]; hnsw .984 → .977 [.976] → .984 [.978]
+    - drift: ivf .989 → .991 [.992] → .989 [.993]; ivfpq .950 → .934 [.938] → .943 [.949]; hnsw .983 → .980 [.980] → .988 [.983]
+  - **List skew** (min/median/max):
+    - Drift: the max list grows 348 → 542 → 775 → 1096 → 1279 → **2303**, and a retrained rebuild gives 29/291/1025.
+    - Random: 449 → 1262, and a rebuild gives 35/302/971.
+  - **HNSW distances per query** with tombstones (fresh vs control rebuild):
+    - random: 838 → 868 / 935 / **1019** at 10/30/50% deleted, against 815 for the control. That is 1.22× the insert5 count and 1.25× the control.
+    - drift: 857 → 1092, against 831 for the control (1.27× and 1.31×).
+    - Recall at fixed ef rises slightly at the same time.
+  - **What this speaks to:**
+    - **IVF, drift:** even with a true distribution shift, recall at fixed nprobe does not drop (+0.002). The skew is real: the max list is 2.2× a rebuild's. So under this drift the IVF cost lands in rows scanned (latency), not recall. The prediction of a ≥ 0.05 drop missed. The cost side needs scanned-per-query counts and the gated p99.
+    - **Insert penalty against rebuild:** every gap is ≤ 0.006 in both orders. The +50% recall changes match the controls, so they come from n growing at fixed settings, not from the write path.
+    - **HNSW, 50% tombstoned:** recall does not drop. Distances per query rise 1.22–1.31×, under the 1.5× predicted for cycles. Cycles are NOT VERIFIED until the gated runs.
+    - **HNSW drift insert5 control is identical by construction:** the drift stream inserts rows in rung order, so incremental build = `Hnsw::build` with the same seed. Only the random order tests the HNSW insert path.
