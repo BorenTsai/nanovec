@@ -88,3 +88,5 @@
 - 2026-12-01 V-09: Answer part 1 (10K, 100K) written; 1M pending AC power.
 - 2026-12-01 V-09: part 1 correctness review FAIL (wrong V-07 table, cache claim too strong, chain floor by construction, single-run values); revised.
 - 2026-12-01 V-09: Answer part 1 correctness re-review PASS. 1M still waiting for AC.
+- 2026-12-01 V-09: 1M started on AC (bench.sh, 5 processes, all M); V-15 implementer paused.
+- 2026-12-02 V-09: 1M kept 5/5 (run1 spanned idle sleep, kept: cycles within 4.3%); bench.sh now uses caffeinate -i; Answer part 2 written; status review.
