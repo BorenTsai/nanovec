@@ -50,10 +50,12 @@
 - **`Hnsw::bytes_used(inserted)`** is the adjacency a graph would allocate for only the inserted nodes, with one slot entry per node per layer. `bytes()` is the preallocated total for all n.
 - **Live ground truth.** `data::topk_among(base, live_ids, q, k)` gives the exact top-k over the live set, ordered by (distance, id).
 - **`src/bin/fresh.rs`**, run as `fresh sift <n> <nq> <random|drift>`:
-  - **Build** Flat (`Ivf` at nlist 1), IVF-Flat (nlist = √n), IVF-PQ (m 16, re-rank 40) and HNSW (M 16, efC 200) on half the rung.
+  - **Build** Flat (`Ivf` at nlist 1), IVF-Flat (nlist = √n), IVF-PQ (m 16) and HNSW (M 16, efC 200) on half the rung.
+    - IVF-PQ re-ranks 40 candidates at n ≤ 100K and 160 above (architect, phase 2). At 1M, 40 caps recall at 0.882 (`results/V-08/n1000000-1_run1.txt`), so the 0.95 pick would miss.
+    - Flat is skipped above 100K (user decision, phase 2): it is a known linear control and would cost ~0.5 GB and minutes per 1M process.
     - `random`: build on the first half, and stream the second half shuffled (seed 13).
     - `drift`: reorder every row by distance to [1000]^d, build on the nearest half, and stream the rest outward.
-  - **Settings.** Fixed at build: the smallest nprobe / ef reaching recall 0.95 on the build-time live set. A miss is labelled `_target_missed`.
+  - **Settings.** Fixed at build by `bench::pick`: the smallest nprobe / ef (ef from `hnsw::EF_SWEEP`) reaching recall 0.95 on the build-time live set. A miss is labelled `_target_missed`.
   - **Steps.** Stream 5 × 10%, then tombstone 10/30/50% of the initial rows (seed 17).
     - Each step prints `insert` lines (one-shot per step, not 5 reps), plus `bytes` and `lists` (min/median/max) lines.
     - It then runs one cell per index against ground truth recomputed for the live set.
@@ -63,6 +65,19 @@
     - IVF-PQ: `scanned_per_query` (rows iterated) and `scored_per_query` (live rows ADC-scored); touched = scored + nlist + table entries.
     - HNSW: `hops_per_query` and `dists_per_query`.
   - **`control rebuild`** runs after insert5 and after delete50. It rebuilds IVF and IVF-PQ (centroids retrained) and HNSW on the live set, with HNSW inserted in a seeded shuffle (seed 19), since an insert-order rebuild equals the incremental graph by construction. Result ids are mapped back to rung ids.
+    - One `control rebuild build_s` line gives each index's rebuild wall seconds, plus `cycles_*` and `p_share_*` like the insert lines (one-shot, `bench::once`). That is the price a periodic rebuild pays to remove the per-query tax, with no assumed clock.
+- **`src/bin/buffered.rs`**, run as `buffered sift <n> <nq>`, HNSW only (M 16, efC 200):
+  - ef is picked as fresh picks it: `bench::pick` over `EF_SWEEP` on the build half (architect, phase 2). One rule for both binaries keeps the B = 10% reference equal to fresh's insert1 HNSW cell at every rung.
+  - The buffered side's graph never changes, so its `mean_stats` (hops and distances) are measured once, before the B loop.
+  - Builds on the first half and takes fresh's random stream (seed 13). At B = 1, 2, 5 and 10% of n (nested; rows added incrementally) it measures two variants in one process.
+  - **`buffered`:** the half graph plus the B rows in a Flat buffer.
+    - The buffer is an `Ivf` at nlist 1, like fresh's Flat: inserts append to its one tail, and its scan breaks ties by id.
+    - Each side returns its exact top k, and `topk_among` merges them by exact distance.
+    - touched = graph distances + B. Not counted: the buffer's one centroid distance and the ≤ 2k re-scored candidates.
+  - **`reference`:** a `clone()` of the half graph with the same B rows inserted.
+    - Clone is identical by construction and cheaper than building twice with the same seed.
+    - Each step's inserts print as `insert index=reference` (one-shot): the deferred merge cost per row.
+  - Recall is against exact ground truth on the live set (first half plus the B rows) at each B.
 
 ## Throughput (V-10)
 - **Runner.** `bench::parallel(T, total, until, work)` runs `work(i)` on T scoped workers. Each worker calls `request_p_cores()` and claims i from one `AtomicUsize` (`fetch_add`) until i reaches `total` or the deadline passes. It returns the number of calls. Workers are spawned once per rep (≥ 100 ms) or per 5 s window, not once per query as in V-05.

@@ -224,6 +224,34 @@ pub fn end(r: &Rung) {
     print_marker(&r.base.data, "end");
 }
 
+/// Mean recall@k of `search` over the rung's queries against `r.gt`; untimed.
+pub fn mean_recall(r: &Rung, k: usize, mut search: impl FnMut(&[f32]) -> Vec<u32>) -> f64 {
+    let (qs, nq) = (&r.queries, r.queries.n());
+    (0..nq).map(|q| recall_at_k(&r.base, qs.row(q), &search(qs.row(q)), r.gt.row(q), k)).sum::<f64>() / nq as f64
+}
+
+/// Smallest setting in `opts` whose recall reaches 0.95, as "<setting>"; else "<last>_target_missed" (V-15).
+pub fn pick(opts: &[usize], rec: impl Fn(usize) -> f64) -> (usize, &'static str) {
+    opts.iter().find(|&&o| rec(o) >= 0.95).map_or((*opts.last().unwrap(), "_target_missed"), |&o| (o, ""))
+}
+
+/// Runs `f` once (a one-shot cost, e.g. a rebuild); returns its result, wall seconds and CPU counters.
+pub fn once<T>(f: impl FnOnce() -> T) -> (T, f64, Counters) {
+    let (c0, t) = (Counters::now(), Instant::now());
+    let x = f();
+    (x, t.elapsed().as_secs_f64(), Counters::now().since(c0))
+}
+
+/// Times one pass of `insert` over `ids` (one-shot, V-15) and prints an `insert <label> count=…` line.
+pub fn time_inserts(label: &str, ids: &[u32], mut insert: impl FnMut(u32)) {
+    let ((), s, c) = once(|| ids.iter().for_each(|&v| insert(v)));
+    let n = ids.len() as f64;
+    println!(
+        "insert {label} count={} ns_per_insert={:.1} cycles_per_insert={:.1} p_share={:.3}",
+        ids.len(), s * 1e9 / n, c.cycles as f64 / n, c.p_share()
+    );
+}
+
 /// Measures one exact-search config: asserts recall@k = 1.0, then REPS timed reps; prints one line.
 pub fn run_config(label: &str, r: &Rung, k: usize, search: impl FnMut(&[f32]) -> Vec<u32>) {
     let recall = measure(label, r, k, r.base.n() as f64, "row", search);
@@ -238,9 +266,7 @@ pub fn run_config_approx(label: &str, r: &Rung, k: usize, touched: f64, search: 
 
 /// Mean recall@k over all queries, then REPS timed reps; per-`per` costs use `work` units per query.
 fn measure(label: &str, r: &Rung, k: usize, work: f64, per: &str, mut search: impl FnMut(&[f32]) -> Vec<u32>) -> f64 {
-    let nq = r.queries.n();
-    let recall_q = |q: usize, found: &[u32]| recall_at_k(&r.base, r.queries.row(q), found, r.gt.row(q), k);
-    let recall = (0..nq).map(|q| recall_q(q, &search(r.queries.row(q)))).sum::<f64>() / nq as f64;
+    let (nq, recall) = (r.queries.n(), mean_recall(r, k, &mut search));
     let (passes, lats, cs) = reps(|p| time_queries(&r.queries, p, &mut search));
     let stat = |f: &dyn Fn(&[f64]) -> f64| join(&lats.iter().map(|l| f(l)).collect::<Vec<_>>());
     println!(

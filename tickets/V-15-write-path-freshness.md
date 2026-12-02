@@ -165,6 +165,39 @@ Ways it could be wrong, each worth a finding:
   - Tables `table_100000_<order>{,_cycles}.txt`; summaries `summary_100000_<order>.txt` (`scripts/v15-summary.py`: insert medians over runs with p_share ≥ 0.99; cycles per query = cycles/touched × touched).
   - **Insert cells and the ≥ 100 ms rule:** each step is timed once per process. Flat steps take ~2 ms: **NOT REPRESENTATIVE**. IVF-Flat steps take ~33 ms: **architect override**, because 29–35 measurements per order (5 steps × 6–7 processes) fall within −3% to +9% of the median and match the nlist × centroid-distance model, and at 1M a step is about 30× longer (10× the rows, nlist 1000 vs 316). IVF-PQ (~146 ms) and HNSW (≥ 1.2 s) meet the rule.
   - **Cross-check for V-08 (not part of this Answer):** IVF-PQ insert − IVF insert = 38.3–38.7K cycles for encoding one residual, which computes the same 4,096 sub-distances (16 subspaces × 256 codewords, 8 floats each) as one ADC table: 9.36–9.45 cycles each. V-08's m = 16 free fit gave 9.15 (1M) and 8.71 (100K). The difference also holds the residual and code allocation, minus IVF's 512 B append, and encoding keeps the argmin where a table stores all 4,096.
+- 2026-12-02 (implementer, phase 2 code; plain runs, **not gated**, timing NOT REPRESENTATIVE):
+  - **Code** (eaa6f52; main merged after it, as d020859, with no src changes):
+    - `src/bin/buffered.rs`, run as `buffered sift <n> <nq>`. HNSW (M 16, efC 200, ef 40) is built on the first half and takes fresh's random stream (seed 13), at B = 1/2/5/10% of n, nested.
+      - `buffered` = the half graph plus a Flat buffer (`Ivf` at nlist 1, as fresh's Flat; its scan breaks ties by id). The two top-k lists are merged exactly with `topk_among`; touched = graph distances + B.
+      - `reference` = `g.clone()` with the B rows inserted, timed per step (`insert index=reference`). Clone (`derive(Clone)` on `Hnsw` and `Layer`) is identical by construction and cheaper than a second seeded build. Details are in `src/NOTES.md`.
+    - Test `buffered_search_with_full_ef_equals_brute_force_over_the_live_set` (in the binary): ef ≥ n, 5 queries × k ∈ {1, 10, live}.
+    - `fresh` prints one `control rebuild build_s` line per control (IVF, IVF-PQ and HNSW wall seconds). It skips Flat when n > 100K (user decision) and prints `flat=-`.
+    - `results/V-15/tests.txt`: no warnings; 28 lib tests and 1 buffered test pass.
+  - **Buffered smoke run, 100K** (`results/V-15/buffered_100000_q1000_smoke.txt`): 31.6 s wall (21.0 s user), peak RSS 95 MB.
+    - recall@10, buffered / reference: B 1K .985 / .984, 2K .986 / .984, 5K .987 / .984, 10K .990 / .983. Buffered is ≥ reference with a gap ≤ 0.007, so "within 0.01" holds at 100K.
+    - Cross-checks, the same graphs by construction: the buffered graph's 782.4 distances per query equal fresh's build-phase HNSW cell. The reference at B = 10% (800.1 distances, .9832) equals fresh's random insert1 HNSW cell (`n100000-random-1_run1.txt`).
+  - **1M estimates: NOT VERIFIED** (arithmetic, not run; revised in the review round below):
+    - `fresh sift 1000000 1000 random` (no Flat, re-rank 160): ≈ 28 min per process, up to ~42 min. Peak RSS ≈ 2.7–3.0 GB.
+    - `buffered sift 1000000 1000`: ≈ 5 min per process. Peak RSS ≈ 0.9 GB.
+- 2026-12-02 (implementer, rung rules and phase-2 review fixes; untimed checks only):
+  - **e333fa5 / e75fae7:** IVF-PQ re-rank 40/160 and buffered ef 40/80 by rung (architect decisions); `tests.txt` resaved.
+  - **Review round** (commit "V-15: phase-2 review fixes"):
+    - **S1, shared helpers:**
+      - `Hnsw::mean_stats` (used by buffered, fresh and `bin/hnsw.rs`);
+      - `bench::time_inserts` (fresh and buffered; the same `insert …` format);
+      - `data::ground_truth_among` (fresh and buffered);
+      - `bench::once` times one-shot costs.
+    - **S2:** buffered measures its graph's counters once, before the B loop.
+    - **S3:** `bench::mean_recall` and `bench::pick` moved out of fresh, and `measure` now uses `mean_recall`.
+      - Buffered picks ef with the same rule on its build half, over `hnsw::EF_SWEEP`. This is the architect's decision, replacing the ef 40/80 rule: one selection rule keeps the B = 10% cross-check against fresh's insert1 cell valid at 1M.
+      - fresh writes `let small = n <= 100_000;` once, for the Flat skip and re-rank 40/160.
+    - **C1:** the fresh 1M estimate is redone with re-rank 160 (totals above). IVF-PQ reaches 0.9865 at nprobe 64 at 1M (V-08), so its cells take ≈ 120 s instead of ≈ 505 s. V-08's median 1M build, 35.1 s, replaces run1's 41.8 s.
+    - **C2:** `control rebuild build_s` lines add `cycles_*` and `p_share_*`.
+    - **C3:** `scripts/v15-recall-table.sh` prints `-` for an absent index. It still reproduces `recall_100000_q1000_r4.txt` exactly.
+  - **Equivalence check** (untimed; `results/V-15/equivalence_phase2.txt`, from `scripts/v15-equiv-check.sh`):
+    - `hnsw sift 10000 100`: hops, dists and recall are identical on all 28 label lines before and after (`equiv_hnsw_10000_{before,after}.txt`).
+    - `buffered sift 100000 1000`: picks ef 40 and matches the saved smoke run on all 8 label lines (`buffered_100000_q1000_smoke_r2.txt`; 32.7 s wall, 101 MB peak RSS).
+  - `results/V-15/tests.txt` resaved: no warnings; 28 lib tests and 1 buffered test pass.
 
 ## Answer, part 1: 100K (2026-12-02; 1M random and the buffered segment pending; SPFresh-style not built)
 **HNSW is the only write-bottlenecked index, and the bottleneck is insert CPU: 39–75× IVF-Flat's cost, ~4–8K inserts/s per core. Inserts and this drift cost no measurable recall. Deletes are the main freshness cost, paid in query cycles until a rebuild: IVF-Flat 1.62–1.71×, HNSW 1.45–1.59×, IVF-PQ 1.06× against a rebuild on the live set.**

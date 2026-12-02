@@ -1,0 +1,6 @@
+$ scripts/v15-equiv-check.sh
+== equiv_hnsw_10000_before.txt vs equiv_hnsw_10000_after.txt: 28 label lines
+IDENTICAL
+== buffered_100000_q1000_smoke.txt vs buffered_100000_q1000_smoke_r2.txt: 8 label lines
+IDENTICAL
+settings hnsw_ef=40
