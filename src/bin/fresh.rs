@@ -1,5 +1,5 @@
-//! V-15 phase 1: build Flat / IVF-Flat / IVF-PQ / HNSW on the first half of a SIFT rung, stream the rest in 10%
-//! steps (random or drift order), then tombstone 10/30/50% of the initial rows; query and insert costs per step.
+//! V-15: build Flat / IVF-Flat / IVF-PQ / HNSW on half a SIFT rung, stream the rest in 10% steps, tombstone 10/30/50%
+//! of the initial rows; drift builds on the rows nearest a far point. Fresh-build controls after insert5 and delete50.
 //! Usage: fresh sift <n_base> <n_queries> <random|drift>
 use nanovec::bench::{end, recall_at_k, run_config_approx, start, Counters, Rung};
 use nanovec::data::{sample_ids, topk_among, Vecs};
@@ -35,6 +35,16 @@ fn pick(opts: &[usize], rec: impl Fn(usize) -> f64) -> (usize, &'static str) {
     opts.iter().find(|&&o| rec(o) >= 0.95).map_or((*opts.last().unwrap(), "_target_missed"), |&o| (o, ""))
 }
 
+/// HNSW cell labelled with mean hops and distances per query (V-09's counters); `map` turns result ids into rung ids.
+fn hnsw_cell(label: &str, r: &Rung, g: &Hnsw, base: &Vecs<f32>, ef: usize, keep: &dyn Fn(u32) -> bool, map: &dyn Fn(u32) -> u32) {
+    let qs = &r.queries;
+    let st = (0..qs.n()).map(|q| g.search_with(base, qs.row(q), K, ef, keep).1).fold((0, 0), |a, s| (a.0 + s.hops, a.1 + s.dists));
+    let (hops, dists) = (st.0 as f64 / qs.n() as f64, st.1 as f64 / qs.n() as f64);
+    run_config_approx(&format!("{label} hops_per_query={hops:.1} dists_per_query={dists:.1}"), r, K, dists, |q| {
+        g.search_with(base, q, K, ef, keep).0.into_iter().map(map).collect()
+    });
+}
+
 /// "min/median/max" rows per list: the skew fixed centroids pick up under inserts.
 fn skew(ivf: &Ivf) -> String {
     let mut lens: Vec<usize> = (0..ivf.centroids.n()).map(|l| ivf.list_len(l)).collect();
@@ -50,9 +60,12 @@ fn main() -> std::io::Result<()> {
     let n0 = n / 2;
     let mut stream: Vec<u32> = sample_ids(n - n0, n - n0, 13).into_iter().map(|i| (n0 + i) as u32).collect();
     if order == "drift" {
-        // Later inserts come from a region far from the initial centroids: sort by distance to a far point.
+        // Reorder all rows by distance to a far point: build on the nearest half, stream the rest outward.
         let far = vec![1000.0f32; d];
-        stream.sort_by(|&a, &b| l2sq_auto(r.base.row(a as usize), &far).total_cmp(&l2sq_auto(r.base.row(b as usize), &far)));
+        let mut rows: Vec<&[f32]> = r.base.data.chunks_exact(d).collect();
+        rows.sort_by(|a, b| l2sq_auto(a, &far).total_cmp(&l2sq_auto(b, &far)));
+        r.base = Vecs { dim: d, data: rows.concat() };
+        stream = (n0 as u32..n as u32).collect();
     }
     let nlist = (n as f64).sqrt().round() as usize;
     let half = Vecs { dim: d, data: r.base.data[..n0 * d].to_vec() };
@@ -96,9 +109,26 @@ fn main() -> std::io::Result<()> {
         run_config_approx(&format!("fresh index=ivfpq nprobe={pq_nprobe} rerank={RERANK} {at}"), r, K, 1.0, |q| {
             ix.pq.search_with(&r.base, q, l2sq_neon, K, pq_nprobe, RERANK, alive(dead))
         });
-        run_config_approx(&format!("fresh index=hnsw ef={ef} {at}"), r, K, 1.0, |q| {
-            ix.hnsw.search_with(&r.base, q, K, ef, alive(dead)).0
+        hnsw_cell(&format!("fresh index=hnsw ef={ef} {at}"), r, &ix.hnsw, &r.base, ef, &alive(dead), &|id| id);
+    };
+    // Control: every index rebuilt from scratch on the live set (IVF centroids retrained), same fixed settings.
+    let control = |r: &Rung, dead: &[bool], phase: &str| {
+        let live: Vec<u32> = (0..n as u32).filter(|&i| !dead[i as usize]).collect();
+        let sub = Vecs { dim: d, data: live.iter().flat_map(|&i| r.base.row(i as usize)).copied().collect() };
+        let (ivf, m) = (Ivf::build(&sub, nlist, (64 * nlist).min(live.len()), 10, 7, l2sq_neon), live.len());
+        let pq = IvfPq::build(&sub, nlist, 16, (64 * 256).min(m), 10, 7, l2sq_neon);
+        let hnsw = Hnsw::build(&sub, 16, EFC, 7, l2sq_neon);
+        let at = format!("order={order} phase={phase} live={m} per=query");
+        println!("control rebuild bytes {at} ivf={} ivfpq={} hnsw={}", ivf.bytes(), pq.bytes(), hnsw.bytes());
+        println!("control rebuild lists {at} ivf_min_median_max={} ivfpq_min_median_max={}", skew(&ivf), skew(&pq.ivf));
+        let map = |id: u32| live[id as usize];
+        run_config_approx(&format!("control rebuild index=ivf nprobe={nprobe} {at}"), r, K, 1.0, |q| {
+            ivf.search(q, l2sq_neon, K, nprobe).into_iter().map(map).collect()
         });
+        run_config_approx(&format!("control rebuild index=ivfpq nprobe={pq_nprobe} rerank={RERANK} {at}"), r, K, 1.0, |q| {
+            pq.search(&sub, q, l2sq_neon, K, pq_nprobe, RERANK).into_iter().map(map).collect()
+        });
+        hnsw_cell(&format!("control rebuild index=hnsw ef={ef} {at}"), r, &hnsw, &sub, ef, &|_| true, &map);
     };
     query_cells(&r, &ix, &dead, "build", live_n);
 
@@ -127,6 +157,7 @@ fn main() -> std::io::Result<()> {
         set_gt(&mut r, &dead);
         query_cells(&r, &ix, &dead, &format!("insert{step}"), live_n);
     }
+    control(&r, &dead, "insert5");
 
     let del = sample_ids(n0, n0, 17);
     for pct in [10, 30, 50] {
@@ -137,6 +168,7 @@ fn main() -> std::io::Result<()> {
         set_gt(&mut r, &dead);
         query_cells(&r, &ix, &dead, &format!("delete{pct}"), live_n);
     }
+    control(&r, &dead, "delete50");
     end(&r);
     Ok(())
 }
