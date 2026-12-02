@@ -1,5 +1,5 @@
 # V-09: HNSW (layered proximity graph)
-Status: review | Milestone: M2 | Depends on: V-06
+Status: done | Milestone: M2 | Depends on: V-06
 
 ## Question
 How fast is a graph index in RAM, and what does its access pattern look like? This is the "graph-shaped" side of the central hypothesis.
@@ -72,7 +72,7 @@ How fast is a graph index in RAM, and what does its access pattern look like? Th
 - 2026-12-01 (gated 10K and 100K, AC, `lowpowermode 0`): kept 8/8 at both. Peak RSS 16.6–18.9 MB (10K), 102–114 MB (100K). 100K build: 10.1–10.6 / 15.2–17.5 / 25.0–30.1 s (M = 8 / 16 / 32), ~19× the 10K builds (n log n alone predicts 12.5×). Tables and summaries in `results/V-09/`.
 - **User decision (2026-12-01): 1M with all three M, 5 processes** (projection 2.7–4 h for 8 was over budget). Run as `scripts/bench.sh results/V-09 n1000000-1 5 /usr/bin/time -l target/release/hnsw sift 1000000 1000`; any marker failures are rerun as `n1000000-2` for the shortfall.
 - 2026-12-01/02 (1M, `scripts/bench.sh results/V-09 n1000000-1 5 /usr/bin/time -l target/release/hnsw sift 1000000 1000`, AC, `lowpowermode 0`): kept 5/5 by marker.
-  - Run 1 took 61 min wall clock against 22 min of CPU. The Mac idle-slept on AC at 21:30 (`pmset -g log`). Its per-cell cycles are within 4.5% of runs 2–5's medians (mean 2.3%, 22 cells) and its build times match, so it is kept (`n1000000-run1-sleep.txt`: pmset excerpt and the check). `bench.sh` now wraps each run in `caffeinate -i`.
+  - Run 1 took 61 min wall clock against 22 min of CPU. The Mac slept on AC during it (DarkWakes from Deep Idle 21:30–22:37, `pmset -g log`). Its per-cell cycles are within 4.5% of runs 2–5's medians (mean 2.3%, 22 cells) and its build times match, so it is kept (`n1000000-run1-sleep.txt`: pmset excerpt and the check). `bench.sh` now wraps each run in `caffeinate -i`.
   - Build: 217.7–221.3 / 345.0–359.7 / 571.3–596.6 s (M = 8 / 16 / 32), ~22× the 100K medians. Peak RSS 795–796 MB. Adjacency 102.9 / 158.4 / 282.2 MB against the 512 MB base. Burst reps dropped below 3.3 GHz: 125 of 550.
 - 2026-12-02 (notes moved from the Answer): `scripts/v07-speedup.py` now reads HNSW rows; V-07 and V-08 output unchanged. V-07's 100K burst table dropped 811 of 1,000 reps below 3.3 GHz, so burst QPS is not compared across tickets.
 
@@ -109,7 +109,7 @@ Best HNSW cells are M = 32 (except 10K ≥ 0.90, M = 16); at 1M they are ef = 20
 
 **Build and memory:**
 - Single-thread build (sustained, ungated), M = 8 / 16 / 32: 10K 0.57–0.58 / 0.78 / 1.36–1.63 s; 100K 10.1–10.6 / 15.2–17.5 / 25.0–30.1 s; 1M 218–221 / 345–360 / 571–597 s. About 18–20× per 10× of n up to 100K and ~22× to 1M. At 1M, M = 32 builds 3.3× longer than IVF-Flat nlist 4000 (178 s, V-07).
-- Index footprint at 1M: HNSW needs the base plus adjacency, 615 / 670 / 794 MB (adjacency 103 / 158 / 282 MB). IVF-Flat's reordered copy replaces the base: 518 MB. **HNSW is 97–276 MB larger.** Peak RSS (HNSW 0.80 GB, IVF-Flat 1.20–1.57 GB) reflects each harness holding extra copies during the build, not the index.
+- Index footprint at 1M: HNSW needs the base plus adjacency, 615 / 670 / 794 MB (adjacency 103 / 158 / 282 MB). IVF-Flat's reordered copy replaces the base: 518 MB. **HNSW is 97–276 MB larger.** Peak RSS: HNSW 0.80 GB, about its own index at M = 32; IVF-Flat 1.20–1.57 GB, because its harness holds the base, the reordered copy and the training sample during the build.
 - Writes (insert, delete) are V-15's question.
 
 **In one line:** in memory-resident search, HNSW does 1.7–1.8× less work than IVF-Flat at recall 0.90–0.99 on SIFT1M by computing 12–14× fewer, 7× dearer distances; it pays in build time (3.3×) and 19–53% more index memory.
