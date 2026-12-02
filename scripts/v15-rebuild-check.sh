@@ -12,5 +12,5 @@ for side in main v15; do
   (cd "$s/$side" && cargo build -q --release --example rebuild_ids && ./target/release/examples/rebuild_ids > "$s/$side.ids")
   echo "$side lines $(wc -l < "$s/$side.ids") sha $(shasum -a 256 < "$s/$side.ids" | cut -c1-16)"
 done
-cut -d' ' -f1-4 "$s/main.ids" | sed 's/ q=.*//' | uniq -c | awk '{$1="";print "config" $0}'
+sed 's/ q=.*//' "$s/main.ids" | uniq | sed 's/^/config /'
 if cmp -s "$s/main.ids" "$s/v15.ids"; then echo "VERDICT identical ids for every config and query"; else echo "VERDICT DIFFER"; diff "$s/main.ids" "$s/v15.ids" | head -20; fi
