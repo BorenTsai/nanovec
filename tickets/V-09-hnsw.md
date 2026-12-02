@@ -1,5 +1,5 @@
 # V-09: HNSW (layered proximity graph)
-Status: in-progress | Milestone: M2 | Depends on: V-06
+Status: review | Milestone: M2 | Depends on: V-06
 
 ## Question
 How fast is a graph index in RAM, and what does its access pattern look like? This is the "graph-shaped" side of the central hypothesis.
@@ -28,8 +28,8 @@ How fast is a graph index in RAM, and what does its access pattern look like? Th
 ## Acceptance criteria
 - [x] Test: on a small set with ef ≥ n, results equal brute force
 - [x] Test: graph invariants (degree ≤ cap, every node reachable from the entry point on layer 0)
-- [ ] Recall/QPS/build-time/memory table and the per-query counters in `results/V-09/`
-- [ ] Answer: ns per distance vs V-01 (L1 and streaming), chain length vs ef, and recall vs QPS against V-07 at equal recall
+- [x] Recall/QPS/build-time/memory table and the per-query counters in `results/V-09/`
+- [x] Answer: ns per distance vs V-01 (L1 and streaming), chain length vs ef, and recall vs QPS against V-07 at equal recall
 
 ## Work log
 - 2026-11-25 (code + untimed 10K check):
@@ -101,3 +101,30 @@ Every best HNSW cell is M = 32 except 10K at ≥ 0.90 (M = 16). At 100K, ≥ 0.9
 - Single-thread build, sustained and ungated: 10K 0.57–0.58 / 0.78 / 1.36–1.63 s; 100K 10.1–10.6 / 15.2–17.5 / 25.0–30.1 s (M = 8 / 16 / 32). Per-M medians grow 18–20× from 10K to 100K, more than n log n alone (12.5×).
 - Adjacency: 0.95 / 1.50 / 2.78 MB at 10K and 9.5 / 15.4 / 27.8 MB at 100K, against 5.1 / 51.2 MB of base vectors (19–54%).
 - Peak RSS 16.6–18.9 MB at 10K, 102–114 MB at 100K. Unlike IVF-Flat, HNSW keeps no second copy of the base.
+- 2026-12-01/02 (1M, `scripts/bench.sh results/V-09 n1000000-1 5 /usr/bin/time -l target/release/hnsw sift 1000000 1000`, AC, `lowpowermode 0`): kept 5/5 by marker.
+  - Run 1 took 61 min wall clock against 22 min of CPU. The Mac idle-slept on AC at 21:30 (`pmset -g log`). Its cycles are within 4.3% of runs 2–5 in all 21 cells (mean 2.2%) and its build times match, so it is kept. `bench.sh` now wraps each run in `caffeinate -i`.
+  - Build: 217.7–221.3 / 345.0–359.7 / 571.3–596.6 s (M = 8 / 16 / 32), ~22× the 100K medians. Peak RSS 795–796 MB. Adjacency 102.9 / 158.4 / 282.2 MB against the 512 MB base. Burst reps dropped below 3.3 GHz: 125 of 550.
+
+## Answer, part 2: 1M (2026-12-02)
+Evidence: `results/V-09/{summary,table}_1000000*.txt` and `speedup.txt`. Cycles throughout.
+
+**HNSW against IVF-Flat at 1M, speedup vs Flat in cycles per query** (each from its own same-process Flat control, 35.06M vs 36.21M):
+
+| recall | HNSW (M = 32) | IVF-Flat (V-07, nlist 4000) | HNSW / IVF-Flat |
+|---|---|---|---|
+| ≥ 0.90 | 106.0× (ef 20, recall 0.922) | 61.8× | 1.7× |
+| ≥ 0.95 | 63.8× (ef 40, 0.975) | 35.7× | 1.8× |
+| ≥ 0.99 | 36.8× (ef 80, 0.993) | 20.1× | 1.8× |
+
+HNSW's lead grows with n: 1.0–1.7× at 100K, 1.7–1.8× at 1M.
+
+**The same trade, sharper:** HNSW computes 1,088–2,772 distances against IVF-Flat's 13,368–39,630 touched vectors (12–14× fewer), at 304–343 cycles each against 44–45 (6.9–7.6× dearer). V-14's implication for V-09 (90–180 ns per distance, so 9–17× fewer distances to break even against a scan) is the right order: against IVF-Flat the break-even is the 6.9–7.6× cost ratio, and HNSW clears it by 1.7–1.8×.
+
+**Cost per distance on V-14's scale (1M, NEON):** contiguous 35–38, random-independent 309–323, dependent 616. HNSW costs 278–446 cycles. The cheapest cells (M = 16 at ef = 10; M = 32 at ef ≤ 20: 278–304) sit below the random-independent cell again; cache hits or memory-level parallelism, not separated. Cost rises with ef by +108 cycles at M = 32 (278 → 386), about the same as the cache-resident 10K rise (+113), so again mostly heap and visited-set work. From 100K to 1M the same cell rises 179 → 278 cycles at M = 32, ef = 10.
+
+**Chain:** hops exceed ef by 8.1–17.1 at 1M (M = 8: 13.3–17.1; M = 32: 8.1–10.4), up from 5.3–13.5 at 10K–100K. More upper layers at 1M (8 / 6 / 5 for M = 8 / 16 / 32) add greedy steps. The chain is still set mostly by ef.
+
+**Build and memory:**
+- A 1M build takes 3.6 / 5.9 / 9.8 min single-threaded (M = 8 / 16 / 32), ~22× the 100K build for 10× the data. That is against IVF-Flat's 178 s at nlist 4000 (V-07): HNSW M = 32 costs 3.3× IVF-Flat's build for 1.8× its query speed.
+- Memory: adjacency adds 20–55% to the base (103–282 MB), and peak RSS is 0.80 GB. IVF-Flat's reordered copy peaks at 1.20–1.57 GB. **At 1M HNSW is both faster at every recall and smaller in RAM than IVF-Flat; it pays in build time.**
+- Writes: insert and delete cost are V-15's question, not measured here.

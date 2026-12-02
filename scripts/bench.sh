@@ -12,6 +12,6 @@ quiet() { until awk '{exit !($2 < 6)}' <<<"$(sysctl -n vm.loadavg | tr -d '{}')"
 for i in $(seq 1 "$runs"); do
   ac || { echo "bench.sh: not on AC power with Low Power Mode off; stopping $tag before run $i" >&2; power >> "$dir/power_$tag.txt"; exit 1; }
   quiet; sysctl -n vm.loadavg >> "$dir/power_$tag.txt"
-  scripts/bench-lock.sh "$@" > "$dir/${tag}_run$i.txt" 2>&1
+  caffeinate -i scripts/bench-lock.sh "$@" > "$dir/${tag}_run$i.txt" 2>&1  # no idle sleep mid-run (V-09 1M run1 slept)
 done
 power >> "$dir/power_$tag.txt"
