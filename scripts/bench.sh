@@ -4,7 +4,7 @@
 # Usage: scripts/bench.sh <dir> <tag> <runs> <cmd...>
 set -euo pipefail
 dir=$1; tag=$2; runs=$3; shift 3
-caffeinate -i -w $$ &  # no idle sleep for the whole batch, gaps included (V-09 1M run1, V-15 drift run8 slept)
+caffeinate -is -w $$ &  # no sleep for the whole batch: -i alone did not stop V-15 drift run8 sleeping; -s holds on AC
 mkdir -p "$dir"
 ac() { pmset -g batt | grep -q "AC Power" && pmset -g | grep -Eq "lowpowermode +0"; }
 power() { date; pmset -g batt; pmset -g | grep lowpowermode; uptime; }

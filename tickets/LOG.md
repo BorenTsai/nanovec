@@ -97,3 +97,4 @@
 - 2026-12-02 V-15: 100K gated done (random 7/8; drift 6 used: run4 AC cut, run8 slept between runs); caffeinate now covers whole bench/gated scripts; Answer part 1 (100K) written.
 - 2026-12-02 V-15: part 1 reviews FAIL/FAIL (thesis, repetition, HNSW verdict is a miss, IVF-PQ cause, payback both orders, sleep evidence, insert-cell rule, bench.sh read the 5-min load); all fixed, summaries unchanged. User chose: buffered segment, then 1M random only.
 - 2026-12-02 V-15 phase 2 decisions recorded: buffered.rs (HNSW only, B = 1/2/5/10% of n, reference in-process), fresh times control rebuilds and skips Flat above 100K; 1M random only.
+- 2026-12-02 V-15: part 1 correctness PASS (after the ticket:160 figure fix); simplicity fixes applied (caffeinate -i did not stop run8's sleep → -is, NOT VERIFIED; Flat row labelled; naming nits). Simplicity re-check pending.
