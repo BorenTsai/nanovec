@@ -62,6 +62,8 @@ How much memory can compression save, what recall ceiling does it impose, and wh
 
 - 2026-11-30 (review follow-up, re-fit at 1M, rerank = 0, per-entry table cost forced to 7 / 9 / 11 cycles): per-code cost m=8 19.9 / 16.2 / 12.4, m=16 34.4 / 26.8 / 19.3, m=32 60.6 / 45.5 / 30.4; max fit error 1.7–4.1% at 7 or 11 vs 0.1–0.7% at 9; cells' min–max spread 1.5–4.0% (`split.txt`, forced lines; spreads from `table_1000000_cycles.txt`).
 
+- 2026-12-02 (note after close; the Answer is unchanged): V-15's insert path gives an independent per-entry table cost. Encoding one residual at m = 16 computes the same 4,096 sub-distances as one ADC table and costs 9.36–9.45 cycles each (`tickets/V-15-write-path-freshness.md`, work log), consistent with this ticket's m = 16 free fit (9.15 at 1M) rather than its forced 7 or 11. This ticket's own data still does not identify the split.
+
 ## Answer (2026-11-30, revised after review)
 All in cycles per query, from `results/V-08/{speedup,split}.txt` and `summary_<n>.txt`. nlist = 1000 at 1M, 316 at 100K.
 
