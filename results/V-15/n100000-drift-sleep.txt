@@ -1,0 +1,16 @@
+$ pmset -g log | grep -E "^2026-12-02 02:1[78]|^2026-12-02 03:0" | grep -E "caffeinate|Idle Sleep|Maintenance Sleep|DarkWake|Wake  "
+2026-12-02 02:18:03 -0500 Assertions          	PID 20270(caffeinate) ClientDied PreventUserIdleSystemSleep "caffeinate command-line tool" 00:05:42  id:0x0x100008e9d [Syst
+2026-12-02 02:18:08 -0500 Sleep               	Entering Sleep state due to 'Idle Sleep':TCPKeepAlive=active Using AC (Charge:100%) 2 secs    
+2026-12-02 02:18:10 -0500 DarkWake            	DarkWake from Deep Idle [CDNP] : due to smc.70070000 wifibt SMC.OutboxNotEmpty E_RX_IP_PACKET ARPT/ Using AC (Charge:100%) 
+2026-12-02 02:18:55 -0500 Sleep               	Entering Sleep state due to 'Maintenance Sleep':TCPKeepAlive=active Using AC (Charge:100%) 2 secs    
+2026-12-02 02:18:57 -0500 DarkWake            	DarkWake from Deep Idle [CDNP] : due to smc.70070000 wifibt SMC.OutboxNotEmpty E_RX_IP_PACKET ARPT/ Using AC (Charge:100%) 
+2026-12-02 03:01:07 -0500 DarkWake            	DarkWake from Deep Idle [CDNPB] : due to smc.70070000 wifibt SMC.OutboxNotEmpty E_RX_IP_PACKET ARPT/ Using AC (Charge:100%)
+2026-12-02 03:01:37 -0500 Assertions          	PID 20767(caffeinate) ClientDied PreventUserIdleSystemSleep "caffeinate command-line tool" 00:43:34  id:0x0x100008ede [Syst
+2026-12-02 03:01:52 -0500 Sleep               	Entering Sleep state due to 'Maintenance Sleep':TCPKeepAlive=active Using AC (Charge:100%) 323 secs  
+2026-12-02 03:07:15 -0500 Assertions          	PID 21399(caffeinate) ClientDied PreventUserIdleSystemSleep "caffeinate command-line tool" 00:05:36  id:0x0x1000090db [Syst
+2026-12-02 03:07:15 -0500 DarkWake            	DarkWake from Deep Idle [CDNPB] : due to smc.70070000 wifibt SMC.OutboxNotEmpty E_RX_IP_PACKET ARPT/ Using AC (Charge:100%)
+2026-12-02 03:08:04 -0500 Sleep               	Entering Sleep state due to 'Maintenance Sleep':TCPKeepAlive=active Using AC (Charge:100%) 40 secs   
+2026-12-02 03:08:44 -0500 DarkWake            	DarkWake from Deep Idle [CDNPB] : due to smc.70070000 wifibt SMC.OutboxNotEmpty E_RX_IP_PACKET ARPT/ Using AC (Charge:100%)
+2026-12-02 03:09:49 -0500 Assertions          	PID 21465(caffeinate) Summary PreventUserIdleSystemSleep "caffeinate command-line tool" 00:02:34  id:0x0x1000090fa [System:
+
+# Drift run7 ended 02:18:03 (its caffeinate released); the Mac idle-slept at 02:18:08 as run8 started; run8 then ran in DarkWake windows until 03:01:37 (2,614 s wall, 345 s CPU). Excluded.

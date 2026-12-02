@@ -9,7 +9,7 @@ mkdir -p "$dir"
 ac() { pmset -g batt | grep -q "AC Power" && pmset -g | grep -Eq "lowpowermode +0"; }
 power() { date; pmset -g batt; pmset -g | grep lowpowermode; uptime; }
 power > "$dir/power_$tag.txt"
-quiet() { until awk '{exit !($2 < 6)}' <<<"$(sysctl -n vm.loadavg | tr -d '{}')"; do sleep 10; done; }  # wait for 1-min load < 6; the clock marker is the real gate
+quiet() { until awk '{exit !($1 < 6)}' <<<"$(sysctl -n vm.loadavg | tr -d '{}')"; do sleep 10; done; }  # wait for 1-min load < 6; the clock marker is the real gate
 for i in $(seq 1 "$runs"); do
   ac || { echo "bench.sh: not on AC power with Low Power Mode off; stopping $tag before run $i" >&2; power >> "$dir/power_$tag.txt"; exit 1; }
   quiet; sysctl -n vm.loadavg >> "$dir/power_$tag.txt"
