@@ -118,9 +118,9 @@ Evidence: `results/V-09/{summary,table}_1000000*.txt` and `speedup.txt`. Cycles 
 
 HNSW's lead grows with n: 1.0–1.7× at 100K, 1.7–1.8× at 1M.
 
-**The same trade, sharper:** HNSW computes 1,088–2,772 distances against IVF-Flat's 13,368–39,630 touched vectors (12–14× fewer), at 304–343 cycles each against 44–45 (7–8× dearer). V-14's implication for V-09 (90–180 ns per distance, so 9–17× fewer distances to break even against a scan) is the right order: against IVF-Flat the break-even is the 7–8× cost ratio, and HNSW clears it by 1.7–1.8×.
+**The same trade, sharper:** HNSW computes 1,088–2,772 distances against IVF-Flat's 13,368–39,630 touched vectors (12–14× fewer), at 304–343 cycles each against 44–45 (6.9–7.6× dearer). V-14's implication for V-09 (90–180 ns per distance, so 9–17× fewer distances to break even against a scan) is the right order: against IVF-Flat the break-even is the 6.9–7.6× cost ratio, and HNSW clears it by 1.7–1.8×.
 
-**Cost per distance on V-14's scale (1M, NEON):** contiguous 36–38, random-independent 309–323, dependent 616. HNSW costs 278–446 cycles. The cheap cells (ef ≤ 40 at M ≥ 16) sit below the random-independent cell again; cache hits or memory-level parallelism, not separated. Cost rises with ef by +108 cycles at M = 32 (278 → 386), about the same as the cache-resident 10K rise (+113), so again mostly heap and visited-set work. From 100K to 1M the same cell rises 179 → 278 cycles at M = 32, ef = 10.
+**Cost per distance on V-14's scale (1M, NEON):** contiguous 35–38, random-independent 309–323, dependent 616. HNSW costs 278–446 cycles. The cheapest cells (M = 16 at ef = 10; M = 32 at ef ≤ 20: 278–304) sit below the random-independent cell again; cache hits or memory-level parallelism, not separated. Cost rises with ef by +108 cycles at M = 32 (278 → 386), about the same as the cache-resident 10K rise (+113), so again mostly heap and visited-set work. From 100K to 1M the same cell rises 179 → 278 cycles at M = 32, ef = 10.
 
 **Chain:** hops exceed ef by 8.1–17.1 at 1M (M = 8: 13.3–17.1; M = 32: 8.1–10.4), up from 5.3–13.5 at 10K–100K. More upper layers at 1M (8 / 6 / 5 for M = 8 / 16 / 32) add greedy steps. The chain is still set mostly by ef.
 
