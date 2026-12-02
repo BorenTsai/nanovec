@@ -85,13 +85,13 @@ Evidence: `results/V-09/{summary,speedup}.txt` and `table_<n>{,_cycles}.txt`, 8/
 
 Every best HNSW cell is M = 32 except 10K at ≥ 0.90 (M = 16). At 100K, ≥ 0.95 is nearly a tie: HNSW 0.174M cycles (recall 0.970) vs IVF-Flat 0.190M (0.951). In burst QPS at 100K: HNSW M = 32, ef = 40 gives recall 0.993 at 11,755 QPS, p99 122 µs; IVF-Flat nlist = 316, nprobe = 32 gives 0.991 at 7,112 QPS, p99 186 µs.
 
-**Why: far fewer distances, each far dearer.** At 100K HNSW computes 607–1,317 distances per query for those cells against IVF-Flat's 4,207–11,292 touched vectors (7–9× fewer), at 179–220 cycles each against IVF-Flat's ~41–47 (4–5× dearer).
+**Why: far fewer distances, each far dearer.** At 100K HNSW computes 607–1,317 distances per query for those cells against IVF-Flat's 4,207–11,292 touched vectors (4.9–8.6× fewer, per threshold), at 179–220 cycles each against IVF-Flat's 41–47 (3.8–5.3× dearer).
 
 **Cost per distance on V-14's scale (100K, NEON):** contiguous 36–38 cycles, random-independent 271–291, dependent 400.
-- HNSW costs 179–321 cycles per distance, rising with ef at every M: 179–200 at ef = 10, 285–321 at ef = 640. The cheap end sits **below V-14's random-independent cell**, even though HNSW's cost also includes heap and visited-set work. Some reads must be hitting cache. That fits the open worry that upper layers and frequently visited nodes stay cached. No cache counters were read, so which nodes hit is **NOT VERIFIED**.
+- HNSW costs 179–321 cycles per distance, rising with ef at every M: 179–200 at ef = 10, 294–321 at ef = 640. The cheap end sits **below V-14's random-independent cell**, even though HNSW's cost also includes heap and visited-set work. Some reads must be hitting cache. That fits the open worry that upper layers and frequently visited nodes stay cached. No cache counters were read, so which nodes hit is **NOT VERIFIED**.
 - The architect's prediction (near random-independent at M ≥ 16) held for ef ≥ 160 (M = 16: 258–298; M = 32: 250–294) and missed low for small ef.
 - At 10K (5 MB base, cache-resident) it is 74–200 cycles, around V-14's in-cache dependent control (109 at 100K).
-- In burst ns at 100K: 52.6–95.3 ns per distance, 5–10× V-01's NEON d = 128 streaming cost (10.0 ns) and 7–12× its L1 cost (7.95 ns).
+- In burst ns at 100K: 52.6–94.7 ns per distance, 5–9.5× V-01's NEON d = 128 streaming cost (10.0 ns) and 6.6–12× its L1 cost (7.95 ns).
 
 **Chain length vs ef:** hops = ef + 5 to 14 at every M and both n (e.g. M = 16, 100K: 21 hops at ef = 10, 649 at ef = 640). The chain is set by ef, not by n or M. M changes the distances per hop instead: at 100K, ef = 40, there are 9.5 / 17 / 28 distances per hop for M = 8 / 16 / 32, below 2M because visited nodes are skipped.
 
