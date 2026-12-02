@@ -1,0 +1,30 @@
+$ scripts/v15-rebuild-check.sh /Users/user/Projects/dbs/nanovec /Users/user/Projects/dbs/nanovec-v15 <scratch>/rebuild
+(main = 2072e45e0906d7d88592f1f587a0641b4820a303; v15-wip = 7d29f3beac9ee824037b300978d034d874fcead7; untimed, prints result ids only; SIFT 10K, 100 queries, builds as in src/bin/{ivf,pq,hnsw}.rs)
+main HEAD 2072e45e0906d7d88592f1f587a0641b4820a303
+main lines     2300 sha 5abdabe535627807
+v15 HEAD 7d29f3beac9ee824037b300978d034d874fcead7
+v15 lines     2300 sha 5abdabe535627807
+config ivf nlist=25 nprobe=1
+config ivf nlist=25 nprobe=8
+config ivf nlist=25 nprobe=25
+config ivf nlist=100 nprobe=1
+config ivf nlist=100 nprobe=8
+config ivf nlist=100 nprobe=100
+config ivf nlist=400 nprobe=1
+config ivf nlist=400 nprobe=8
+config ivf nlist=400 nprobe=400
+config ivfpq nlist=100 m=8 nprobe=1 rerank=0
+config ivfpq nlist=100 m=8 nprobe=4 rerank=40
+config ivfpq nlist=100 m=8 nprobe=16 rerank=160
+config ivfpq nlist=100 m=8 nprobe=100 rerank=0
+config ivfpq nlist=100 m=16 nprobe=1 rerank=0
+config ivfpq nlist=100 m=16 nprobe=4 rerank=40
+config ivfpq nlist=100 m=16 nprobe=16 rerank=160
+config ivfpq nlist=100 m=16 nprobe=100 rerank=0
+config hnsw m=8 ef=10
+config hnsw m=8 ef=80
+config hnsw m=8 ef=640
+config hnsw m=16 ef=10
+config hnsw m=16 ef=80
+config hnsw m=16 ef=640
+VERDICT identical ids for every config and query

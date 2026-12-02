@@ -63,6 +63,8 @@ pub struct IvfPq {
     pub pq: Pq,
     /// Row p of the list order (`ivf.ids[p]`) has code `codes[p·m..(p+1)·m]`.
     pub codes: Vec<u8>,
+    /// Codes of rows inserted after the build (V-15), per list; their ids are in `ivf.tails[l].ids`.
+    pub tail_codes: Vec<Vec<u8>>,
 }
 
 impl IvfPq {
@@ -85,24 +87,46 @@ impl IvfPq {
             codes.extend(pq.encode(&residual(p), kernel));
         }
         ivf.data = Vec::new();
-        IvfPq { ivf, pq, codes }
+        IvfPq { tail_codes: vec![Vec::new(); nlist], ivf, pq, codes }
+    }
+
+    /// Inserts row `v` as `id`: nearest fixed centroid, residual encoded with the fixed codebooks.
+    pub fn insert(&mut self, id: u32, v: &[f32], kernel: Kernel) {
+        let l = nearest(&self.ivf.centroids, v, kernel);
+        let r: Vec<f32> = v.iter().zip(self.ivf.centroids.row(l)).map(|(x, c)| x - c).collect();
+        self.tail_codes[l].extend(self.pq.encode(&r, kernel));
+        self.ivf.tails[l].ids.push(id);
     }
 
     pub fn bytes(&self) -> usize {
         let books: usize = self.pq.books.iter().map(|b| b.data.len() * 4).sum();
-        self.codes.len() + books + 4 * (self.ivf.centroids.data.len() + self.ivf.ids.len()) + 8 * self.ivf.offsets.len()
+        let tails: usize = self.tail_codes.iter().map(|t| t.len()).sum::<usize>() + 4 * self.ivf.tails.iter().map(|t| t.ids.len()).sum::<usize>();
+        self.codes.len() + books + tails + 4 * (self.ivf.centroids.data.len() + self.ivf.ids.len()) + 8 * self.ivf.offsets.len()
     }
 
     /// Top-k ids: ADC over the `nprobe` nearest lists keeps the best `rerank` (or k if 0), then if `rerank` > 0
     /// re-scores them exactly from `base` by original id. Ties break by lower id.
     pub fn search(&self, base: &Vecs<f32>, q: &[f32], kernel: Kernel, k: usize, nprobe: usize, rerank: usize) -> Vec<u32> {
-        let (m, keep) = (self.pq.m, if rerank > 0 { rerank } else { k });
-        let (mut heap, mut table) = (BinaryHeap::with_capacity(keep + 1), Vec::new());
+        self.search_with(base, q, kernel, k, nprobe, rerank, |_| true)
+    }
+
+    /// `search` over built and inserted codes; ids where `keep` is false (V-15 tombstones) are skipped before ADC.
+    #[allow(clippy::too_many_arguments)]
+    pub fn search_with(
+        &self, base: &Vecs<f32>, q: &[f32], kernel: Kernel, k: usize, nprobe: usize, rerank: usize,
+        keep: impl Fn(u32) -> bool,
+    ) -> Vec<u32> {
+        let (m, cap) = (self.pq.m, if rerank > 0 { rerank } else { k });
+        let (mut heap, mut table) = (BinaryHeap::with_capacity(cap + 1), Vec::new());
         for l in self.ivf.probes(q, kernel, nprobe) {
             let qr: Vec<f32> = q.iter().zip(self.ivf.centroids.row(l)).map(|(x, c)| x - c).collect();
             self.pq.table(&qr, kernel, &mut table);
-            for p in self.ivf.offsets[l]..self.ivf.offsets[l + 1] {
-                push_topk(&mut heap, keep, Cand(adc(&table, &self.codes[p * m..(p + 1) * m]), self.ivf.ids[p], ()));
+            let (lo, hi) = (self.ivf.offsets[l], self.ivf.offsets[l + 1]);
+            let lists = [(&self.codes[lo * m..hi * m], &self.ivf.ids[lo..hi]), (&self.tail_codes[l][..], &self.ivf.tails[l].ids[..])];
+            for (codes, ids) in lists {
+                for (code, &id) in codes.chunks_exact(m).zip(ids).filter(|(_, &id)| keep(id)) {
+                    push_topk(&mut heap, cap, Cand(adc(&table, code), id, ()));
+                }
             }
         }
         let cands = heap.into_sorted_vec();
@@ -120,7 +144,7 @@ impl IvfPq {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::data::{synthetic, topk};
+    use crate::data::{synthetic, topk, topk_among};
     use crate::kernels::{l2sq_neon, l2sq_scalar};
 
     #[test]
@@ -181,6 +205,26 @@ mod tests {
                 all.sort_by(|a, b| a.0.total_cmp(&b.0).then(a.1.cmp(&b.1)));
                 let want: Vec<u32> = all.iter().take(10).map(|x| x.1).collect();
                 assert_eq!(idx.search(&base, &q, l2sq_neon, 10, nprobe, 0), want, "q={qseed} nprobe={nprobe}");
+            }
+        }
+    }
+
+    #[test]
+    fn inserted_codes_are_found_and_tombstones_never_returned() {
+        // Build on half, insert the rest with fixed codebooks; full re-rank over all lists equals the live brute force.
+        let base = synthetic(400, 16, 6);
+        let half = Vecs { dim: 16, data: base.data[..200 * 16].to_vec() };
+        let mut idx = IvfPq::build(&half, 5, 4, 200, 4, 2, l2sq_scalar);
+        for v in 200..400 {
+            idx.insert(v as u32, base.row(v), l2sq_scalar);
+        }
+        let alive = |id: u32| !id.is_multiple_of(3);
+        let live: Vec<u32> = (0..400).filter(|&i| alive(i)).collect();
+        for qs in 0..5 {
+            let q = synthetic(1, 16, 7 + qs).data;
+            for k in [1, 10, live.len()] {
+                assert_eq!(idx.search_with(&base, &q, l2sq_neon, k, 5, 400, alive), topk_among(&base, &live, &q, k), "k={k}");
+                assert!(idx.search_with(&base, &q, l2sq_neon, k, 5, 0, alive).iter().all(|&id| alive(id)));
             }
         }
     }

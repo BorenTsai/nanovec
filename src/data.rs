@@ -88,9 +88,13 @@ pub fn write_ivecs(path: &Path, v: &Vecs<u32>) -> io::Result<()> {
 
 /// Exact top-k ids for one query, ordered by (distance, id) so ties are deterministic.
 pub fn topk(base: &Vecs<f32>, q: &[f32], k: usize) -> Vec<u32> {
-    let mut d: Vec<(f32, u32)> = (0..base.n()).map(|i| (l2sq_auto(base.row(i), q), i as u32)).collect();
-    let k = k.min(d.len());
-    let cmp = |a: &(f32, u32), b: &(f32, u32)| a.0.total_cmp(&b.0).then(a.1.cmp(&b.1));
+    topk_among(base, &(0..base.n() as u32).collect::<Vec<u32>>(), q, k)
+}
+
+/// Exact top-k ids among the rows `ids` only (the live set, V-15), ordered by (distance, id).
+pub fn topk_among(base: &Vecs<f32>, ids: &[u32], q: &[f32], k: usize) -> Vec<u32> {
+    let mut d: Vec<(f32, u32)> = ids.iter().map(|&i| (l2sq_auto(base.row(i as usize), q), i)).collect();
+    let (k, cmp) = (k.min(d.len()), |a: &(f32, u32), b: &(f32, u32)| a.0.total_cmp(&b.0).then(a.1.cmp(&b.1)));
     if k < d.len() {
         d.select_nth_unstable_by(k, cmp);
         d.truncate(k);
