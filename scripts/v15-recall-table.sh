@@ -1,12 +1,13 @@
 #!/bin/sh
-# V-15: pivot recall@10 (and HNSW distances per query) per phase out of fresh outputs; `control rebuild` rows tagged.
-# Usage: scripts/v15-recall-table.sh <order>:<file> ...
-echo "order kind phase live flat ivf ivfpq hnsw hnsw_dists"
+# V-15: pivot recall@10 per phase out of fresh outputs, with IVF/IVF-PQ rows scanned and HNSW distances per query.
+# Usage: scripts/v15-recall-table.sh <order>:<file> ...; `control` rows are rebuilds on the live set (no flat).
+echo "order kind phase live flat ivf ivf_scanned ivfpq ivfpq_scanned hnsw hnsw_dists"
 for a in "$@"; do
   o=${a%%:*}; f=${a#*:}
-  grep -E "^(fresh|control rebuild) index=" "$f" |
-    sed -E 's/^(fresh|control) .*index=([a-z]+).*phase=([a-z0-9]+) live=([0-9]+)( .*dists_per_query=([0-9.]+))?.*recall10=([0-9.]+).*/\1 \3 \4 \2 \7 \6/' |
-    awk -v o="$o" '{k=$1" "$2" "$3; if(!(k in r)) {ord[++n]=k; r[k]=($1=="control") ? " -" : ""}
-      r[k]=r[k]" "substr($5,1,5); if($4=="hnsw") r[k]=r[k]" "$6}
-      END{for(i=1;i<=n;i++) print o, ord[i] r[ord[i]]}'
+  grep -E "^(fresh|control rebuild) index=" "$f" | awk -v o="$o" '
+    { kind=$1; delete v; for(i=1;i<=NF;i++) if(split($i,kv,"=")==2) v[kv[1]]=kv[2]
+      k=kind" "v["phase"]" "v["live"]; if(!(k in r)) {ord[++n]=k; r[k]=(kind=="control") ? " -" : ""}
+      r[k]=r[k]" "substr(v["recall10"],1,5)
+      if(v["index"]!="flat") r[k]=r[k]" "(v["index"]=="hnsw" ? v["dists_per_query"] : v["scanned_per_query"]) }
+    END{for(i=1;i<=n;i++) print o, ord[i] r[ord[i]]}'
 done

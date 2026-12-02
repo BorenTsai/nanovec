@@ -128,3 +128,26 @@ Ways it could be wrong, each worth a finding:
   2. IVF-PQ nprobe sweep extends to 256 so the pick isn't at the sweep's edge.
   3. IVF and IVF-PQ lines print `scanned_per_query` (as V-07), so list skew is costed without a clock.
   4. HNSW reports bytes for inserted nodes (`bytes_used`) next to the preallocated total.
+- 2026-12-02 (implementer, round 3 after decisions 1–4; plain runs, **not gated**, timing NOT REPRESENTATIVE):
+  - **Code:**
+    - The HNSW control inserts the live set in a seeded shuffle (`sample_ids(.., 19)`).
+    - The IVF-PQ sweep goes to nprobe 256.
+    - IVF and IVF-PQ lines print `scanned_per_query`. It includes tombstoned rows, which are still scored.
+    - `Hnsw::bytes_used(inserted)` is printed as `hnsw_bytes_used`.
+    - `results/V-15/tests.txt` resaved: no warnings, 28/28 pass.
+  - **Runs.** `results/V-15/fresh_100000_q1000_r3_{random,drift}.txt`, pivoted in `results/V-15/recall_100000_q1000_r3.txt`. Peak RSS is 382 / 373 MB.
+    - The settings are unchanged; drift IVF-PQ still picks nprobe 128, now inside the sweep.
+    - Fresh-index rows are unchanged from the previous run, as expected. Only the controls and the new counters differ.
+  - **HNSW, insert order against a shuffled rebuild**, at insert5 (recall, dists per query):
+    - drift: 0.980 / 857, against a control of 0.974 / 822 (+0.006, +4%)
+    - random: 0.977 / 838, against 0.975 / 826 (+0.002, +1%)
+    - Arrival order costs nothing measurable in recall, and drift order is, if anything, slightly better.
+  - **HNSW at delete50 against a rebuild:**
+    - drift: 0.988 / 1092, against 0.977 / 792 (dists 1.38×)
+    - random: 0.984 / 1019, against 0.979 / 802 (1.27×)
+  - **IVF scanned per query** (fresh against control):
+    - Random, nprobe 16: 5856 against 5625 at insert5 (+4%); 5856 against 4270 at delete50 (1.37×).
+    - Drift, nprobe 32: 11982 against 10847 at insert5 (+10%); 11982 against 8181 at delete50 (1.46×). Per probe, drift scans 374 rows and random 366.
+    - IVF-PQ under drift: 39898 against a control of 40212 at insert5.
+    - So the drift skew (max list 2303 against 1025) costs about 10% more rows scanned. Tombstones cost more (37–46%), because dead rows are still scored.
+  - **HNSW bytes:** 6.9 MB used at build and 13.9 MB at 100K, against 15.4 MB preallocated. A shuffled rebuild at 75K uses 10.4 MB, so the 13.9 MB held after deletes is the tombstone overhead.
