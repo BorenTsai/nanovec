@@ -1,52 +1,52 @@
 $ git rev-parse HEAD
-237aeb2839dae45bc304cd131da2ffc0a11fd596
-$ taskpolicy -b cargo build --release   # background priority (timing queue armed)
+dfc2734c81bf3d0283b61476b06f33c9deb97861
+$ taskpolicy -b cargo build --release   # a timed queue was running
    Compiling nanovec v0.1.0 (/Users/user/Projects/dbs/nanovec-v16)
-    Finished `release` profile [optimized] target(s) in 23.38s
+    Finished `release` profile [optimized] target(s) in 47.34s
 $ taskpolicy -b cargo clippy --all-targets
     Checking nanovec v0.1.0 (/Users/user/Projects/dbs/nanovec-v16)
-    Finished `dev` profile [unoptimized + debuginfo] target(s) in 2.66s
+    Finished `dev` profile [unoptimized + debuginfo] target(s) in 5.01s
 $ taskpolicy -b cargo test --release
    Compiling nanovec v0.1.0 (/Users/user/Projects/dbs/nanovec-v16)
-    Finished `release` profile [optimized] target(s) in 19.85s
+    Finished `release` profile [optimized] target(s) in 40.66s
      Running unittests src/lib.rs (target/release/deps/nanovec-4aaf6252e1e35a8a)
 
 running 33 tests
-test access::tests::dependent_walk_matches_a_plain_reference_loop ... ok
 test bench::tests::recall_counts_exact_ties_only_and_ids_once ... ok
 test bench::tests::recall_counts_overlap_ignoring_order ... ok
 test data::tests::empty_base_or_zero_k_gives_empty_results ... ok
+test access::tests::dependent_walk_matches_a_plain_reference_loop ... ok
 test data::tests::synthetic_is_deterministic_and_ground_truth_is_exact ... ok
 test data::tests::topk_on_hand_made_points ... ok
-test exec::push::tests::wrong_query_length_panics - should panic ... ok
 test bench::tests::counters_are_monotonic_and_p_share_is_a_fraction ... ok
+test exec::push::tests::wrong_query_length_panics - should panic ... ok
 test data::tests::ivecs_roundtrip_and_rejects_truncation ... ok
 test exec::vectorized::tests::wrong_query_length_panics - should panic ... ok
-test access::tests::contiguous_and_random_sum_exactly_the_same ... ok
 test exec::volcano::tests::flat_matches_brute_force ... ok
+test access::tests::contiguous_and_random_sum_exactly_the_same ... ok
 test exec::push::tests::flat_matches_brute_force_at_any_chunk_size ... ok
-test ivf::tests::all_lists_probed_equals_brute_force ... ok
 test exec::vectorized::tests::flat_matches_brute_force_at_any_batch_size ... ok
 test ivf::tests::inserts_and_tombstones_match_brute_force_over_the_live_set ... ok
+test ivf::tests::all_lists_probed_equals_brute_force ... ok
 test ivf::tests::kmeans_recovers_hand_made_clusters ... ok
 test kernels::tests::exact_on_small_integers ... ok
 test kernels::tests::all_versions_agree ... ok
 test pq::tests::one_dim_subspaces_on_small_integers_are_exact ... ok
-test hnsw::tests::inserts_after_build_and_tombstones_match_brute_force_over_the_live_set ... ok
 test pq::tests::inserted_codes_are_found_and_tombstones_never_returned ... ok
+test hnsw::tests::inserts_after_build_and_tombstones_match_brute_force_over_the_live_set ... ok
 test sq::tests::ivf_sq8_returns_the_ivf_flat_ids ... ok
-test pq::tests::rerank_with_every_candidate_equals_brute_force ... ok
-test hnsw::tests::ef_at_least_n_equals_brute_force ... ok
+test sq::tests::l2sq_u8_equals_the_f32_distance_exactly_on_sift_rows ... ok
 test sq::tests::l2sq_u8_matches_an_integer_reference_at_any_length ... ok
 test sq::tests::only_integers_0_to_255_convert ... ok
-test sq::tests::l2sq_u8_equals_the_f32_distance_exactly_on_sift_rows ... ok
-test pq::tests::adc_equals_exact_distance_to_the_decoded_vector ... ok
+test pq::tests::rerank_with_every_candidate_equals_brute_force ... ok
 test sq::tests::hnsw_sq8_walks_the_same_graph_to_the_same_ids ... ok
+test hnsw::tests::ef_at_least_n_equals_brute_force ... ok
+test pq::tests::adc_equals_exact_distance_to_the_decoded_vector ... ok
 test pq::tests::adc_search_matches_an_independent_per_list_reference ... ok
-test exec::morsel::tests::parallel_matches_brute_force_with_ties ... ok
 test hnsw::tests::degrees_are_capped_and_layer0_is_connected ... ok
+test exec::morsel::tests::parallel_matches_brute_force_with_ties ... ok
 
-test result: ok. 33 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.41s
+test result: ok. 33 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.39s
 
      Running unittests src/bin/access.rs (target/release/deps/access-21b2eb47a7793682)
 
