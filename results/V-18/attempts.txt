@@ -1,0 +1,89 @@
+# V-18 attempts, 2026-12-02/03 (Xcode 16.0 xctrace 16C5032a, macOS 15.7.9, MacBook Air M2 'Apple A15' PMU, no sudo).
+# Each attempt: the command, then the evidence (TOC lines re-exported from the saved trace, or the error printed).
+
+## 1. Stock 'CPU Counters' template: records without sudo, but configures no PMC events
+$ xcrun xctrace record --template 'CPU Counters' --output try1.trace --launch -- target/release/access syn 10000 128
+exit=0; TOC:
+<value>Sample every 0 occurrences of (null)</value>
+<table sample-rate-micro-seconds="1000" pmc-events="" schema="kdebug-counters-with-time-sample" callstack="user" target="SINGLE"/>
+
+## 2. Copy of the stock template with its pmcEvents array set to event names (NSStrings): ignored
+$ python3 -I make_template.py l1d_tlb.tracetemplate L1D_CACHE_MISS_LD_NONSPEC L1D_TLB_MISS_NONSPEC L2_TLB_MISS_DATA MMU_TABLE_WALK_DATA
+$ xcrun xctrace record --template l1d_tlb.tracetemplate --output try2.trace --launch -- target/release/access syn 10000 128
+exit=0; TOC:
+<value>Sample every 0 occurrences of (null)</value>
+<table sample-rate-micro-seconds="1000" pmc-events="" schema="kdebug-counters-with-time-sample" callstack="user" target="SINGLE"/>
+
+## 3. Same, with the names in the embedded pmc-events-with-formulas archive instead: ignored
+$ python3 -I make_template2.py formulas.tracetemplate L1D_CACHE_MISS_LD_NONSPEC L1D_TLB_MISS_NONSPEC L2_TLB_MISS_DATA MMU_TABLE_WALK_DATA
+$ xcrun xctrace record --template formulas.tracetemplate --output try3.trace --launch -- target/release/access syn 2000 128
+exit=0; TOC:
+<value>Sample every 0 occurrences of (null)</value>
+<table sample-rate-micro-seconds="1000" pmc-events="" schema="kdebug-counters-with-time-sample" callstack="user" target="SINGLE"/>
+
+## 4. Custom instrument package (instrumentbuilder) creating kdebug-counters-with-time-sample with pmc-events set
+$ xcrun instrumentbuilder -i pmc.instrpkg -o pmc.instrdst        # two <string> values in one <attribute>
+pmc.instrpkg:21: error: Element 'string': This element is not expected.   -> multi-valued attributes need <array>
+$ xcrun instrumentbuilder -i pmc.instrpkg -o pmc.instrdst        # with <array>, no linked package
+pmc.instrpkg:8:19: error: Schema definition for 'kdebug-counters-with-time-sample' could not be found locally or in a linked package
+   -> the schema lives in Instruments' ktrace.instrdst: add -l ktrace -L /Applications/Xcode.app/Contents/Applications/Instruments.app/Contents/Packages
+$ xcrun xctrace record --package pmc.instrdst --instrument 'nanovec PMC' --output try4.trace --launch -- target/release/access syn 2000 128
+*** Terminating app due to uncaught exception 'NSInvalidArgumentException', reason: '-[NSTaggedPointerString unsignedLongLongValue]: unrecognized selector sent to instance 0x88f1a8cfa4db491b'
+   -> sample-rate-micro-seconds must be <integer>, not <string>
+$ xcrun xctrace record --package pmc.instrdst --instrument 'nanovec PMC' --output try5.trace --launch -- target/release/access syn 2000 128   # <integer>1000</integer>
+exit=0; TOC:
+<table target="SINGLE" pmc-events="&quot;L1D_CACHE_MISS_LD_NONSPEC&quot; &quot;L1D_TLB_MISS_NONSPEC&quot;" schema="kdebug-counters-with-time-sample" callstack="user" sample-rate-micro-seconds="1000"/>
+rows now carry per-core cumulative counter values, e.g.:
+<pmc-events id="20" fmt="(137,135,249), (60,007,955)">137135249 60007955</pmc-events>
+<pmc-events id="26" fmt="(137,155,682), (60,011,906)">137155682 60011906</pmc-events>
+
+## 5. Counter semantics (from try5): values are per-core and cumulative
+Consecutive samples of the target thread: same-core deltas 12,682, negative 0; cross-core deltas 1,159, negative 650 (jumps of tens of millions).
+So a thread's counts are the deltas between its consecutive samples on one core; cross-core intervals are dropped (scripts/v18-cells.py).
+
+## 6. Event availability: /usr/share/kpep/a15.plist (the database for this CPU) has no L2-cache-miss event
+$ plutil -p /usr/share/kpep/a15.plist | grep -oE '"[A-Z0-9_]*(MISS|CACHE|L2|DRAM|MEM)[A-Z0-9_]*" =>' | sort -u
+"L1D_CACHE_MISS_LD_NONSPEC" =>
+"L1D_CACHE_MISS_LD" =>
+"L1D_CACHE_MISS_ST_NONSPEC" =>
+"L1D_CACHE_MISS_ST" =>
+"L1D_CACHE_WRITEBACK" =>
+"L1D_TLB_MISS_NONSPEC" =>
+"L1D_TLB_MISS" =>
+"L1I_CACHE_MISS_DEMAND" =>
+"L1I_TLB_MISS_DEMAND" =>
+"L2_TLB_MISS_DATA" =>
+"L2_TLB_MISS_INSTRUCTION" =>
+"MMU_VIRTUAL_MEMORY_FAULT_NONSPEC" =>
+"ST_MEMORY_ORDER_VIOLATION_NONSPEC" =>
+
+## Appendix: the template-editing scripts of attempts 2 and 3
+### make_template.py
+# Copy Instruments' stock CPU Counters template with `pmcEvents` set to the given event names (NSStrings).
+# Usage: python3 -I make_template.py <out.tracetemplate> <EVENT>...
+import plistlib, sys
+src = "/Applications/Xcode.app/Contents/Applications/Instruments.app/Contents/Packages/CPU Counters.instrdst/Contents/Templates/CPU Counters.tracetemplate"
+t = plistlib.load(open(src, "rb"))
+o = t["$objects"]
+assert o[132] == "pmcEvents" and o[140]["NS.objects"] == [], "unexpected template layout"
+uids = []
+for name in sys.argv[2:]:
+    o.append(name)
+    uids.append(plistlib.UID(len(o) - 1))
+o[140]["NS.objects"] = uids
+plistlib.dump(t, open(sys.argv[1], "wb"), fmt=plistlib.FMT_BINARY)
+### make_template2.py
+# Copy the stock CPU Counters template with the embedded `pmc-events-with-formulas` array set to event-name strings.
+# Usage: python3 -I make_template2.py <out.tracetemplate> <EVENT>...
+import plistlib, sys
+src = "/Applications/Xcode.app/Contents/Applications/Instruments.app/Contents/Packages/CPU Counters.instrdst/Contents/Templates/CPU Counters.tracetemplate"
+t = plistlib.load(open(src, "rb"))
+o = t["$objects"]
+inner = plistlib.loads(o[136]["NS.data"])
+io = inner["$objects"]
+io[1]["NS.objects"] = []
+for name in sys.argv[2:]:
+    io.append(name)
+    io[1]["NS.objects"].append(plistlib.UID(len(io) - 1))
+o[136]["NS.data"] = plistlib.dumps(inner, fmt=plistlib.FMT_BINARY)
+plistlib.dump(t, open(sys.argv[1], "wb"), fmt=plistlib.FMT_BINARY)

@@ -8,3 +8,20 @@
 
 ## v06-summary.py
 - Runs `table.py` three ways per V-06 cell prefix: unfiltered (morsel cells: ns, p_share), `--min-pshare 0.99` (single-thread cycles/row), and `--min-pshare 0.99 --min-ghz 3.3` (single-thread ns and GB/s, with the surviving rep count `ns_n`; `nan` with a "clock-dependent" note when no rep survives). One CSV row per rung × set × d × model × kernel.
+
+## v18-record.sh, v18-cells.py: PMC events without sudo (V-18)
+- **How.** `xctrace`'s stock CPU Counters template records no events, and edits to its archived event lists are ignored (`results/V-18/attempts.txt`).
+  - Instead, `scripts/v18-pmc6.instrpkg` is a custom Instruments package. Its one instrument creates the ktrace package's `kdebug-counters-with-time-sample` table with `pmc-events` set explicitly.
+  - Those events are cycles, L1D load misses (retired and all), L1D TLB misses, L2 TLB misses and data page-table walks.
+  - `instrumentbuilder` builds the package, linked against `ktrace`; `xctrace record --package … --instrument 'nanovec PMC6'` records it.
+  - `sample-rate-micro-seconds` must be an `<integer>`; a string crashes `xctrace`.
+- **What a sample holds.** Every 1 ms the target thread is sampled with the **cumulative per-core** counter values: same-core deltas are never negative, cross-core ones jump.
+  - A thread's counts are the deltas between its consecutive samples on one core; intervals that change core are dropped.
+  - Other threads that ran on that core in between are counted too (no way to separate them here).
+- **Per-cell attribution.** `v18-stamp.py` stamps each stdout line of `access` with wall time. The TOC's `start-date` (ms precision) maps those stamps to trace time, so cell k's window runs from the previous line to its own.
+  - Windows are trimmed by 30 ms at each end.
+  - **Per row:** (events / `FIXED_CYCLES` in the window) × the binary's own median `cycles_per_row`.
+  - **`coverage`** = untrimmed window cycles / (cycles_per_row × (7·passes − 1) × n), the rows `bench::reps` runs. It checks the attribution: about 1 means the window caught the cell's cycles.
+- **Reading the events.** On this core the L1D miss and L1D TLB events count load **uops** that miss, not lines. A random NEON row (32 loads) shows about 32, so they cannot show how many lines missed.
+  - `L2_TLB_MISS_DATA` equals `MMU_TABLE_WALK_DATA` (one walk per L2 TLB miss).
+  - The CPU's event database (`/usr/share/kpep/a15.plist`) has no L2-cache-miss or DRAM event.

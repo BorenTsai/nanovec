@@ -1,0 +1,14 @@
+events=FIXED_CYCLES,L1D_CACHE_MISS_LD_NONSPEC,L1D_CACHE_MISS_LD,L1D_TLB_MISS_NONSPEC,L2_TLB_MISS_DATA,MMU_TABLE_WALK_DATA samples=14162 trim_s=0.03
+cell | binary_cycles_per_row | coverage | L1D_CACHE_MISS_LD_NONSPEC_per_row | L1D_CACHE_MISS_LD_per_row | L1D_TLB_MISS_NONSPEC_per_row | L2_TLB_MISS_DATA_per_row | MMU_TABLE_WALK_DATA_per_row | intervals kept/cross-core
+contiguous scalar batch=1 | 322.3 | 1.001 | 0.479 | 6.478 | 0.006 | 0.000 | 0.000 | 965/0
+contiguous scalar batch=1024 | 310.6 | 0.990 | 2.389 | 6.204 | 0.001 | 0.000 | 0.000 | 918/10
+random scalar batch=1 | 652.3 | 0.983 | 115.158 | 149.111 | 3.983 | 0.044 | 0.044 | 954/15
+random scalar batch=1024 | 643.3 | 0.990 | 107.612 | 117.855 | 3.533 | 0.042 | 0.042 | 942/11
+dependent scalar batch=1 | 824.4 | 0.987 | 92.305 | 109.011 | 6.209 | 0.048 | 0.048 | 1234/29
+dependent_l2 scalar batch=1 | 571.9 | 0.995 | 67.774 | 71.083 | 0.002 | 0.000 | 0.000 | 846/3
+contiguous neon batch=1 | 38.4 | 1.006 | 1.323 | 1.841 | 0.010 | 0.000 | 0.000 | 976/12
+contiguous neon batch=1024 | 35.6 | 0.999 | 1.583 | 1.878 | 0.006 | 0.000 | 0.000 | 880/2
+random neon batch=1 | 302.5 | 0.997 | 30.795 | 36.254 | 4.337 | 0.032 | 0.032 | 903/1
+random neon batch=1024 | 285.7 | 1.003 | 30.411 | 36.577 | 2.864 | 0.032 | 0.032 | 850/0
+dependent neon batch=1 | 430.5 | 1.000 | 31.885 | 32.954 | 16.417 | 0.030 | 0.030 | 1310/3
+dependent_l2 neon batch=1 | 108.8 | 0.999 | 28.002 | 28.600 | 0.001 | 0.000 | 0.000 | 651/1
