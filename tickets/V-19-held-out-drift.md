@@ -49,3 +49,28 @@ V-15's drift moved no index's recall, but its drift was weak (a split by distanc
     - The recall loss is in IVF-PQ, at equal work. Its codebooks were trained on A's residuals, and B's residuals relative to far centroids encode badly. Rebalancing lists would not retrain codebooks.
     - 113 queries with recall@10 means a step of 0.0009 per neighbour. Each index is one seeded build.
   - **Gated command for the architect's queue**, from the worktree root (`target/release/fresh` built at b22e255): `scripts/gated.sh results/V-19 n100000-holdout- /usr/bin/time -l target/release/fresh sift 100000 1000 holdout`. The bench lock is per repo, so run it after the main-repo queue, not alongside it.
+- **Architect decisions (2026-12-03), after the untimed 100K run:**
+  1. **Keep re-rank 40 at 100K** (V-15's setting). The pick's `target_missed` label reports nprobe 256. The finding is fresh vs rebuild at the same setting, so it stands.
+  2. **Split work by group.** IVF-Flat and IVF-PQ print rows scanned or scored per query, and HNSW distances per query, for B queries and the rest. These are untimed counts, added with the smallest change. The all-queries fields stay, so V-15's parsing is unchanged. Re-run the untimed 100K holdout.
+  3. **Gated run:** after the review, the architect queues `gated.sh … holdout` from this worktree.
+  4. **For the Answer:** say plainly that SPFresh-style list rebalancing is not earned by IVF-Flat. IVF-PQ's loss comes from codebooks trained only on A, so the fix it points to is codebook retraining, **NOT VERIFIED** here.
+- 2026-12-03 (implementer, decision 2; `taskpolicy -b`, timing NOT REPRESENTATIVE):
+  - **Code** (dd83202):
+    - One `means()` helper in `fresh` gives [all, B, rest], and the recall split uses it too.
+    - IVF lines add `scanned_b`/`scanned_rest`, IVF-PQ lines `scored_b`/`scored_rest` and HNSW lines `dists_b`/`dists_rest`. The all-queries fields are unchanged.
+    - `results/V-19/tests.txt` resaved: no warnings, 28 + 1 pass.
+  - **Re-run** (`results/V-19/fresh_100000_q1000_holdout_r2.txt`, pivot `results/V-19/recall_100000_holdout_r2.txt`; 2,962 s wall at background QoS, peak footprint 361 MB):
+    - All 64 label lines (recall, all-queries counts, bytes, lists) match the first run (`results/V-19/equivalence_r1_r2.txt`).
+    - **Superseded:** `fresh_100000_q1000_holdout.txt` and `recall_100000_holdout.txt` (their numbers above still hold). **Current:** the `_r2` files.
+  - **Work per query at insert5, fresh / rebuild:**
+
+    | index | B queries | rest |
+    |---|---|---|
+    | IVF-Flat, rows scanned | **12,930 / 5,805 (2.23×)** | 5,966 / 5,698 (1.05×) |
+    | IVF-PQ, rows scored | 81,156 / 78,152 (1.04×) | 75,184 / 75,702 (0.99×) |
+    | HNSW, distances | 760 / 761 (1.00×) | 850 / 834 (1.02×) |
+
+    - Fresh IVF-Flat B queries scan 5,546 rows at build, then 7,015 → 12,930 over insert1–5, while the rest go 4,969 → 5,966.
+    - At delete50: IVF-Flat B 12,930 against 3,241 for a rebuild (3.99×), rest 1.85×. HNSW B 805 against 716 (1.12×), rest 1,366 against 792 (1.72×).
+    - **Reading:** under held-out drift, IVF-Flat's cost lands on the B queries as rows scanned (2.23× a rebuild at insert5), not as recall (+0.018). IVF-PQ loses recall for B queries (−0.087) at about equal work. HNSW pays neither.
+  - The gated command above is unchanged. `target/release/fresh` in this worktree is now built at dd83202.
