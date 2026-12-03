@@ -95,5 +95,5 @@ Before "HNSW does 1.7–1.8× less work than IVF-Flat" (V-09) goes further: are 
     - `scripts/bench.sh results/V-11 sift-ivf-edge-n100000 8 /usr/bin/time -l target/release/ivf sift 100000 1000 edge`
     - `scripts/bench.sh results/V-11 sift-ivf-edge-n1000000 5 /usr/bin/time -l target/release/ivf sift 1000000 1000 edge`
     - `scripts/bench.sh results/V-11 glove-ivf-edge-n100000 8 /usr/bin/time -l target/release/ivf glove 100000 1000 edge`
-    - `scripts/bench.sh results/V-11 glove-ivf-n100000 8 /usr/bin/time -l target/release/ivf glove 100000 1000` (default nlists 79/316/1265; needs the architect's OK)
+    - `scripts/bench.sh results/V-11 glove-ivf-n100000 8 /usr/bin/time -l target/release/ivf glove 100000 1000` (default nlists 79/316/1265; approved by the architect 2026-12-03 as the fifth timed run)
     - `scripts/bench.sh results/V-11 glove-hnsw-edge-n100000 8 /usr/bin/time -l target/release/hnsw glove 100000 1000 edge`
