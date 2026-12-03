@@ -111,3 +111,4 @@
 - 2026-12-03 V-19 filed (held-out-cluster drift, split from V-15 so V-15 can close after its 1M top-up). V-11 started (reference HNSW, IVF sweep edge, GloVe-100; GIST-960 download awaits the user).
 - 2026-12-03 User decision: hold off on GIST-960 (V-11 runs GloVe-100 only for now). Queue 2 started on AC at 12:37.
 - 2026-12-03 V-18 done and merged: counters readable without sudo (custom Instruments package); page walks ~0.91/row at 1M for random/dependent rows (0.03–0.05 at 100K); their cost share NOT VERIFIED. Review: one round, fixes applied by architect.
+- 2026-12-03 V-16 review fixes verified by architect (one shared IVF scan, u8 kernel through a pointer: blr=1 in IvfSq8::search, no inlined kernel ops; V-07 labels 22/22 unchanged). Queue 3 armed: V-16 100K gated + 1M ×5 after queue 2.
