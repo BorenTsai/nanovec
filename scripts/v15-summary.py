@@ -1,9 +1,14 @@
-# V-15: insert cost per index and step (median over runs; burst ns only from runs at >= 3.3 GHz), then cycles per query per phase.
+# V-15: insert cost per index and step, control-rebuild seconds and cycles (medians over runs), then cycles per query per phase.
 # Usage: python3 -I scripts/v15-summary.py results/V-15/table_<n>_<order>_cycles.txt <kept run files...>
 import sys, re, statistics as st
-ins = {}
+ins, reb = {}, {}
 for path in sys.argv[2:]:
-    for m in re.finditer(r"^insert index=(\w+) order=(\w+) step=(\d) count=\d+ ns_per_insert=(\S+) cycles_per_insert=(\S+) p_share=(\S+)", open(path).read(), re.M):
+    text = open(path).read()
+    for line in re.findall(r"^control rebuild build_s .*", text, re.M):
+        kv = dict(t.split("=", 1) for t in line.split() if "=" in t)
+        for idx in ("ivf", "ivfpq", "hnsw"):
+            reb.setdefault((kv["phase"], idx), []).append((float(kv[idx]), float(kv["cycles_" + idx])))
+    for m in re.finditer(r"^insert index=(\w+) order=(\w+) step=(\d) count=\d+ ns_per_insert=(\S+) cycles_per_insert=(\S+) p_share=(\S+)", text, re.M):
         ins.setdefault((m[2], m[1], int(m[3])), []).append((float(m[4]), float(m[5]), float(m[6])))
 print("insert: order index step | cycles/insert median (min-max) n | burst ns/insert median (n at >=3.3 GHz, p_share >= 0.99)")
 for k in sorted(ins, key=lambda k: (k[0], ["flat", "ivf", "ivfpq", "hnsw"].index(k[1]), k[2])):
@@ -11,17 +16,11 @@ for k in sorted(ins, key=lambda k: (k[0], ["flat", "ivf", "ivfpq", "hnsw"].index
     burst = [ns for ns, c, p in ins[k] if p >= 0.99 and c / ns >= 3.3]
     burst_txt = f"{st.median(burst):.1f} ({len(burst)})" if burst else "- (0)"
     print(f"{k[0]} {k[1]} {k[2]} | {st.median(cy):.0f} ({min(cy):.0f}-{max(cy):.0f}) n={len(cy)} | {burst_txt}")
-reb = {}
-for path in sys.argv[2:]:
-    for line in re.findall(r"^control rebuild build_s .*", open(path).read(), re.M):
-        kv = dict(t.split("=", 1) for t in line.split() if "=" in t)
-        for idx in ("ivf", "ivfpq", "hnsw"):
-            reb.setdefault((kv["phase"], idx), []).append((float(kv[idx]), float(kv["cycles_" + idx])))
 if reb:
     print("rebuild: phase index | build_s median (min-max) | cycles median, n")
-for (phase, idx), v in sorted(reb.items()):
-    s_, c = [x[0] for x in v], [x[1] for x in v]
-    print(f"{phase} {idx} | {st.median(s_):.1f} ({min(s_):.1f}-{max(s_):.1f}) | {st.median(c) / 1e9:.1f}G, n={len(v)}")
+for (phase, idx), v in sorted(reb.items(), key=lambda kv: (kv[0][0].startswith("delete"), kv[0])):
+    secs, c = [x[0] for x in v], [x[1] for x in v]
+    print(f"{phase} {idx} | {st.median(secs):.1f} ({min(secs):.1f}-{max(secs):.1f}) | {st.median(c) / 1e9:.1f}G, n={len(v)}")
 build = re.search(r"^build .*", open(sys.argv[2]).read(), re.M)[0]
 cfg = dict(t.split("=", 1) for t in build.split() if "=" in t)
 nlist, pq_m = int(cfg["nlist"]), int(cfg["pq_m"])

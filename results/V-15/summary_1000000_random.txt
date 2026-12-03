@@ -16,12 +16,12 @@ random hnsw 3 | 1412790 (1406818-1427212) n=4 | 418744.9 (4)
 random hnsw 4 | 1431144 (1422640-1472513) n=4 | 423454.2 (4)
 random hnsw 5 | 1441945 (1439237-1460212) n=4 | 425059.4 (4)
 rebuild: phase index | build_s median (min-max) | cycles median, n
-delete50 hnsw | 287.5 (273.2-374.3) | 928.9G, n=4
-delete50 ivf | 16.5 (15.2-31.3) | 51.0G, n=4
-delete50 ivfpq | 30.1 (25.2-37.9) | 85.5G, n=4
 insert5 hnsw | 401.8 (386.6-458.6) | 1332.5G, n=4
 insert5 ivf | 19.2 (17.4-27.8) | 58.7G, n=4
 insert5 ivfpq | 34.4 (30.3-41.7) | 102.9G, n=4
+delete50 hnsw | 287.5 (273.2-374.3) | 928.9G, n=4
+delete50 ivf | 16.5 (15.2-31.3) | 51.0G, n=4
+delete50 ivfpq | 30.1 (25.2-37.9) | 85.5G, n=4
 query: kind index phase live | recall cycles/query (touched x cycles/touched)
 fresh ivf build 500000 | 0.9705 832.3K
 fresh ivfpq build 500000 | 0.9665 1928.2K

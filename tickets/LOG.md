@@ -105,3 +105,4 @@
 - 2026-12-02 V-15 phase 2 merged into main: correctness PASS; simplicity findings applied and verified by architect (equivalence identical: V-09 hnsw 28 lines, buffered smoke 8 lines) under the one-round policy.
 - 2026-12-02 16:4x V-15 timing queue started on AC: buffered 100K gated → buffered 1M gated → fresh 1M random ×5 (bench.sh).
 - 2026-12-02 22:0x V-15: timing queue done (buffered 100K 8/8, buffered 1M 6/8, fresh 1M 4/5 with run5 lost to AC; top-up due); caffeinate -is held; Answer part 2 written (fresh 1M provisional).
+- 2026-12-02 V-15 part 2: simplicity FAIL (buffer verdict overstated; 1M HNSW insert quoted twice with different sources) fixed by architect; script nits applied (100K summaries unchanged). Correctness review of part 2 pending.

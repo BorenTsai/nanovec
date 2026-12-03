@@ -278,7 +278,7 @@ Cycles; settings picked at build for recall ≥ 0.95 (IVF nprobe 32; IVF-PQ npro
 | half of the first 500K deleted (750K live) | 1.65× · .973/.974 | 1.16× · .967/.970 | 1.35× · .981/.979 |
 
 - Against build-time recall: IVF-Flat +0.007 and HNSW −0.008 after the inserts (**both held**, within 0.01).
-- **HNSW tombstone prediction missed again:** recall rises (.976 → .981), and cycles rise 1.29× over the index before the deletes (1.35× against a rebuild).
+- **HNSW tombstone prediction missed again:** recall rises (.976 → .981), and cycles rise 1.29× over the index before the deletes (against a rebuild: table).
 - **Rebuild cost, measured in cycles** (median of 4; `summary_1000000_random.txt`): at 750K live, IVF-Flat 51G, IVF-PQ 86G, HNSW 929G. Against the delete-phase taxes (760K, 343K, 203K cycles per query), a rebuild repays itself after **~67K queries (IVF-Flat), ~250K (IVF-PQ) and ~4.6M (HNSW)**. HNSW is the index that should live with tombstones longest.
 
 **Buffered segment (HNSW, random order; buffered vs the same rows inserted into a graph copy):**
@@ -289,6 +289,6 @@ Cycles; settings picked at build for recall ≥ 0.95 (IVF nprobe 32; IVF-PQ npro
 | 1M (ef 80) | 10K / 20K / 50K / 100K (1–10%) | 1.57 / 2.24 / 4.15 / 7.45× | .985–.989 / .981–.983 |
 
 - Each buffered row costs **31–44 cycles per query** (streamed-row price, as predicted at ~36). Recall never drops: the buffer scan is exact.
-- **Prediction "B ≈ 1–5% of n stays within 2×": missed except at 1%.** The budget is set by the graph's query cost (~150K cycles at 100K, ~546K at 1M), not by n: a buffer doubles the query at ~4K rows at 100K and ~16K at 1M (~1.6% of n).
-- **What buffering buys:** an insert is acknowledged after a flat append instead of a 0.45–0.50 ms graph insert (1.47–1.53M cycles at 1M); the graph insert still happens at merge time, so total write work is unchanged. It hides latency, not throughput.
+- **Prediction "B ≈ 1–5% of n stays within 2×": held at 1% on both rungs and at 2% at 100K; missed at 5% on both rungs and at 2% at 1M.** The budget is set by the graph's query cost (~150K cycles at 100K, ~546K at 1M), not by n: a buffer doubles the query at ~4K rows at 100K (~4% of n) and ~16K at 1M (~1.6% of n).
+- **What buffering buys:** an insert is acknowledged after a flat append instead of a 0.40–0.43 ms graph insert at 1M (1.34–1.44M cycles, `fresh`); the graph insert still happens at merge time, so total write work is unchanged. It hides latency, not throughput. (The buffered binary's reference inserts measured ~10% more, 1.47–1.53M cycles; the cause of the gap is **NOT VERIFIED**.)
 
