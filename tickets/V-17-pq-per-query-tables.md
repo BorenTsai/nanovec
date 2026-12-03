@@ -1,5 +1,5 @@
 # V-17: PQ with per-query tables (V-08 follow-up)
-Status: in-progress | Milestone: M2 | Depends on: V-08
+Status: in-review | Milestone: M2 | Depends on: V-08
 
 ## Question
 Does IVF-PQ become a speed tool once each probed list stops building its own lookup table? V-08 found per-probe work at m = 16 cost 66K cycles against ~41K to scan the same rows as floats, and V-15's insert path puts one table at ~38K cycles (4,096 entries at ~9.4 cycles).
@@ -85,3 +85,26 @@ Does IVF-PQ become a speed tool once each probed list stops building its own loo
     - 100K gated: `cd /Users/user/Projects/dbs/nanovec && scripts/gated.sh /Users/user/Projects/dbs/nanovec-v17/results/V-17 n100000-pairs- /usr/bin/time -l /Users/user/Projects/dbs/nanovec-v17/target/release/pq sift 100000 1000 pairs`
     - 1M ×5: `cd /Users/user/Projects/dbs/nanovec && scripts/bench.sh /Users/user/Projects/dbs/nanovec-v17/results/V-17 n1000000-pairs-1 5 /usr/bin/time -l /Users/user/Projects/dbs/nanovec-v17/target/release/pq sift 1000000 1000 pairs`
     - `nanovec-v17/target/release/pq` is built from e0d2a0b. Later commits change only results and this ticket.
+- 2026-12-03 (architect; timing queue 4, AC throughout, one run per `bench.sh` call): 100K `pq sift 100000 1000 pairs` ×8, all kept; 1M ×5, 3 kept (r2 and r3 start markers 934 and 1,037 ns). Two more 1M runs are queued (queue 5); the 1M figures below are **provisional on 3 runs**. Tables: `results/V-17/table_{100000,1000000}_cycles.txt`; speedups from `scripts/v07-speedup.py <n> <table> '!tables=per_query'` and `'tables=per_query'`.
+
+## Answer (2026-12-03; 1M provisional on 3 of 5 runs)
+**With one lookup table per query instead of one per probed list, IVF-PQ does about 2× less work at every recall target, returns identical results, and at equal IVF settings slightly beats IVF-Flat in RAM: 2.51M against 2.67M cycles per query at recall 0.995 (1M). The prediction (~2.5M, a rough tie) held. IVF-Flat's best configuration (more, smaller lists) still leads.**
+
+Cycles per query, speedup over each process's own Flat scan:
+
+| n | recall | per-probe tables (V-08 path) | per-query tables | IVF-Flat best (V-07) |
+|---|---|---|---|---|
+| 100K | ≥ 0.90 | 6.8× | 15.5× | 19.5× |
+| 100K | ≥ 0.95 | 4.4× | 11.1× | 19.5× |
+| 100K | ≥ 0.99 | 1.8× | 5.0× | 8.4× |
+| 1M | ≥ 0.90 | 29.9× | 48.3× | 61.8× |
+| 1M | ≥ 0.95 | 12.4× | 20.8× | 35.7× |
+| 1M | ≥ 0.99 | 7.3× | 14.1× | 20.1× |
+
+- **Same results.** `ids_equal` is 1.0000 in every paired cell at both rungs: the decomposition changes only float rounding, which never reordered a top-10 here.
+- **Predictions:** m = 16, nprobe 64, rerank 640 at 1M costs 4.81M (per-probe) and 2.51M (per-query) cycles; predicted ~2.5M (**held**). Against IVF-Flat at the same nlist 1000 and nprobe 64 (2.67M, recall 0.995) that is a **rough tie, held** (6% cheaper). The table-only cells land at 9.42 cycles per entry at m = 16, against V-15's 9.36–9.45 (**held**).
+- **The table cost, now measured directly** (table-only cells, both rungs): 9.8 / 9.4 / 8.3 cycles per entry for m = 8 / 16 / 32 (V-08's l2sq tables); the per-query dot tables are 2–5% cheaper. At m = 16 one table is ~38.6K cycles, about 58% of V-08's 66K per probed list, settling V-08's open split.
+- **Memory:** 16.7 / 24.7 / 40.7 MB at 1M (codes plus one 4 B term per row), 12.6–31× smaller than the floats, as refined before the runs.
+- **Why IVF-Flat still leads at its best:** its best cells use nlist 4,000 (fewer rows per probe); this sweep kept V-08's nlist 1,000. Per-query tables make a per-probe cost of ~1K codes (~26 cycles each) plus the shared centroid term, so a finer IVF-PQ might close the gap: **NOT VERIFIED (not swept)**.
+- **What changes in the map:** IVF-PQ is no longer "memory, not speed" in RAM: with per-query tables it matches IVF-Flat's work at equal partitioning while using 12.6–31× less index memory. Its re-rank still needs the full vectors (V-08), so the memory saving holds only where those can live on a slower tier (M4).
+
