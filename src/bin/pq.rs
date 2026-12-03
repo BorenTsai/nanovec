@@ -12,15 +12,13 @@ const ITERS: usize = 10;
 
 fn main() -> std::io::Result<()> {
     let args: Vec<String> = std::env::args().skip(1).collect();
-    // `pairs`: only V-17's grid (no flat control; the m = d control without its pair; nprobe 16/64 × rerank 0/160/640).
+    // `pairs`: only V-17's grid, i.e. the flat control, no m = d control (V-08 measured it), nprobe 16/64 × rerank 0/160/640.
     let pairs = args.get(3).is_some_and(|a| a == "pairs");
     let r = start(&args, K)?;
     let (b, qs, n, d) = (&r.base, &r.queries, r.base.n(), r.base.dim);
     let pq_sample = (64 * KSUB).min(n);
-    if !pairs {
-        run_config_approx("control vectorized neon batch=1024", &r, K, n as f64, |q| vectorized::search(b, q, l2sq_neon, K, 1024));
-    }
-    let mut builds = vec![(1, d)];
+    run_config_approx("control vectorized neon batch=1024", &r, K, n as f64, |q| vectorized::search(b, q, l2sq_neon, K, 1024));
+    let mut builds = if pairs { vec![] } else { vec![(1, d)] };
     builds.extend([8, 16, 32].map(|m| (((n as f64).sqrt()).round() as usize, m)));
     for (nlist, m) in builds {
         let before = marker_ns(&b.data);
@@ -65,13 +63,11 @@ fn main() -> std::io::Result<()> {
                 };
                 let per_probe_ids = |q: &[f32]| idx.search(b, q, l2sq_neon, K, nprobe, rr);
                 run_config_approx(&label("", per_probe), &r, K, fixed + per_probe as f64, per_probe_ids);
-                if !(pairs && control) {
-                    let per_query_ids = |q: &[f32]| idx.search_query_table_with(b, q, l2sq_neon, K, nprobe, rr, |_| true);
-                    // Untimed: the fraction of queries whose top-k ids equal V-08's exactly.
-                    let same = (0..qs.n()).filter(|&q| per_query_ids(qs.row(q)) == per_probe_ids(qs.row(q))).count();
-                    let label_q = format!("{} ids_equal={:.4}", label("tables=per_query ", per_query), same as f64 / qs.n() as f64);
-                    run_config_approx(&label_q, &r, K, fixed + per_query as f64, per_query_ids);
-                }
+                let per_query_ids = |q: &[f32]| idx.search_query_table_with(b, q, l2sq_neon, K, nprobe, rr, |_| true);
+                // Untimed: the fraction of queries whose top-k ids equal V-08's exactly.
+                let same = (0..qs.n()).filter(|&q| per_query_ids(qs.row(q)) == per_probe_ids(qs.row(q))).count();
+                let label_q = format!("{} ids_equal={:.4}", label("tables=per_query ", per_query), same as f64 / qs.n() as f64);
+                run_config_approx(&label_q, &r, K, fixed + per_query as f64, per_query_ids);
             }
         }
     }
