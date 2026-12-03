@@ -1,0 +1,45 @@
+# V-11 review fix: `glove` is accepted only by ivf and hnsw (bench::start_any); every other binary's bench::start rejects it. Untimed, taskpolicy -b, git 46fa272 + this fix, 2026-12-03 18:07.
+$ taskpolicy -b target/release/pq glove 10000 10
+thread 'main' (80831612) panicked at src/bench.rs:207:5:
+assertion `left != right` failed: glove (angular, -dot) runs only in ivf and hnsw; this binary searches with L2
+  left: Some("glove")
+ right: Some("glove")
+exit=101
+$ taskpolicy -b target/release/fresh glove 10000 10 random
+thread 'main' (80831629) panicked at src/bench.rs:207:5:
+assertion `left != right` failed: glove (angular, -dot) runs only in ivf and hnsw; this binary searches with L2
+  left: Some("glove")
+ right: Some("glove")
+exit=101
+$ taskpolicy -b target/release/buffered glove 10000 10
+thread 'main' (80831645) panicked at src/bench.rs:207:5:
+assertion `left != right` failed: glove (angular, -dot) runs only in ivf and hnsw; this binary searches with L2
+  left: Some("glove")
+ right: Some("glove")
+exit=101
+$ taskpolicy -b target/release/engines v03 glove 10000 10
+thread 'main' (80831650) panicked at src/bench.rs:207:5:
+assertion `left != right` failed: glove (angular, -dot) runs only in ivf and hnsw; this binary searches with L2
+  left: Some("glove")
+ right: Some("glove")
+exit=101
+$ taskpolicy -b target/release/access glove 10000
+thread 'main' (80831655) panicked at src/bench.rs:207:5:
+assertion `left != right` failed: glove (angular, -dot) runs only in ivf and hnsw; this binary searches with L2
+  left: Some("glove")
+ right: Some("glove")
+exit=101
+$ taskpolicy -b target/release/ivf glove 10000 10   # accepted: header, controls and cell count (NOT REPRESENTATIVE timings omitted)
+exit=0
+qos_user_interactive_rc=0 set=glove n=10000 nq=10 d=100
+control vectorized neon batch=1024 n=10000 recall10=1.000000
+control ivf neon nlist=1 nprobe=1 scanned_per_query=10000 n=10000 recall10=1.000000
+cells: 20
+$ taskpolicy -b target/release/hnsw glove 10000 10   # accepted: header, controls and cell count (NOT REPRESENTATIVE timings omitted)
+exit=0
+qos_user_interactive_rc=0 set=glove n=10000 nq=10 d=100
+control vectorized neon batch=1024 n=10000 recall10=1.000000
+control hnsw neon m=8 ef=10000 hops_per_query=10007.3 dists_per_query=10047.4 n=10000 recall10=1.000000
+control hnsw neon m=16 ef=10000 hops_per_query=10005.0 dists_per_query=10067.0 n=10000 recall10=1.000000
+control hnsw neon m=32 ef=10000 hops_per_query=10004.9 dists_per_query=10083.8 n=10000 recall10=1.000000
+cells: 21

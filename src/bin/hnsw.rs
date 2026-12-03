@@ -1,6 +1,6 @@
 //! V-09: HNSW on a rung: a same-process flat control, then for M ∈ {8, 16, 32} one build (efConstruction 200)
 //! and an ef_search sweep; at 10K also an ef ≥ n control. V-11's `edge` adds ef 1280. Usage: hnsw sift|glove <n> <nq> [edge]
-use nanovec::bench::{end, join, marker_ns, run_config_approx, start};
+use nanovec::bench::{end, join, marker_ns, run_config_approx, start_any};
 use nanovec::exec::vectorized;
 use nanovec::hnsw::{Hnsw, EF_SWEEP};
 use std::time::Instant;
@@ -11,7 +11,7 @@ const EF_CONSTRUCTION: usize = 200;
 fn main() -> std::io::Result<()> {
     let args: Vec<String> = std::env::args().skip(1).collect();
     let edge = args.get(3).is_some_and(|a| a == "edge");
-    let r = start(&args, K)?;
+    let r = start_any(&args, K)?;
     let (b, qs, n) = (&r.base, &r.queries, r.base.n());
     let flat = |q: &[f32]| vectorized::search(b, q, r.kernel, K, 1024);
     run_config_approx("control vectorized neon batch=1024", &r, K, n as f64, flat);

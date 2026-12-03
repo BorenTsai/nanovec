@@ -200,9 +200,16 @@ pub fn synthetic_rung(n: usize, nq: usize, dim: usize, k: usize) -> Rung {
     Rung { base, queries, gt, kernel: l2sq_neon }
 }
 
-/// Common start of a timing binary: loads `sift|glove <n> <nq>` or `syn <n> <nq> <dim>` from `args` (synthetic
+/// Common start of a timing binary: loads `sift <n> <nq>` or `syn <n> <nq> <dim>` from `args` (synthetic
 /// ground truth is top-`k`), requests P-cores, prints the header and the start clock marker.
 pub fn start(args: &[String], k: usize) -> std::io::Result<Rung> {
+    let msg = "glove (angular, -dot) runs only in ivf and hnsw; this binary searches with L2";
+    assert_ne!(args.first().map(String::as_str), Some("glove"), "{msg}");
+    start_any(args, k)
+}
+
+/// `start` that also loads `glove <n> <nq>`, for binaries that search with `Rung::kernel` (ivf, hnsw).
+pub fn start_any(args: &[String], k: usize) -> std::io::Result<Rung> {
     let usage = "expected sift|glove <n_base> <n_queries> | syn <n_base> <n_queries> <dim>";
     let num = |i: usize| args.get(i).map(|a| a.parse::<usize>().expect(usage)).expect(usage);
     let (set, n, nq) = (args.first().expect(usage).as_str(), num(1), num(2));

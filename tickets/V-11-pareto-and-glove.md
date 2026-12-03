@@ -50,7 +50,7 @@ Before "HNSW does 1.7–1.8× less work than IVF-Flat" (V-09) goes further: are 
       - At 100K the edge improves IVF's ≥ 0.99 cell: 8,326 touched (nlist 2530, nprobe 128, recall 0.9948) against V-07's 11,292 (nlist 316, nprobe 32). It also improves ≥ 0.90 slightly (4,056 vs 4,207). ≥ 0.95 stays at V-07's 4,207.
       - HNSW's lead in touched vectors at 100K therefore goes from 8.5 / 5.2 / 8.6× to 8.2 / 5.2 / 6.3× (V-09's run 1, the same method).
       - That fits the "larger nlist narrows the lead" hypothesis, but only in touched vectors and only at 100K. V-07 found small lists cost up to ~27% more cycles per touched vector, and nothing here is timed, so **NOT VERIFIED** in cycles or at 1M.
-      - At 10K the edge only helps at ≥ 0.99 (1,823 vs 1,895).
+      - At 10K the edge helps slightly at ≥ 0.95 (1,335 touched at nlist 800, nprobe 32, vs V-07's 1,355; IVF/HNSW 3.4× → 3.3×) and at ≥ 0.99 (1,823 vs 1,895; 3.1× → 3.0×). ≥ 0.90 stays at V-07's 894.
     - **1M estimate, NOT VERIFIED** (`estimate_1M_edge.txt`): one `ivf sift 1000000 1000 edge` process takes **49–64 min**. The builds take 45–60 min, k-means at nlist 16000 alone 35–47 min (sample = n, 1.76·10¹¹ distances at V-07's 12.0–16.0 ns per build distance). The cells take ~1 min and the controls ~2.6 min. Five gated processes ≈ 4.1–5.3 h.
     - Peak RSS ≈ 2.1 GB, NOT VERIFIED: base + V-07's nlist = 1 control copy (alive all run) + a 512 MB sample + the reordered copy. The same sum gives 1.68 GB for V-07's nlist 4000, where 1.20–1.57 GB was measured. Fine for 16 GB.
   - **GloVe-100** (`results/V-11/glove_download.txt`, `gt_glove.txt`):
@@ -58,7 +58,7 @@ Before "HNSW does 1.7–1.8× less work than IVF-Flat" (V-09) goes further: are 
     - **Disk: `data/glove` = 482 MB** (+1.2 MB of ground truth). Free space went from 19 to 18 GiB.
     - Metric (`src/NOTES.md`, "Datasets and metrics"): rows are normalized on load (`data::normalize`, f64 norm). The kernel is `neg_dot_neon` = −dot. One kernel per set (`Rung::kernel`) serves search, `gt` and tie-aware recall, so a flat scan reproduces the ground truth bit for bit on float data.
     - SIFT moved from `l2sq_auto` to `l2sq_neon` for ground truth and recall. Both are exact on its integers, and the rebuilt `gt_10000`/`gt_100000` are byte-identical (`gt_sift_unchanged.txt`).
-    - **Ground truth:** `gt glove 10000 / 100000 / 1183514`. **`gt glove check`** (full set against ann-benchmarks' neighbours, tie-aware under −dot) gives recall@1/10/100 = 1.000000, with 2 of 100,000 positions at a different distance: near-ties rounded apart. Peak RSS 492 MB for the full set.
+    - **Ground truth:** `gt glove 10000 / 100000 / 1183514`, checked by `gt glove check` against ann-benchmarks' neighbours over the full set (see the review-fix entry below). Peak RSS 492 MB for the full set.
     - Tests: 30/30 pass, including `normalized_rows_rank_by_angle_under_the_negated_dot`. Build and clippy (all targets) are clean, and refcheck's clippy is clean (`tests.txt`).
     - **Smoke runs**, one at a time (`smoke_{ivf,hnsw}_glove_{10000,100000}.txt`; `ivf glove <n> 1000` and `hnsw glove <n> 1000`):
       - Every exact control holds on float data. The flat and nlist = 1 cells give recall 1.000000 (`run_config` asserts it), and HNSW at ef = n (10K) gives 1.000000 for M 8 / 16 / 32 with 10,052–10,102 distances.
@@ -97,3 +97,11 @@ Before "HNSW does 1.7–1.8× less work than IVF-Flat" (V-09) goes further: are 
     - `scripts/bench.sh results/V-11 glove-ivf-edge-n100000 8 /usr/bin/time -l target/release/ivf glove 100000 1000 edge`
     - `scripts/bench.sh results/V-11 glove-ivf-n100000 8 /usr/bin/time -l target/release/ivf glove 100000 1000` (default nlists 79/316/1265; approved by the architect 2026-12-03 as the fifth timed run)
     - `scripts/bench.sh results/V-11 glove-hnsw-edge-n100000 8 /usr/bin/time -l target/release/hnsw glove 100000 1000 edge`
+- 2026-12-03 (implementer, review fixes; `taskpolicy -b`):
+  - **10K edge sentence** corrected above: the edge also helps slightly at ≥ 0.95.
+  - **GloVe ground truth.** The evidence is `positions_with_different_distance=2/100000`: our full-set top-100 has the same −dot distance as ann-benchmarks' list at 99,998 of the 100,000 (query, rank) positions.
+    - `gt … check` now also reports the reverse direction (found = ann-benchmarks' list, truth = ours). Tie-aware recall@1/10/100 is 1.000000 / 0.999900 / 1.000000; forward it is 1.0 at all three (`gt_glove_reverse.txt`).
+    - The 0.9999 is one id in 10,000: an ann-benchmarks top-10 entry whose f32 −dot is just above our 10th distance, a near-tie rounded apart.
+  - **`glove` scope.** `bench::start` now rejects `glove` with "glove (angular, -dot) runs only in ivf and hnsw; this binary searches with L2". Only `ivf` and `hnsw` call `bench::start_any`, which accepts it.
+    - `pq`, `fresh`, `buffered`, `engines` and `access` each exit with that message, and `ivf`/`hnsw glove 10000 10` still run (exact controls at recall 1.0; `glove_scope.txt`).
+  - **Logs.** `tests.txt` is resaved at the new HEAD, and `smoke_ivf_default_sift_10000_25fb15a.txt` now starts with its command and a NOT REPRESENTATIVE header. The identity diff in `ivf_default_unchanged.txt` still holds.

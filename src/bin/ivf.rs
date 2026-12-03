@@ -1,6 +1,6 @@
 //! V-07: IVF-Flat on a rung: a same-process control cell, then for nlist in {√n/4, √n, 4√n} one build and an nprobe
 //! sweep to 128 (NEON, k = 10). V-11's `edge`: nlist 8√n, 16√n below 1M, nprobe to 512. Usage: ivf sift|glove <n> <nq> [edge]
-use nanovec::bench::{end, join, marker_ns, run_config, run_config_approx, start};
+use nanovec::bench::{end, join, marker_ns, run_config, run_config_approx, start_any};
 use nanovec::exec::vectorized;
 use nanovec::ivf::Ivf;
 use std::time::Instant;
@@ -11,7 +11,7 @@ const ITERS: usize = 10;
 fn main() -> std::io::Result<()> {
     let args: Vec<String> = std::env::args().skip(1).collect();
     let edge = args.get(3).is_some_and(|a| a == "edge");
-    let r = start(&args, K)?;
+    let r = start_any(&args, K)?;
     let (n, qs, kernel) = (r.base.n(), &r.queries, r.kernel);
     // Control: one list holding every row, against the M1 winner, both in cycles per row/touched vector.
     let one = Ivf::build(&r.base, 1, n.min(64), 1, 7, kernel);

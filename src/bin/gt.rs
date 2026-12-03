@@ -40,18 +40,21 @@ fn main() -> std::io::Result<()> {
         assert!(v.data.iter().all(|&id| (id as usize) < n), "id out of range");
     }
     // SIFT's integer coordinates make its f32 distances exact; GloVe's are f32 dot products, so near-ties may round apart.
-    let mut recall = [0.0f64; 3];
+    // recall[0]: found = ours, truth = provided; recall[1]: the reverse.
+    let mut recall = [[0.0f64; 3]; 2];
     let mut diff_pos = 0;
     for q in 0..NQ {
         let (o, g, qv) = (ours.row(q), given.row(q), queries.row(q));
-        for (r, k) in recall.iter_mut().zip([1, 10, 100]) {
-            *r += recall_at_k(&base, qv, o, g, k, kernel) / NQ as f64;
+        for (k_i, k) in [1, 10, 100].into_iter().enumerate() {
+            recall[0][k_i] += recall_at_k(&base, qv, o, g, k, kernel) / NQ as f64;
+            recall[1][k_i] += recall_at_k(&base, qv, g, o, k, kernel) / NQ as f64;
         }
         let d = |id: u32| kernel(base.row(id as usize), qv);
         diff_pos += o.iter().zip(g).filter(|(&a, &b)| d(a) != d(b)).count();
     }
-    println!("ours={} vs provided, tie-aware: recall@1={:.6} recall@10={:.6} recall@100={:.6}",
-        out.display(), recall[0], recall[1], recall[2]);
+    for (r, dir) in recall.iter().zip(["ours vs provided", "provided vs ours"]) {
+        println!("{dir} ({}), tie-aware: recall@1={:.6} recall@10={:.6} recall@100={:.6}", out.display(), r[0], r[1], r[2]);
+    }
     println!("positions_with_different_distance={diff_pos}/{}", NQ * K);
     Ok(())
 }

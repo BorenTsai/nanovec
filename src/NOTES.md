@@ -83,6 +83,7 @@
 - **One kernel per set** (`bench::set_kernel`, carried as `Rung::kernel`): it is the distance for search, ground truth (`gt`) and tie-aware recall alike.
   - SIFT: `l2sq_neon`. Ground truth and recall used `l2sq_auto` before V-11; both are exact on SIFT's integer data, and the rebuilt `gt_10000`/`gt_100000` files are byte-identical (`results/V-11/gt_sift_unchanged.txt`).
   - GloVe-100 (angular): `bench::read_set` normalizes base and query rows on load (`data::normalize`, norm in f64), and the kernel is `neg_dot_neon` = −dot, which on unit vectors ranks by angle. Using the search kernel for ground truth too means a flat scan reproduces the ground truth bit for bit, so `run_config`'s recall = 1.0 assertion holds on float data.
-  - `gt glove check` compares our full-set (1,183,514) top-100 with ann-benchmarks' neighbours, tie-aware under −dot.
+  - `gt glove check` compares our full-set (1,183,514) top-100 with ann-benchmarks' neighbours, tie-aware under −dot in both directions.
+  - Only `ivf` and `hnsw` take `glove` (`bench::start_any`); every other binary still searches with `l2sq_neon`, so `bench::start` rejects it.
 - **IVF on GloVe** uses −dot in k-means, assignment, probing and the scan. Centroids are plain means (not renormalized), so assignment is by |c|·cos(x, c), not cosine alone; spherical k-means (normalized centroids) is not implemented.
 - **`ivf … edge`** (V-11): the same controls, then nlist 8√n and 16√n with nprobe 1…512 (capped at nlist). At n ≥ 1M only 8√n runs (architect, 2026-12-03): 16√n's k-means (~35–47 min, NOT VERIFIED) waits until 8√n clearly beats 4√n at recall ≥ 0.95. **`hnsw … edge`** adds ef 1280 to the sweep. Default grids and output are unchanged.

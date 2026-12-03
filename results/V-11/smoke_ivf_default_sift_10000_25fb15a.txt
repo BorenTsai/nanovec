@@ -1,3 +1,4 @@
+$ taskpolicy -b target/release/ivf sift 10000 1000   # 25fb15a (git archive build in scratch, data symlinked), 2026-12-03 13:08–13:10; NOT REPRESENTATIVE (background QoS, queue running)
 qos_user_interactive_rc=0 set=sift n=10000 nq=1000 d=128
 marker start ns_per_dist=2647.213,2792.412,2789.430,3135.534,2963.660
 control vectorized neon batch=1024 n=10000 passes=1 recall10=1.000000 ns_per_row=68.405,67.770,65.389,69.951,67.166 qps=1461.890,1475.582,1529.313,1429.582,1488.842 p50_us=741.000,740.750,740.042,742.708,740.542 p99_us=1981.250,2486.417,1482.541,2188.083,1688.584 p_share=0.000,0.000,0.000,0.000,0.000 cycles_per_row=71.818,73.713,72.440,72.270,73.270
