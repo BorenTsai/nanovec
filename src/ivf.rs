@@ -5,7 +5,7 @@ use crate::exec::volcano::{push_topk, Cand};
 use crate::kernels::Kernel;
 use std::collections::BinaryHeap;
 
-const BATCH: usize = 1024; // rows per distance-column batch (V-03/V-06 winner)
+pub(crate) const BATCH: usize = 1024; // rows per distance-column batch (V-03/V-06 winner)
 
 pub struct Ivf {
     pub centroids: Vecs<f32>,

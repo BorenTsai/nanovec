@@ -96,10 +96,10 @@ impl Hnsw {
         let (q, mut stats) = (base.row(v as usize), Stats::default());
         let mut eps = vec![entry];
         for l in (lv + 1..=top).rev() {
-            eps = vec![self.greedy(base, q, eps[0], l, &mut stats)];
+            eps = vec![self.greedy(base, q, self.kernel, eps[0], l, &mut stats)];
         }
         for l in (0..=lv.min(top)).rev() {
-            let w = self.search_layer(base, q, &eps, ef_construction, l, &mut stats, |_| true);
+            let w = self.search_layer(base, q, self.kernel, &eps, ef_construction, l, &mut stats, |_| true);
             // Paper Alg. 1: a new node links to M neighbours on every layer; the 2M cap on layer 0 only
             // bounds back-links (re-pruned in `link`).
             let chosen = self.select(base, &w, self.m);
@@ -149,14 +149,14 @@ impl Hnsw {
     }
 
     /// Greedy walk to a local minimum on layer `l` (ef = 1).
-    fn greedy(&self, base: &Vecs<f32>, q: &[f32], mut cur: u32, l: usize, st: &mut Stats) -> u32 {
-        let mut d = (self.kernel)(q, base.row(cur as usize));
+    fn greedy<T>(&self, base: &Vecs<T>, q: &[T], kernel: Kernel<T>, mut cur: u32, l: usize, st: &mut Stats) -> u32 {
+        let mut d = kernel(q, base.row(cur as usize));
         st.dists += 1;
         loop {
             st.hops += 1;
             let mut best = (d, cur);
             for &u in self.layers[l].neighbours(cur) {
-                let du = (self.kernel)(q, base.row(u as usize));
+                let du = kernel(q, base.row(u as usize));
                 st.dists += 1;
                 if (du, u) < best {
                     best = (du, u);
@@ -172,8 +172,8 @@ impl Hnsw {
     /// Beam search on layer `l` from `eps`; returns up to `ef` nearest found with `keep(id)` true, sorted by
     /// (distance, id). Nodes failing `keep` (V-15 tombstones) are still expanded, just never returned.
     #[allow(clippy::too_many_arguments)]
-    fn search_layer(
-        &self, base: &Vecs<f32>, q: &[f32], eps: &[u32], ef: usize, l: usize, st: &mut Stats,
+    fn search_layer<T>(
+        &self, base: &Vecs<T>, q: &[T], kernel: Kernel<T>, eps: &[u32], ef: usize, l: usize, st: &mut Stats,
         keep: impl Fn(u32) -> bool,
     ) -> Vec<Cand<()>> {
         let mut vis = self.visited.borrow_mut();
@@ -182,7 +182,7 @@ impl Hnsw {
         let (mut cand, mut res) = (BinaryHeap::new(), BinaryHeap::new());
         for &e in eps {
             vis.0[e as usize] = stamp;
-            let d = (self.kernel)(q, base.row(e as usize));
+            let d = kernel(q, base.row(e as usize));
             st.dists += 1;
             cand.push(Reverse(Cand(d, e, ())));
             if keep(e) {
@@ -202,7 +202,7 @@ impl Hnsw {
                     continue;
                 }
                 vis.0[u as usize] = stamp;
-                let du = (self.kernel)(q, base.row(u as usize));
+                let du = kernel(q, base.row(u as usize));
                 st.dists += 1;
                 let cu = Cand(du, u, ());
                 if res.len() < ef || res.peek().is_some_and(|w| cu < *w) {
@@ -226,12 +226,19 @@ impl Hnsw {
 
     /// `search` returning only ids with `keep(id)` true (V-15 tombstones); dead nodes are still traversed.
     pub fn search_with(&self, base: &Vecs<f32>, q: &[f32], k: usize, ef: usize, keep: impl Fn(u32) -> bool) -> (Vec<u32>, Stats) {
+        self.search_rows(base, q, self.kernel, k, ef, keep)
+    }
+
+    /// `search_with` over rows of any type T scored by `kernel`: V-16 walks the f32-built graph with u8 rows.
+    pub fn search_rows<T>(
+        &self, base: &Vecs<T>, q: &[T], kernel: Kernel<T>, k: usize, ef: usize, keep: impl Fn(u32) -> bool,
+    ) -> (Vec<u32>, Stats) {
         let mut st = Stats::default();
         let Some((mut cur, top)) = self.entry else { return (Vec::new(), st) };
         for l in (1..=top).rev() {
-            cur = self.greedy(base, q, cur, l, &mut st);
+            cur = self.greedy(base, q, kernel, cur, l, &mut st);
         }
-        let w = self.search_layer(base, q, &[cur], ef.max(k), 0, &mut st, keep);
+        let w = self.search_layer(base, q, kernel, &[cur], ef.max(k), 0, &mut st, keep);
         (w.into_iter().take(k).map(|c| c.1).collect(), st)
     }
 
