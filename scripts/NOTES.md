@@ -21,7 +21,7 @@
 - **Per-cell attribution.** `v18-stamp.py` stamps each stdout line of `access` with wall time. The TOC's `start-date` (ms precision) maps those stamps to trace time, so cell k's window runs from the previous line to its own.
   - Windows are trimmed by 30 ms at each end.
   - **Per row:** (events / `FIXED_CYCLES` in the window) × the binary's own median `cycles_per_row`.
-  - **`coverage`** = untrimmed window cycles / (cycles_per_row × (7·passes − 1) × n), the rows `bench::reps` runs. It checks the attribution: about 1 means the window caught the cell's cycles.
-- **Reading the events.** On this core the L1D miss and L1D TLB events count load **uops** that miss, not lines. A random NEON row (32 loads) shows about 32, so they cannot show how many lines missed.
+  - **`coverage`** = untrimmed window cycles / (cycles_per_row × (7·passes − 1) × n), the rows `bench::reps` runs. About 1 means the window size matches; it cannot detect a shifted window and mixes dropped cross-core intervals with other threads' cycles (up to ~7% in 1M contiguous scalar b1; ≤ 1% for NEON cells).
+- **Reading the events.** On this core the L1D miss and L1D TLB events count load **uops** that miss, not lines. A NEON row is 16 `ldp q,q` (32 load uops) and a random row shows about 32, so they cannot show how many lines missed.
   - `L2_TLB_MISS_DATA` equals `MMU_TABLE_WALK_DATA` (one walk per L2 TLB miss).
   - The CPU's event database (`/usr/share/kpep/a15.plist`) has no L2-cache-miss or DRAM event.

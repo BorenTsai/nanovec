@@ -4,6 +4,7 @@
 set -euo pipefail
 dir=$1; tag=$2; shift 2
 tmp=$(mktemp -d); trap 'rm -rf "$tmp"' EXIT
+{ date; pmset -g batt; pmset -g | grep lowpowermode; } > "$dir/${tag}_power.txt"
 xcrun instrumentbuilder -i scripts/v18-pmc6.instrpkg -o "$tmp/pmc6.instrdst" -l ktrace \
   -L /Applications/Xcode.app/Contents/Applications/Instruments.app/Contents/Packages > /dev/null
 xcrun xctrace record --package "$tmp/pmc6.instrdst" --instrument 'nanovec PMC6' --output "$tmp/run.trace" \

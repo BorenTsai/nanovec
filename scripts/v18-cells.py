@@ -18,9 +18,7 @@ def rows(f):
             cells.append(c)
         t, th, core, pmc = cells[0], cells[1], cells[2], cells[-1]
         if pmc.tag == "pmc-events" and core.tag == "core":
-            tid = th.find("tid")
-            tid = ids[tid.attrib["ref"]].text if "ref" in tid.attrib else tid.text
-            out.append((int(t.text), tid, int(core.text), [int(x) for x in pmc.text.split()]))
+            out.append((int(t.text), th.find("tid").text, int(core.text), [int(x) for x in pmc.text.split()]))
         row.clear()
     return out
 
@@ -41,8 +39,6 @@ for line in open(sys.argv[3]):
         cells.append((" ".join(text.split()[:3]), prev, rel, cpr, int(f["passes"]), int(f["n"])))
         prev = rel
 r = rows(gzip.open(sys.argv[2]))
-tid = statistics.mode(x[1] for x in r)
-r = [x for x in r if x[1] == tid]
 print(f"events={','.join(events)} samples={len(r)} trim_s={TRIM}")
 print("cell | binary_cycles_per_row | coverage | " + " | ".join(f"{e}_per_row" for e in events if e != "FIXED_CYCLES") + " | intervals kept/cross-core")
 for key, lo, hi, cpr, passes, n in cells:
