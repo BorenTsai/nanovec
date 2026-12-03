@@ -1,0 +1,39 @@
+# V-11 clock-free: fewest vectors touched per query (IVF: scanned + nlist; HNSW: distances) among cells reaching each recall,
+# GloVe-100 smoke runs (default grids) against SIFT (V-07/V-09 run 1) at the same rung. Recall, scanned and distances are deterministic. Script:
+#   # V-11 smoke: fewest vectors touched per query (IVF: scanned + nlist; HNSW: distances) among cells reaching each recall,
+#   # per index; clock-free, from raw ivf/hnsw output. Usage: python3 -I <this> <ivf output> <hnsw output>
+#   import sys, re
+#   best = {}
+#   for path in sys.argv[1:]:
+#       for line in open(path):
+#           m = re.match(r"(ivf|hnsw) neon (?:nlist=(\d+) nprobe=(\d+) scanned_per_query=(\S+)|m=(\d+) ef=(\d+) hops_per_query=\S+ dists_per_query=(\S+)) .*recall10=(\S+)", line)
+#           if not m:
+#               continue
+#           touched = float(m[4]) + int(m[2]) if m[1] == "ivf" else float(m[7])
+#           cfg = f"nlist={m[2]} nprobe={m[3]}" if m[1] == "ivf" else f"m={m[5]} ef={m[6]}"
+#           for t in (0.90, 0.95, 0.99):
+#               if float(m[8]) >= t and touched < best.get((m[1], t), (1e18,))[0]:
+#                   best[(m[1], t)] = (touched, cfg, float(m[8]))
+#   for t in (0.90, 0.95, 0.99):
+#       i, h = best.get(("ivf", t)), best.get(("hnsw", t))
+#       show = lambda b: f"{b[0]:9.0f} ({b[1]}, recall {b[2]:.4f})" if b else "      none"
+#       ratio = f"{i[0] / h[0]:.1f}x" if i and h else "n/a"
+#       print(f"recall>={t:.2f}: ivf {show(i)} | hnsw {show(h)} | ivf/hnsw touched {ratio}")
+$ python3 -I v11_touched.py results/V-11/smoke_ivf_glove_10000.txt results/V-11/smoke_hnsw_glove_10000.txt
+recall>=0.90: ivf      2686 (nlist=400 nprobe=64, recall 0.9291) | hnsw      1481 (m=8 ef=160, recall 0.9206) | ivf/hnsw touched 1.8x
+recall>=0.95: ivf      4515 (nlist=400 nprobe=128, recall 0.9765) | hnsw      2544 (m=8 ef=320, recall 0.9692) | ivf/hnsw touched 1.8x
+recall>=0.99: ivf      7752 (nlist=100 nprobe=64, recall 0.9952) | hnsw      4162 (m=32 ef=160, recall 0.9982) | ivf/hnsw touched 1.9x
+$ python3 -I v11_touched.py results/V-07/n10000-1_run1.txt results/V-09/n10000-1_run1.txt
+recall>=0.90: ivf       894 (nlist=400 nprobe=16, recall 0.9211) | hnsw       266 (m=8 ef=20, recall 0.9292) | ivf/hnsw touched 3.4x
+recall>=0.95: ivf      1355 (nlist=400 nprobe=32, recall 0.9804) | hnsw       404 (m=8 ef=40, recall 0.9775) | ivf/hnsw touched 3.4x
+recall>=0.99: ivf      1895 (nlist=100 nprobe=16, recall 0.9903) | hnsw       606 (m=32 ef=20, recall 0.9926) | ivf/hnsw touched 3.1x
+
+$ python3 -I v11_touched.py results/V-11/smoke_ivf_glove_100000.txt results/V-11/smoke_hnsw_glove_100000.txt
+recall>=0.90: ivf     19884 (nlist=316 nprobe=32, recall 0.9212) | hnsw      3175 (m=16 ef=160, recall 0.9193) | ivf/hnsw touched 6.3x
+recall>=0.95: ivf     34305 (nlist=316 nprobe=64, recall 0.9660) | hnsw      5693 (m=16 ef=320, recall 0.9624) | ivf/hnsw touched 6.0x
+recall>=0.99: ivf     56961 (nlist=316 nprobe=128, recall 0.9909) | hnsw     17529 (m=32 ef=640, recall 0.9981) | ivf/hnsw touched 3.2x
+$ python3 -I v11_touched.py results/V-07/n100000-1_run1.txt results/V-09/n100000-1_run1.txt
+recall>=0.90: ivf      4207 (nlist=1265 nprobe=32, recall 0.9513) | hnsw       497 (m=8 ef=40, recall 0.9227) | ivf/hnsw touched 8.5x
+recall>=0.95: ivf      4207 (nlist=1265 nprobe=32, recall 0.9513) | hnsw       811 (m=8 ef=80, recall 0.9746) | ivf/hnsw touched 5.2x
+recall>=0.99: ivf     11292 (nlist=316 nprobe=32, recall 0.9913) | hnsw      1317 (m=32 ef=40, recall 0.9934) | ivf/hnsw touched 8.6x
+

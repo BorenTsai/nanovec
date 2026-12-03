@@ -1,0 +1,54 @@
+# V-11 one-off, untimed (taskpolicy -b): k-means partition by -dot (what `ivf glove` does) vs by squared L2 on normalized GloVe;
+# probes rank lists by the partition's kernel, rows are scanned by -dot, recall is tie-aware against gt_<n> (-dot). Source:
+#   // V-11 one-off (untimed): IVF on normalized GloVe with k-means/assignment/probes by -dot (as `ivf glove`) vs by squared L2
+#   // (plain Lloyd's on unit rows); both scan with -dot, recall against the -dot ground truth. Usage: kmcheck <n> <nq> <nlist>
+#   use nanovec::bench::{load_set, mean_recall};
+#   use nanovec::ivf::Ivf;
+#   use nanovec::kernels::{l2sq_neon, neg_dot_neon, Kernel};
+#   
+#   fn main() {
+#       let a: Vec<usize> = std::env::args().skip(1).map(|x| x.parse().unwrap()).collect();
+#       let (r, nlist) = (load_set("glove", a[0], a[1]).unwrap(), a[2]);
+#       let n = r.base.n();
+#       for (name, k) in [("neg_dot", neg_dot_neon as Kernel), ("l2sq", l2sq_neon)] {
+#           let idx = Ivf::build(&r.base, nlist, (64 * nlist).min(n), 10, 7, k);
+#           let mut lens: Vec<usize> = (0..nlist).map(|l| idx.list_len(l)).collect();
+#           lens.sort_unstable();
+#           println!("partition={name} nlist={nlist} lists min/median/max={}/{}/{}", lens[0], lens[nlist / 2], lens[nlist - 1]);
+#           for nprobe in [1, 4, 16, 64] {
+#               // Probes with the partition's own kernel, then scans with -dot: rank lists by `k`, rows by -dot.
+#               let scanned = (0..r.queries.n()).map(|q| idx.scanned(r.queries.row(q), k, nprobe)).sum::<usize>() as f64 / r.queries.n() as f64;
+#               let rec = mean_recall(&r, 10, |q| {
+#                   let mut best: Vec<(f32, u32)> = idx.probes(q, k, nprobe).into_iter().flat_map(|l| {
+#                       let (lo, hi) = (idx.offsets[l], idx.offsets[l + 1]);
+#                       (lo..hi).map(|p| (neg_dot_neon(q, &idx.data[p * 100..(p + 1) * 100]), idx.ids[p])).collect::<Vec<_>>()
+#                   }).collect();
+#                   best.sort_by(|x, y| x.0.total_cmp(&y.0).then(x.1.cmp(&y.1)));
+#                   best.into_iter().take(10).map(|c| c.1).collect()
+#               });
+#               println!("  nprobe={nprobe} scanned_per_query={scanned:.1} recall10={rec:.4}");
+#           }
+#       }
+#   }
+$ taskpolicy -b <scratch>/kmcheck 10000 1000 100   # nanovec af7f5f1
+partition=neg_dot nlist=100 lists min/median/max=15/55/568
+  nprobe=1 scanned_per_query=239.6 recall10=0.4169
+  nprobe=4 scanned_per_query=825.6 recall10=0.6785
+  nprobe=16 scanned_per_query=2721.6 recall10=0.8919
+  nprobe=64 scanned_per_query=7652.5 recall10=0.9952
+partition=l2sq nlist=100 lists min/median/max=8/90/244
+  nprobe=1 scanned_per_query=128.0 recall10=0.3360
+  nprobe=4 scanned_per_query=474.7 recall10=0.5992
+  nprobe=16 scanned_per_query=1766.9 recall10=0.8261
+  nprobe=64 scanned_per_query=6714.8 recall10=0.9877
+$ taskpolicy -b <scratch>/kmcheck 100000 1000 316   # nanovec af7f5f1
+partition=neg_dot nlist=316 lists min/median/max=18/156/4478
+  nprobe=1 scanned_per_query=1030.4 recall10=0.4510
+  nprobe=4 scanned_per_query=3384.0 recall10=0.6982
+  nprobe=16 scanned_per_query=10954.6 recall10=0.8646
+  nprobe=64 scanned_per_query=33989.4 recall10=0.9660
+partition=l2sq nlist=316 lists min/median/max=12/282/915
+  nprobe=1 scanned_per_query=419.9 recall10=0.3703
+  nprobe=4 scanned_per_query=1551.4 recall10=0.6124
+  nprobe=16 scanned_per_query=5608.7 recall10=0.7938
+  nprobe=64 scanned_per_query=20810.2 recall10=0.9363

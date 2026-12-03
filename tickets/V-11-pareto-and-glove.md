@@ -1,5 +1,5 @@
 # V-11: fairness and generality: reference HNSW, the IVF sweep edge, GloVe and high dimension
-Status: todo | Milestone: M2 | Depends on: V-07, V-08, V-09
+Status: in-progress | Milestone: M2 | Depends on: V-07, V-08, V-09
 
 ## Question
 Before "HNSW does 1.7–1.8× less work than IVF-Flat" (V-09) goes further: are our implementations fair rather than strawmen, did V-07's sweep cut IVF short, and does the ranking hold on a harder distribution and at modern embedding dimensions?
@@ -22,3 +22,59 @@ Before "HNSW does 1.7–1.8× less work than IVF-Flat" (V-09) goes further: are 
 - [ ] Reference library within a stated factor of our HNSW at equal recall, or the gap explained
 - [ ] IVF extension table, and curves for both new datasets, in `results/V-11/`; disk use recorded
 - [ ] Answer: the "data fits in RAM" rows of the map for the new datasets, and whether V-09's ranking survives
+
+## Work log
+- 2026-12-03 (implementer; worktree `nanovec-v11`, branch `v11-wip` from 25fb15a; round 1 = reference check, IVF edge code + estimate, GloVe-100 at 10K/100K; GIST-960 held by the user). A V-15 gated run held the queue from 12:56, so every build, download and run used `taskpolicy -b`. **Nothing here is timed or gated:** every ns, cycles, QPS and build_s in these files is NOT REPRESENTATIVE (E-cores, contended); recall, distance counts, scanned rows, list sizes and bytes are the evidence.
+  - **New dependency (refcheck/ only):** `usearch = "=2.26.6"`, default features off: the reference HNSW for the fairness check. nanovec's own `Cargo.toml` and `Cargo.lock` are unchanged; `refcheck/` is its own workspace and depends on nanovec by path (loader, tie-aware recall, `EF_SWEEP`, `l2sq_neon`).
+  - **Why usearch, not hnsw_rs.** Both build cleanly with no warnings (`results/V-11/refcheck_build.txt`: usearch 21 crates, 65 MB target; hnsw_rs 0.3.5 72 crates, 164 MB). The choice is algorithm fidelity, read from the sources (design guidance, not evidence):
+    - usearch (`include/usearch/index.hpp`) is hnswlib's algorithm. A new node keeps M neighbours by the heuristic (`refine_(…, config_.connectivity, …)`). An overflowing neighbour list is re-refined to 2M on layer 0 and M above. Upper layers are walked greedily to a local minimum, and the beam is max(ef, k). So keepPruned is the only difference from ours.
+    - hnsw_rs differs in three more ways: a new node links 2M neighbours on layer 0, overflowing lists are truncated by distance (`reverse_update_neighborhood_simple`), and search takes one step per upper layer (`search_filter`). It also asserts non-negative distances, which rules out −dot for GloVe.
+  - **Reference check** (`refcheck/src/main.rs`, run from nanovec's root as `refcheck/target/release/refcheck <n> 1000`):
+    - Method: rows 0..n inserted in order on one thread; M ∈ {16, 32}, efConstruction 200, f32 storage. The distance is a custom usearch metric, `l2sq_neon` plus an atomic call counter. ef follows V-09's `EF_SWEEP`; recall@10 is nanovec's tie-aware `mean_recall` on the same `gt_<n>` files. dists_per_query = metric calls during the recall pass / nq. No QPS: nothing is timed this round, and the counting callback slows usearch anyway.
+    - Counter check, 10K: ef = n gives recall 1.0 with 10,051 / 10,055 distances (M 16 / 32; V-09's own control 10,059–10,098), so every distance usearch computes is counted.
+    - Result (`refcheck_compare.txt`, log-interpolated between adjacent ef cells): **ours/usearch distances at equal recall = 1.00–1.11×** wherever both curves bracket the threshold:
+
+      | n, M | recall 0.90 | 0.95 | 0.99 |
+      |---|---|---|---|
+      | 10K, 16 | ours ≤ 289 (ef 10 already 0.919), usearch 256 | 1.09 | 1.09 |
+      | 10K, 32 | bound (ours ef 10 = 0.966) | bound | 1.04 |
+      | 100K, 16 | 1.07 | 1.03 | 1.02 |
+      | 100K, 32 | bound (ours ef 10 = 0.911) | 1.11 | 1.00 |
+
+    - **Shape:** the same curve, with usearch slightly to the left. Per ef, usearch gives lower recall at small ef (100K M 32, ef 10: 0.840 vs our 0.911) for fewer distances (391 vs 607). Its graph is sparser: 2.06M of 3.31M edge slots at M 16 and 2.59M of 6.51M at M 32 (`build` lines; all layers), where our keepPruned fill tops every new node up to M. Our edge count wasn't measured, so **NOT VERIFIED** that the fill explains the per-ef gap.
+    - The hypothesis (at most ~1.5×) holds at 10K and 100K. Peak RSS: 21 MB at 10K, 143 MB at 100K.
+  - **IVF sweep edge** (`ivf sift|glove <n> <nq> edge`): the same two controls, then nlist 8√n and 16√n with nprobe 1, 2, …, 512 (capped at nlist). At 1M that is nlist 8000 and 16000.
+    - The default grid and output are unchanged. The new binary and a 25fb15a build give identical labels, recall, scanned, list sizes and bytes on all 28 lines of `ivf sift 10000 1000`, timing fields stripped (`ivf_default_unchanged.txt`).
+    - **Smoke runs, 10K and 100K** (`smoke_ivf_edge_sift_{10000,100000}.txt`): 2 builds and 20 cells each, and recall rises monotonically with nprobe in both nlists. At 100K, nlist 2530 / 5060 have lists of 1–175 / 1–87 rows (median 37 / 18). Peak RSS at 100K is 246 MB.
+    - **Clock-free comparison** (`edge_touched.txt`): the fewest vectors touched per query (scanned + nlist) per recall threshold, from V-07's grid plus the edge.
+      - At 100K the edge improves IVF's ≥ 0.99 cell: 8,326 touched (nlist 2530, nprobe 128, recall 0.9948) against V-07's 11,292 (nlist 316, nprobe 32). It also improves ≥ 0.90 slightly (4,056 vs 4,207). ≥ 0.95 stays at V-07's 4,207.
+      - HNSW's lead in touched vectors at 100K therefore goes from 8.5 / 5.2 / 8.6× to 8.2 / 5.2 / 6.3× (V-09's run 1, the same method).
+      - That fits the "larger nlist narrows the lead" hypothesis, but only in touched vectors and only at 100K. V-07 found small lists cost up to ~27% more cycles per touched vector, and nothing here is timed, so **NOT VERIFIED** in cycles or at 1M.
+      - At 10K the edge only helps at ≥ 0.99 (1,823 vs 1,895).
+    - **1M estimate, NOT VERIFIED** (`estimate_1M_edge.txt`): one `ivf sift 1000000 1000 edge` process takes **49–64 min**. The builds take 45–60 min, k-means at nlist 16000 alone 35–47 min (sample = n, 1.76·10¹¹ distances at V-07's 12.0–16.0 ns per build distance). The cells take ~1 min and the controls ~2.6 min. Five gated processes ≈ 4.1–5.3 h.
+    - Peak RSS ≈ 2.1 GB, NOT VERIFIED: base + V-07's nlist = 1 control copy (alive all run) + a 512 MB sample + the reordered copy. The same sum gives 1.68 GB for V-07's nlist 4000, where 1.20–1.57 GB was measured. Fine for 16 GB.
+  - **GloVe-100** (`results/V-11/glove_download.txt`, `gt_glove.txt`):
+    - Download: `scripts/get-glove.sh`, from http://ann-benchmarks.com/glove-100-angular.hdf5. 485,413,888 bytes, sha256 544af1d5e84e112cd4749571dcfd8ca109818a572f850af75a3a09e093a953c4, converted by the generalized `scripts/hdf5-to-vecs.py` (now takes the set name; `get-sift.sh` passes `sift`). The script ran end to end on the downloaded file, and the HDF5 is deleted. 1,183,514 × 100 base, 10,000 queries, no zero rows.
+    - **Disk: `data/glove` = 482 MB** (+1.2 MB of ground truth). Free space went from 19 to 18 GiB.
+    - Metric (`src/NOTES.md`, "Datasets and metrics"): rows are normalized on load (`data::normalize`, f64 norm). The kernel is `neg_dot_neon` = −dot. One kernel per set (`Rung::kernel`) serves search, `gt` and tie-aware recall, so a flat scan reproduces the ground truth bit for bit on float data.
+    - SIFT moved from `l2sq_auto` to `l2sq_neon` for ground truth and recall. Both are exact on its integers, and the rebuilt `gt_10000`/`gt_100000` are byte-identical (`gt_sift_unchanged.txt`).
+    - **Ground truth:** `gt glove 10000 / 100000 / 1183514`. **`gt glove check`** (full set against ann-benchmarks' neighbours, tie-aware under −dot) gives recall@1/10/100 = 1.000000, with 2 of 100,000 positions at a different distance: near-ties rounded apart. Peak RSS 492 MB for the full set.
+    - Tests: 30/30 pass, including `normalized_rows_rank_by_angle_under_the_negated_dot`. Build and clippy (all targets) are clean, and refcheck's clippy is clean (`tests.txt`).
+    - **Smoke runs**, one at a time (`smoke_{ivf,hnsw}_glove_{10000,100000}.txt`; `ivf glove <n> 1000` and `hnsw glove <n> 1000`):
+      - Every exact control holds on float data. The flat and nlist = 1 cells give recall 1.000000 (`run_config` asserts it), and HNSW at ef = n (10K) gives 1.000000 for M 8 / 16 / 32 with 10,052–10,102 distances.
+      - Peak RSS at 100K: IVF 128 MB, HNSW 71 MB.
+    - **GloVe is much harder than SIFT for both indexes.** At 100K and recall 0.99, IVF touches 56,961 vectors (nlist 316, nprobe 128: 57% of the base) and HNSW 17,529 (M 32, ef 640). On SIFT the same figures are 11,292 and 1,317.
+    - **The ranking holds in touched vectors, by a smaller margin** (`glove_touched.txt`: fewest touched per query reaching each recall, against V-07/V-09 run 1 by the same method). HNSW touches 1.8 / 1.8 / 1.9× fewer than IVF at recall 0.90 / 0.95 / 0.99 at 10K (SIFT 3.4 / 3.4 / 3.1×), and 6.3 / 6.0 / 3.2× fewer at 100K (SIFT 8.5 / 5.2 / 8.6×). Cycles per touched vector were not measured (nothing timed), so **NOT VERIFIED** in cycles.
+    - **Both sweeps hit their edges on GloVe at 100K.**
+      - IVF nlist 1265 tops out at 0.9416 at the nprobe cap of 128, and its build left one empty list (`list_min=0`).
+      - HNSW reaches 0.99 only at ef 640, the top of `EF_SWEEP` (M 32: 0.9899 at ef 320, 0.9981 at 640). M 8 never gets past 0.934.
+    - **IVF partition on GloVe** (`glove_kmeans_partition.txt`, a one-off scratch program embedded in the file). k-means by −dot (what `ivf glove` does) gives skewed lists: 18–4,478 rows at 100K nlist 316, against 12–915 for plain L2 Lloyd's on the same unit rows. Per scanned row, recall is about the same:
+      - At 100K, −dot gives 0.8646 at 10,955 scanned; L2 gives 0.7938 at 5,609 and 0.9363 at 20,810, which log-interpolates to ~0.866 at 10,955.
+      - At 10K, −dot gives 0.8919 at 2,722 against an interpolated ~0.878 for L2.
+      - So the −dot partition doesn't handicap IVF in work, but its skew may hurt p99. Spherical k-means wasn't tried.
+  - **For the architect:**
+    - **1M edge plan.** One gated process takes ~49–64 min, ~4.1–5.3 h for five (NOT VERIFIED), almost all of it k-means at nlist 16000. A smaller sample at 16000 (say 32·nlist) would roughly halve that, but it breaks V-07's 64·nlist rule. Freeing the nlist = 1 control copy after its cell would save 0.5 GB of RSS. Both are untouched here.
+    - **GloVe sweep edges.** At 100K, IVF nlist 1265 is cut off by the nprobe cap (0.9416 at 128), and HNSW needs the last ef (640) for 0.99. Bracketing 0.99 needs nprobe to 512 on the default nlists and ef 1280 on GloVe. Neither is in this round's code.
+    - **Spherical k-means** for angular IVF: not implemented. The −dot partition matches L2 Lloyd's in recall per scanned row but is ~5× more skewed.
+    - **Shared-code change.** `Rung` gains `kernel`, and `recall_at_k` / `ground_truth` take a kernel. SIFT output is unchanged: the default `ivf` diff and the rebuilt gt files are identical. V-10/V-17/V-19 branches that call these functions need a one-argument merge fix.
+    - Not done this round: the GloVe 1.18M rung (index RSS ~1.9 GB for IVF by the V-07 sum, NOT VERIFIED), a usearch QPS comparison (it needs a gated run without the counting metric), and `tickets/LOG.md` lines (left to the architect, to avoid merge conflicts).

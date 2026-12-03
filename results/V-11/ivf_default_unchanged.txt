@@ -1,0 +1,4 @@
+# V-11: default `ivf sift 10000 1000` output, new binary (af7f5f1) vs the pre-V-11 binary (25fb15a, built from git archive in a scratch dir); both untimed under taskpolicy -b.
+# strip = grep -E '^(qos|control|build|ivf|marker)' | sed -E 's/ (ns_per_[a-z]+|qps|p50_us|p99_us|p_share|cycles_per_[a-z]+|passes|build_s|build_marker_[a-z]+_ns)=[^ ]+//g'
+$ diff <(strip smoke_ivf_default_sift_10000_25fb15a.txt) <(strip smoke_ivf_default_sift_10000.txt)
+identical: 28 lines (header, markers, controls, builds, 20 cells: labels, recall, scanned, sizes)
