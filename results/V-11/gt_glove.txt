@@ -1,0 +1,20 @@
+$ taskpolicy -b /usr/bin/time -l target/release/gt glove 10000   # 2026-12-03 13:05
+n=10000 nq=1000 k=100 load_s=0.012 compute_s=0.571 out=data/glove/gt_10000.ivecs
+        0.58 real         0.56 user         0.01 sys
+             8060928  maximum resident set size
+$ taskpolicy -b /usr/bin/time -l target/release/gt glove 100000   # 2026-12-03 13:05
+n=100000 nq=1000 k=100 load_s=0.100 compute_s=5.750 out=data/glove/gt_100000.ivecs
+        5.86 real         5.68 user         0.06 sys
+            48463872  maximum resident set size
+$ taskpolicy -b /usr/bin/time -l target/release/gt glove 1183514   # 2026-12-03 13:05
+n=1183514 nq=1000 k=100 load_s=1.160 compute_s=66.950 out=data/glove/gt_1183514.ivecs
+       68.12 real        65.44 user         0.68 sys
+           492437504  maximum resident set size
+$ taskpolicy -b /usr/bin/time -l target/release/gt glove check   # 2026-12-03 13:07
+ours=data/glove/gt_1183514.ivecs vs provided, tie-aware: recall@1=1.000000 recall@10=1.000000 recall@100=1.000000
+positions_with_different_distance=2/100000
+        1.20 real         0.86 user         0.30 sys
+           479215616  maximum resident set size
+ec60efb3ceffa4167885dcb5f94b02fb8853c1ffbbc15310b9efd9cecb24613b  data/glove/gt_10000.ivecs
+56310f0b119c992ff7858eccff74f2c1bef805a3574556919f034a52f07273ea  data/glove/gt_100000.ivecs
+a4a9394c68b9d7e816b5d05d2f2b85cd5a9753edaa0b5a65954b6bb81fd777a9  data/glove/gt_1183514.ivecs

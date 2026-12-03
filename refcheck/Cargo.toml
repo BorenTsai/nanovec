@@ -1,0 +1,11 @@
+[package]
+name = "refcheck"
+version = "0.1.0"
+edition = "2021"
+
+# Its own workspace, so nanovec's crate and Cargo.lock stay dependency-free.
+[workspace]
+
+[dependencies]
+nanovec = { path = ".." }
+usearch = { version = "=2.26.6", default-features = false }

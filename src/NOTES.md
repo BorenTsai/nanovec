@@ -78,3 +78,11 @@
     - Clone is identical by construction and cheaper than building twice with the same seed.
     - Each step's inserts print as `insert index=reference` (one-shot): the deferred merge cost per row.
   - Recall is against exact ground truth on the live set (first half plus the B rows) at each B.
+
+## Datasets and metrics (V-11)
+- **One kernel per set** (`bench::set_kernel`, carried as `Rung::kernel`): it is the distance for search, ground truth (`gt`) and tie-aware recall alike.
+  - SIFT: `l2sq_neon`. Ground truth and recall used `l2sq_auto` before V-11; both are exact on SIFT's integer data, and the rebuilt `gt_10000`/`gt_100000` files are byte-identical (`results/V-11/gt_sift_unchanged.txt`).
+  - GloVe-100 (angular): `bench::read_set` normalizes base and query rows on load (`data::normalize`, norm in f64), and the kernel is `neg_dot_neon` = −dot, which on unit vectors ranks by angle. Using the search kernel for ground truth too means a flat scan reproduces the ground truth bit for bit, so `run_config`'s recall = 1.0 assertion holds on float data.
+  - `gt glove check` compares our full-set (1,183,514) top-100 with ann-benchmarks' neighbours, tie-aware under −dot.
+- **IVF on GloVe** uses −dot in k-means, assignment, probing and the scan. Centroids are plain means (not renormalized), so assignment is by |c|·cos(x, c), not cosine alone; spherical k-means (normalized centroids) is not implemented.
+- **`ivf … edge`** (V-11): the same controls, then nlist 8√n and 16√n with nprobe 1…512 (capped at nlist). The default grid and output are unchanged.

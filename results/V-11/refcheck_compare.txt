@@ -1,0 +1,46 @@
+$ python3 -I scripts/v11-refcheck.py results/V-09/summary_10000.txt results/V-11/refcheck_10000.txt
+M=16   ef | ours recall dists/query | usearch recall dists/query
+      10 |   0.9186     289.1       |   0.8799     233.2
+      20 |   0.9755     414.0       |   0.9622     340.7
+      40 |   0.9953     624.0       |   0.9921     531.1
+      80 |   0.9998     948.8       |   0.9990     837.4
+     160 |   1.0000    1418.4       |   0.9999    1290.5
+     320 |   1.0000    2058.3       |   1.0000    1920.0
+     640 |   1.0000    2872.5       |   1.0000    2737.3
+  recall 0.90: ours <=289, usearch 256 dists/query, ours/usearch = n/a (bound)
+  recall 0.95: ours 352, usearch 322 dists/query, ours/usearch = 1.09
+  recall 0.99: ours 559, usearch 515 dists/query, ours/usearch = 1.09
+M=32   ef | ours recall dists/query | usearch recall dists/query
+      10 |   0.9656     430.3       |   0.9062     272.1
+      20 |   0.9926     606.0       |   0.9710     396.7
+      40 |   0.9993     876.6       |   0.9945     610.4
+      80 |   1.0000    1265.6       |   0.9993     943.8
+     160 |   1.0000    1791.8       |   0.9999    1423.3
+     320 |   1.0000    2461.6       |   1.0000    2070.0
+     640 |   1.0000    3258.1       |   1.0000    2885.6
+  recall 0.90: ours <=430, usearch <=272 dists/query, ours/usearch = n/a (bound)
+  recall 0.95: ours <=430, usearch 351 dists/query, ours/usearch = n/a (bound)
+  recall 0.99: ours 586, usearch 562 dists/query, ours/usearch = 1.04
+$ python3 -I scripts/v11-refcheck.py results/V-09/summary_100000.txt results/V-11/refcheck_100000.txt
+M=16   ef | ours recall dists/query | usearch recall dists/query
+      10 |   0.8366     382.9       |   0.7956     321.3
+      20 |   0.9260     545.5       |   0.9051     466.3
+      40 |   0.9765     841.7       |   0.9663     733.3
+      80 |   0.9959    1364.4       |   0.9924    1212.4
+     160 |   0.9996    2237.4       |   0.9988    2026.1
+     320 |   1.0000    3655.4       |   0.9999    3362.6
+     640 |   1.0000    5864.6       |   1.0000    5475.2
+  recall 0.90: ours 492, usearch 458 dists/query, ours/usearch = 1.07
+  recall 0.95: ours 670, usearch 650 dists/query, ours/usearch = 1.03
+  recall 0.99: ours 1178, usearch 1158 dists/query, ours/usearch = 1.02
+M=32   ef | ours recall dists/query | usearch recall dists/query
+      10 |   0.9108     607.2       |   0.8401     390.9
+      20 |   0.9702     866.8       |   0.9329     583.3
+      40 |   0.9934    1316.7       |   0.9803     928.7
+      80 |   0.9990    2068.7       |   0.9974    1535.3
+     160 |   1.0000    3256.8       |   0.9993    2533.4
+     320 |   1.0000    5086.1       |   0.9999    4127.9
+     640 |   1.0000    7789.4       |   1.0000    6564.0
+  recall 0.90: ours <=607, usearch 506 dists/query, ours/usearch = n/a (bound)
+  recall 0.95: ours 768, usearch 690 dists/query, ours/usearch = 1.11
+  recall 0.99: ours 1238, usearch 1235 dists/query, ours/usearch = 1.00

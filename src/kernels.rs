@@ -102,6 +102,11 @@ pub fn dot_neon(a: &[f32], b: &[f32]) -> f32 {
     }
 }
 
+/// Negated dot product as a distance (smaller is nearer): on unit vectors it ranks by angle, like cosine distance.
+pub fn neg_dot_neon(a: &[f32], b: &[f32]) -> f32 {
+    -dot_neon(a, b)
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
