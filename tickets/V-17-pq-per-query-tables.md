@@ -68,3 +68,20 @@ Does IVF-PQ become a speed tool once each probed list stops building its own loo
     - Table-only cells, load, markers and the end rest add ~38 s (rough).
     - It is not scaled from the 10K smoke: 1M lists are ~10× longer, so the 10K per-query/per-probe ratio would understate 1M.
   - **For the architect:** `pairs` output has no flat control line, so `v07-speedup.py` cannot compute vs_flat on it (`speedup_filter_check.txt` ends in a NameError). Either re-add the flat cell in `pairs` mode (~101 s per 1M process, 90–151 s; `estimate_1M_pairs.txt`) or quote V-08's Flat (35.17M cycles at 1M).
+- **Architect decision (2026-12-02):** `pairs` runs the same-process flat control first, as V-08 does, and drops the m = d control (V-08 measured it, and it costs ~584 s per 1M run). Default mode is unchanged.
+- 2026-12-02 (implementer; `taskpolicy -b` throughout):
+  - **Code** (e0d2a0b): `pairs` is now 43 cells: the flat control, then m 8/16/32 × nprobe 16/64 × rerank 0/160/640 each paired, plus 6 table-only cells. Tests 30/30, no warnings (`results/V-17/tests.txt`, resaved at e0d2a0b).
+  - **`pairs` smoke r2, 10K** (`smoke_10000_pairs_r2.txt`; NOT REPRESENTATIVE):
+    - It has 1 flat line, no m = d control, 6 table-only cells and 3 builds. Recall is equal and `ids_equal` = 1.0000 in **18 of 18** pairs (`smoke_10000_pairs_r2_check.txt`).
+    - `v07-speedup.py 10000 <table> tables=per_query` and `'!tables=per_query'` both run on its table and keep the right rows, with vs_flat computed (`speedup_filter_check_r2.txt`). A per-query row's touched includes its m·256 entries, e.g. 3,943 = 1,794.9 + 100 + 2,048.
+  - **Estimate: one 1M `pairs` process takes 6.7–9.4 min, NOT VERIFIED** (`estimate_1M_pairs_r2.txt`, same method as `estimate_1M_pairs.txt`):
+    - Builds take ~109 s and the flat cell ~101 s.
+    - The 18 V-08 cells take ~138 s, the untimed `ids_equal` passes ≤ 39 s, and the per-query cells between 0 and 138 s.
+    - About 36 s goes to the rest.
+    - Five 1M processes therefore take ~34–47 min, plus `bench.sh`'s waits for a load below 6.
+  - **Gated commands** (not run here):
+    - **Lock.** `bench-lock.sh` locks `<repo root>/.bench.lock`, so runs started from this worktree would not serialize with main's queue. Run them from main's root, with absolute paths to this worktree's binary and results directory.
+    - **Scripts and data.** Main's `gated.sh`, `bench.sh`, `bench-lock.sh` and `table.py` are identical to v17-wip's (main 9d19fca). `pq` reads `data/sift` relative to the current directory, which here holds the same files.
+    - 100K gated: `cd /Users/user/Projects/dbs/nanovec && scripts/gated.sh /Users/user/Projects/dbs/nanovec-v17/results/V-17 n100000-pairs- /usr/bin/time -l /Users/user/Projects/dbs/nanovec-v17/target/release/pq sift 100000 1000 pairs`
+    - 1M ×5: `cd /Users/user/Projects/dbs/nanovec && scripts/bench.sh /Users/user/Projects/dbs/nanovec-v17/results/V-17 n1000000-pairs-1 5 /usr/bin/time -l /Users/user/Projects/dbs/nanovec-v17/target/release/pq sift 1000000 1000 pairs`
+    - `nanovec-v17/target/release/pq` is built from e0d2a0b. Later commits change only results and this ticket.
