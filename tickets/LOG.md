@@ -107,3 +107,4 @@
 - 2026-12-02 22:0x V-15: timing queue done (buffered 100K 8/8, buffered 1M 6/8, fresh 1M 4/5 with run5 lost to AC; top-up due); caffeinate -is held; Answer part 2 written (fresh 1M provisional).
 - 2026-12-02 V-15 part 2: simplicity FAIL (buffer verdict overstated; 1M HNSW insert quoted twice with different sources) fixed by architect; script nits applied (100K summaries unchanged). Correctness review of part 2 pending.
 - 2026-12-02 V-15 part 2: correctness FAIL (reference-insert gap was run1-only; HNSW growth one step) fixed by architect after verifying medians; both reviews now satisfied. Fresh 1M stays provisional until the top-up run.
+- 2026-12-02 21:5x Queue 2 armed (waits for AC): V-15 1M top-up ×2 (main) → V-17 100K gated + 1M pairs ×5 (nanovec-v17 build) → V-10 1M burst ×5 per index + sustained (nanovec-v10 build). V-10 and V-17 passed review; they merge after their runs.
