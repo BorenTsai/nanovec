@@ -1,0 +1,15 @@
+# Filter check on the default-mode smoke (results/V-17/smoke_10000.txt: NOT REPRESENTATIVE, so only which rows are kept matters).
+$ python3 -I scripts/table.py --no-marker-gate results/V-17/smoke_10000.txt > smoke_table.txt
+$ python3 -I scripts/v07-speedup.py 10000 smoke_table.txt 'tables=per_query'
+n=10000 flat cycles/query=0.77M
+recall>=0.9: ivfpq neon tables=per_query nlist=100 m=16 nprobe=16 rerank=40 scanned_per_query=1794.9 table_entries=4096 recall=0.9730 touched=5991 cycles/query=0.228M vs_flat=3.4x
+recall>=0.95: ivfpq neon tables=per_query nlist=100 m=16 nprobe=16 rerank=40 scanned_per_query=1794.9 table_entries=4096 recall=0.9730 touched=5991 cycles/query=0.228M vs_flat=3.4x
+recall>=0.99: ivfpq neon tables=per_query nlist=100 m=16 nprobe=16 rerank=160 scanned_per_query=1794.9 table_entries=4096 recall=0.9901 touched=5991 cycles/query=0.321M vs_flat=2.4x
+$ python3 -I scripts/v07-speedup.py 10000 smoke_table.txt '!tables=per_query'
+n=10000 flat cycles/query=0.77M
+recall>=0.9: ivfpq neon nlist=100 m=8 nprobe=16 rerank=160 scanned_per_query=1794.9 table_entries=32768 recall=0.9868 touched=34663 cycles/query=0.865M vs_flat=0.9x
+recall>=0.95: ivfpq neon nlist=100 m=8 nprobe=16 rerank=160 scanned_per_query=1794.9 table_entries=32768 recall=0.9868 touched=34663 cycles/query=0.865M vs_flat=0.9x
+recall>=0.99: ivfpq neon nlist=100 m=8 nprobe=16 rerank=640 scanned_per_query=1794.9 table_entries=32768 recall=0.9903 touched=34663 cycles/query=1.242M vs_flat=0.6x
+# pairs-mode output has no 'control vectorized' line, so the script cannot compute vs_flat:
+$ python3 -I scripts/table.py --no-marker-gate results/V-17/smoke_10000_pairs.txt > pairs_table.txt; python3 -I scripts/v07-speedup.py 10000 pairs_table.txt
+NameError: name 'flat' is not defined. Did you mean: 'float'?

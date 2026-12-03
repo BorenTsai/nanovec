@@ -44,3 +44,27 @@ Does IVF-PQ become a speed tool once each probed list stops building its own loo
     - **Index memory with terms** (arithmetic from V-08's 1M sizes; the gated build lines will measure it): 16.7 / 24.7 / 40.7 MB at m = 8 / 16 / 32, so 12.6–31× smaller than the floats rather than the prediction's 14–40×. V-08's index size is `index_bytes` − `term_bytes`.
     - **Two table-only cells per build** rather than one: l2sq answers V-08's open item, and dot is the table this path actually builds. They also run for the m = d control.
     - **Gated run length.** A process now has 131 cells against V-08's 62, and V-08's 1M processes took 19–39 min each.
+- **Architect decisions (2026-12-02):**
+  - Merge V-17 into main only after V-15's 1M runs.
+  - **Prediction refined** (allowed: nothing has been timed): index memory with the per-row term is ~16.7 / 24.7 / 40.7 MB at 1M, so 12.6–31× smaller than floats, not 14–40× (arithmetic from V-08's sizes; the gated build lines measure it).
+  - Two table-only cells per build: accepted.
+  - Gated runs use `pq sift <n> <nq> pairs`: V-17's grid only (the m = d control unpaired, then m 8/16/32 × nprobe 16/64 × rerank 0/160/640 paired, plus the table-only cells).
+  - Review follow-ups: `decode` private; `per_probe`, `per_query` and `scanned + nlist` computed once per nprobe; the distance test uses `idx.pq.m`; no allocation when computing a term (V-15 times inserts); an untimed `ids_equal` on every pair; a label filter for `scripts/v07-speedup.py`.
+- 2026-12-02 (implementer, after the decisions; `taskpolicy -b` while the V-15 queue ran):
+  - **Code** (80395d9):
+    - `pairs` (4th argument) runs 45 cells against 131 without it.
+    - Each per-query label ends with `ids_equal`: the fraction of queries whose top-k ids equal V-08's, computed once before timing.
+    - `Pq::term` now sums per-subspace dots straight from the codebook rows, so no decode and no allocation. That reaches the "decode into a reused buffer" goal with less code: `decode` is test-only again, as in V-08.
+    - `scripts/v07-speedup.py` takes an optional label filter (`!` negates). Without it, the V-07/V-08/V-09 outputs are byte-identical (`results/V-17/speedup_unchanged.txt`). The filter keeps the intended rows (`speedup_filter_check.txt`, NOT REPRESENTATIVE numbers).
+  - **Tests** (`results/V-17/tests.txt`, resaved at 80395d9): 30/30 pass, no warnings. The mutation check was re-run at 80395d9 and all 4 bugs are still caught (`mutations.txt`).
+  - **`pairs` smoke, 10K** (`smoke_10000_pairs.txt`; NOT REPRESENTATIVE; E-cores, p_share 0.000):
+    - 45 cells: no flat control, the m = d control unpaired (recall 0.9761), 18 pairs and 8 table-only cells.
+    - Recall is equal and `ids_equal` = 1.0000 in **18 of 18** pairs: every one of the 1,000 queries returns the same top-10 ids from both paths (`smoke_10000_pairs_check.txt`).
+  - **Estimate: one 1M `pairs` process takes 16.4–19.1 min, NOT VERIFIED** (`estimate_1M_pairs.txt`; medians over all 8 of V-08's 1M runs, including the one its marker gate discarded):
+    - Builds take ~205 s.
+    - The unpaired m = d control cell takes ~584 s, about half the total.
+    - The 18 V-08 cells take ~138 s, and the untimed `ids_equal` passes ≤ 39 s.
+    - The 18 per-query cells are bounded by ~0 and their V-08 pairs (138 s).
+    - Table-only cells, load, markers and the end rest add ~38 s (rough).
+    - It is not scaled from the 10K smoke: 1M lists are ~10× longer, so the 10K per-query/per-probe ratio would understate 1M.
+  - **For the architect:** `pairs` output has no flat control line, so `v07-speedup.py` cannot compute vs_flat on it (`speedup_filter_check.txt` ends in a NameError). Either re-add the flat cell in `pairs` mode (~101 s per 1M process, 90–151 s; `estimate_1M_pairs.txt`) or quote V-08's Flat (35.17M cycles at 1M).

@@ -1,0 +1,32 @@
+# NOT VERIFIED estimate (V-17): wall time of one 1M pairs process from V-08's 1M gated cells; script below.
+# $ python3 -I <script> results/V-08/n1000000-1_run*.txt
+#   import re, sys, statistics as st
+#   # Wall of one `pq sift 1000000 1000 pairs` process from V-08's 1M gated runs (V-08 path measured; per-query cells bounded).
+#   nq, builds, cells = 1000, [], {}
+#   for path in sys.argv[1:]:
+#       text = open(path).read()
+#       builds.append(sum(float(x) for x in re.findall(r"^build .*build_s=(\S+)", text, re.M)))
+#       for m in re.finditer(r"^(?:control )?ivfpq neon nlist=\d+ (m=\d+ nprobe=\d+ rerank=\d+) .*passes=(\d+) .*qps=(\S+)", text, re.M):
+#           cells.setdefault(m[1], []).append((int(m[2]), nq / st.median(float(x) for x in m[3].split(","))))
+#   grid = [f"m={m} nprobe={p} rerank={r}" for m in (8, 16, 32) for p in (16, 64) for r in (0, 160, 640)]
+#   cell = lambda k: (st.median(7 * p * s for p, s in cells[k]), st.median(s for _, s in cells[k]))  # (7P passes, one pass)
+#   b, ctl = st.median(builds), cell("m=128 nprobe=1 rerank=0")[0]
+#   v08 = sum(cell(k)[0] for k in grid)
+#   ids = sum(2 * cell(k)[1] for k in grid)  # untimed ids_equal: one V-08 pass + one per-query pass (bounded by V-08's)
+#   fixed = 8 * 1.0 + 30  # 8 table-only cells at ~1 s; load, markers and the 10 s end rest ~30 s (rough)
+#   print(f"runs={len(builds)} builds_s={b:.0f} control_m=d_cell_s={ctl:.0f} v08_grid_18_cells_s={v08:.0f} ids_equal_s<={ids:.0f}")
+#   low, high = b + ctl + v08 + fixed + ids / 2, b + ctl + v08 + fixed + ids + v08
+#   print(f"per-query grid at ~0 (floor) to = its V-08 pairs (bound): {low/60:.1f}-{high/60:.1f} min per 1M pairs process (NOT VERIFIED)")
+runs=8 builds_s=205 control_m=d_cell_s=584 v08_grid_18_cells_s=138 ids_equal_s<=39
+per-query grid at ~0 (floor) to = its V-08 pairs (bound): 16.4-19.1 min per 1M pairs process (NOT VERIFIED)
+# If the flat control cell were added back to pairs mode (same method, V-08's 1M runs):
+# $ python3 -I <script below> results/V-08/n1000000-1_run*.txt
+#   import re, sys, statistics as st
+#   w = []
+#   for path in sys.argv[1:]:
+#       for line in open(path):
+#           m = re.match(r"control vectorized neon batch=1024 .*passes=(\d+) .*qps=(\S+)", line)
+#           if m:
+#               w.append(7 * int(m[1]) * 1000 / st.median(float(x) for x in m[2].split(",")))
+#   print(f"flat control cell wall at 1M: median {st.median(w):.0f} s (min {min(w):.0f}, max {max(w):.0f}) over {len(w)} runs")
+flat control cell wall at 1M: median 101 s (min 90, max 151) over 8 runs
