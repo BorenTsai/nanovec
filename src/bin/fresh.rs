@@ -43,16 +43,26 @@ fn alive(dead: &[bool]) -> impl Fn(u32) -> bool + '_ {
     move |id| !dead[id as usize]
 }
 
-/// Mean list rows per query at `nprobe`: (iterated, with `keep` true). IVF-Flat scores all; IVF-PQ only kept ones.
-fn scan(ivf: &Ivf, r: &Rung, nprobe: usize, keep: &dyn Fn(u32) -> bool) -> (f64, f64) {
-    let (qs, mut t) = (&r.queries, (0, 0));
-    for q in 0..qs.n() {
-        for l in ivf.probes(qs.row(q), l2sq_neon, nprobe) {
-            let ids = ivf.ids[ivf.offsets[l]..ivf.offsets[l + 1]].iter().chain(&ivf.tails[l].ids);
-            t = (t.0 + ivf.list_len(l), t.1 + ids.filter(|&&id| keep(id)).count());
+/// List rows query `q` visits at `nprobe`: (iterated, with `keep` true). IVF-Flat scores all; IVF-PQ only kept ones.
+fn scan(ivf: &Ivf, q: &[f32], nprobe: usize, keep: &dyn Fn(u32) -> bool) -> (f64, f64) {
+    let mut t = (0, 0);
+    for l in ivf.probes(q, l2sq_neon, nprobe) {
+        let ids = ivf.ids[ivf.offsets[l]..ivf.offsets[l + 1]].iter().chain(&ivf.tails[l].ids);
+        t = (t.0 + ivf.list_len(l), t.1 + ids.filter(|&&id| keep(id)).count());
+    }
+    (t.0 as f64, t.1 as f64)
+}
+
+/// Mean of `x(q)` over [all queries, B queries, the rest] (V-19).
+fn means(b: &[bool], x: impl Fn(usize) -> f64) -> [f64; 3] {
+    let (mut sum, mut cnt) = ([0.0; 3], [0.0; 3]);
+    for (q, &bq) in b.iter().enumerate() {
+        let v = x(q);
+        for g in [0, if bq { 1 } else { 2 }] {
+            (sum[g], cnt[g]) = (sum[g] + v, cnt[g] + 1.0);
         }
     }
-    (t.0 as f64 / qs.n() as f64, t.1 as f64 / qs.n() as f64)
+    [sum[0] / cnt[0], sum[1] / cnt[1], sum[2] / cnt[2]]
 }
 
 /// "min/median/max" rows per list: the skew fixed centroids pick up under inserts.
@@ -63,38 +73,40 @@ fn skew(ivf: &Ivf) -> String {
 }
 
 /// Bytes, list skew and one recall/cost line per index; first, untimed, asserts no result is a tombstone
-/// and splits recall into B queries and the rest.
+/// and splits recall and work into B queries and the rest.
 fn cells(tag: &str, at: &str, r: &Rung, dead: &[bool], s: &Settings, ix: &Indexes, v: &View) {
     let (hb, hu) = (ix.hnsw.bytes(), ix.hnsw.bytes_used(v.ins));
     let flat_b = ix.flat.as_ref().map_or("-".to_string(), |f| f.bytes().to_string());
     println!("{tag} bytes {at} flat={flat_b} ivf={} ivfpq={} hnsw={hb} hnsw_bytes_used={hu}", ix.ivf.bytes(), ix.pq.bytes());
     println!("{tag} lists {at} ivf_min_median_max={} ivfpq_min_median_max={}", skew(&ix.ivf), skew(&ix.pq.ivf));
-    let nb = s.b.iter().filter(|&&x| x).count() as f64;
+    let qr = |q: usize| r.queries.row(q);
     let cell = |label: String, touched: f64, f: &dyn Fn(&[f32]) -> Vec<u32>| {
-        let mut sum = [0.0; 2]; // recall summed over [rest, B queries]
-        for q in 0..r.queries.n() {
-            let ids = f(r.queries.row(q));
+        let [_, rb, rr] = means(&s.b, |q| {
+            let ids = f(qr(q));
             assert!(ids.iter().all(|&id| !dead[id as usize]), "{label}: returned a tombstoned id");
-            sum[s.b[q] as usize] += recall_at_k(&r.base, r.queries.row(q), &ids, r.gt.row(q), K);
-        }
-        let split = format!("recall{K}_b={:.6} recall{K}_rest={:.6}", sum[1] / nb, sum[0] / (s.b.len() as f64 - nb));
-        run_config_approx(&format!("{tag} {label} {split} {at}"), r, K, touched, f);
+            recall_at_k(&r.base, qr(q), &ids, r.gt.row(q), K)
+        });
+        run_config_approx(&format!("{tag} {label} recall{K}_b={rb:.6} recall{K}_rest={rr:.6} {at}"), r, K, touched, f);
     };
     let mapped = |ids: Vec<u32>| ids.into_iter().map(v.map).collect::<Vec<u32>>();
     if let Some(flat) = &ix.flat {
         cell("index=flat".into(), 1.0, &|q| mapped(flat.search_with(q, l2sq_neon, K, 1, v.keep)));
     }
-    let (sc, _) = scan(&ix.ivf, r, s.nprobe, v.keep);
-    cell(format!("index=ivf nprobe={} scanned_per_query={sc:.1}", s.nprobe), sc + s.nlist as f64, &|q| {
+    let [sc, sb, sr] = means(&s.b, |q| scan(&ix.ivf, qr(q), s.nprobe, v.keep).0);
+    cell(format!("index=ivf nprobe={} scanned_per_query={sc:.1} scanned_b={sb:.1} scanned_rest={sr:.1}", s.nprobe), sc + s.nlist as f64, &|q| {
         mapped(ix.ivf.search_with(q, l2sq_neon, K, s.nprobe, v.keep))
     });
-    let ((sc, so), table) = (scan(&ix.pq.ivf, r, s.pq_nprobe, v.keep), (PQ_M * KSUB * s.pq_nprobe) as f64);
-    let label = format!("index=ivfpq nprobe={} rerank={} scanned_per_query={sc:.1} scored_per_query={so:.1}", s.pq_nprobe, s.rerank);
+    let sc = means(&s.b, |q| scan(&ix.pq.ivf, qr(q), s.pq_nprobe, v.keep).0)[0];
+    let ([so, ob, or], table) = (means(&s.b, |q| scan(&ix.pq.ivf, qr(q), s.pq_nprobe, v.keep).1), (PQ_M * KSUB * s.pq_nprobe) as f64);
+    let label = format!(
+        "index=ivfpq nprobe={} rerank={} scanned_per_query={sc:.1} scored_per_query={so:.1} scored_b={ob:.1} scored_rest={or:.1}",
+        s.pq_nprobe, s.rerank
+    );
     cell(label, so + s.nlist as f64 + table, &|q| mapped(ix.pq.search_with(v.base, q, l2sq_neon, K, s.pq_nprobe, s.rerank, v.keep)));
     let (hops, dists) = ix.hnsw.mean_stats(v.base, &r.queries, K, s.ef, v.keep);
-    cell(format!("index=hnsw ef={} hops_per_query={hops:.1} dists_per_query={dists:.1}", s.ef), dists, &|q| {
-        mapped(ix.hnsw.search_with(v.base, q, K, s.ef, v.keep).0)
-    });
+    let [_, db, dr] = means(&s.b, |q| ix.hnsw.search_with(v.base, qr(q), K, s.ef, v.keep).1.dists as f64);
+    let label = format!("index=hnsw ef={} hops_per_query={hops:.1} dists_per_query={dists:.1} dists_b={db:.1} dists_rest={dr:.1}", s.ef);
+    cell(label, dists, &|q| mapped(ix.hnsw.search_with(v.base, q, K, s.ef, v.keep).0));
 }
 
 fn main() -> std::io::Result<()> {
