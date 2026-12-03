@@ -145,6 +145,7 @@ impl IvfPq {
 mod tests {
     use super::*;
     use crate::data::{synthetic, topk, topk_among};
+    use crate::ivf::holdout;
     use crate::kernels::{l2sq_neon, l2sq_scalar};
 
     #[test]
@@ -211,20 +212,26 @@ mod tests {
 
     #[test]
     fn inserted_codes_are_found_and_tombstones_never_returned() {
-        // Build on half, insert the rest with fixed codebooks; full re-rank over all lists equals the live brute force.
-        let base = synthetic(400, 16, 6);
-        let half = Vecs { dim: 16, data: base.data[..200 * 16].to_vec() };
-        let mut idx = IvfPq::build(&half, 5, 4, 200, 4, 2, l2sq_scalar);
-        for v in 200..400 {
-            idx.insert(v as u32, base.row(v), l2sq_scalar);
-        }
-        let alive = |id: u32| !id.is_multiple_of(3);
-        let live: Vec<u32> = (0..400).filter(|&i| alive(i)).collect();
-        for qs in 0..5 {
-            let q = synthetic(1, 16, 7 + qs).data;
-            for k in [1, 10, live.len()] {
-                assert_eq!(idx.search_with(&base, &q, l2sq_neon, k, 5, 400, alive), topk_among(&base, &live, &q, k), "k={k}");
-                assert!(idx.search_with(&base, &q, l2sq_neon, k, 5, 0, alive).iter().all(|&id| alive(id)));
+        // Build on half (or all but V-19's 2 held-out clusters), insert the rest with fixed codebooks; full re-rank
+        // over all lists equals the live brute force.
+        let raw = synthetic(400, 16, 6);
+        let held = holdout(&raw, 10, 2, 23, l2sq_neon);
+        for (base, n0) in [(&raw, 200), (&held.0, held.1)] {
+            assert!(0 < n0 && n0 < 400, "n0={n0}");
+            let half = Vecs { dim: 16, data: base.data[..n0 * 16].to_vec() };
+            let mut idx = IvfPq::build(&half, 5, 4, 200, 4, 2, l2sq_scalar);
+            for v in n0..400 {
+                idx.insert(v as u32, base.row(v), l2sq_scalar);
+            }
+            let alive = |id: u32| !id.is_multiple_of(3);
+            let live: Vec<u32> = (0..400).filter(|&i| alive(i)).collect();
+            for qs in 0..5 {
+                let q = synthetic(1, 16, 7 + qs).data;
+                for k in [1, 10, live.len()] {
+                    let want = topk_among(base, &live, &q, k);
+                    assert_eq!(idx.search_with(base, &q, l2sq_neon, k, 5, 400, alive), want, "n0={n0} k={k}");
+                    assert!(idx.search_with(base, &q, l2sq_neon, k, 5, 0, alive).iter().all(|&id| alive(id)));
+                }
             }
         }
     }

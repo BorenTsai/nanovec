@@ -1,9 +1,9 @@
-//! V-15: write path and freshness for Flat / IVF / IVF-PQ / HNSW (workload in src/NOTES.md, "Write path").
-//! Usage: fresh sift <n_base> <n_queries> <random|drift>
-use nanovec::bench::{end, mean_recall, once, pick, run_config_approx, start, time_inserts, Rung};
+//! V-15/V-19: write path and freshness for Flat / IVF / IVF-PQ / HNSW (workload in src/NOTES.md, "Write path").
+//! Usage: fresh sift <n_base> <n_queries> <random|drift|holdout>
+use nanovec::bench::{end, mean_recall, once, pick, recall_at_k, run_config_approx, start, time_inserts, Rung};
 use nanovec::data::{ground_truth_among, sample_ids, Vecs};
 use nanovec::hnsw::{Hnsw, EF_SWEEP};
-use nanovec::ivf::Ivf;
+use nanovec::ivf::{holdout, Ivf};
 use nanovec::kernels::{l2sq_auto, l2sq_neon};
 use nanovec::pq::{IvfPq, KSUB};
 use std::time::Instant;
@@ -20,13 +20,15 @@ struct Indexes {
     hnsw: Hnsw,
 }
 
-/// Fixed search settings, picked once at build time.
+/// Fixed for the run: search settings picked at build time, and which queries are B queries.
 struct Settings {
     nlist: usize,
     nprobe: usize,
     pq_nprobe: usize,
     rerank: usize,
     ef: usize,
+    /// Most of the query's exact top-K over all rows (the live set after insert5) is streamed rows (V-19).
+    b: Vec<bool>,
 }
 
 /// How a cell sees its indexes: rows they were built on, tombstone filter, index id → rung id, inserted nodes.
@@ -60,17 +62,23 @@ fn skew(ivf: &Ivf) -> String {
     format!("{}/{}/{}", lens[0], lens[lens.len() / 2], lens[lens.len() - 1])
 }
 
-/// Bytes, list skew and one recall/cost line per index; first asserts (untimed) no result is a tombstone.
+/// Bytes, list skew and one recall/cost line per index; first, untimed, asserts no result is a tombstone
+/// and splits recall into B queries and the rest.
 fn cells(tag: &str, at: &str, r: &Rung, dead: &[bool], s: &Settings, ix: &Indexes, v: &View) {
     let (hb, hu) = (ix.hnsw.bytes(), ix.hnsw.bytes_used(v.ins));
     let flat_b = ix.flat.as_ref().map_or("-".to_string(), |f| f.bytes().to_string());
     println!("{tag} bytes {at} flat={flat_b} ivf={} ivfpq={} hnsw={hb} hnsw_bytes_used={hu}", ix.ivf.bytes(), ix.pq.bytes());
     println!("{tag} lists {at} ivf_min_median_max={} ivfpq_min_median_max={}", skew(&ix.ivf), skew(&ix.pq.ivf));
+    let nb = s.b.iter().filter(|&&x| x).count() as f64;
     let cell = |label: String, touched: f64, f: &dyn Fn(&[f32]) -> Vec<u32>| {
+        let mut sum = [0.0; 2]; // recall summed over [rest, B queries]
         for q in 0..r.queries.n() {
-            assert!(f(r.queries.row(q)).iter().all(|&id| !dead[id as usize]), "{label}: returned a tombstoned id");
+            let ids = f(r.queries.row(q));
+            assert!(ids.iter().all(|&id| !dead[id as usize]), "{label}: returned a tombstoned id");
+            sum[s.b[q] as usize] += recall_at_k(&r.base, r.queries.row(q), &ids, r.gt.row(q), K);
         }
-        run_config_approx(&format!("{tag} {label} {at}"), r, K, touched, f);
+        let split = format!("recall{K}_b={:.6} recall{K}_rest={:.6}", sum[1] / nb, sum[0] / (s.b.len() as f64 - nb));
+        run_config_approx(&format!("{tag} {label} {split} {at}"), r, K, touched, f);
     };
     let mapped = |ids: Vec<u32>| ids.into_iter().map(v.map).collect::<Vec<u32>>();
     if let Some(flat) = &ix.flat {
@@ -91,11 +99,10 @@ fn cells(tag: &str, at: &str, r: &Rung, dead: &[bool], s: &Settings, ix: &Indexe
 
 fn main() -> std::io::Result<()> {
     let args: Vec<String> = std::env::args().skip(1).collect();
-    let order = args.get(3).expect("usage: fresh sift <n> <nq> <random|drift>").clone();
+    let order = args.get(3).expect("usage: fresh sift <n> <nq> <random|drift|holdout>").clone();
     let mut r = start(&args[..3], K)?;
     let (n, d) = (r.base.n(), r.base.dim);
-    let n0 = n / 2;
-    let mut stream: Vec<u32> = sample_ids(n - n0, n - n0, 13).into_iter().map(|i| (n0 + i) as u32).collect();
+    let mut n0 = n / 2;
     if order == "drift" {
         // Reorder all rows by distance to a far point: build on the nearest half, stream the rest outward.
         let far = vec![1000.0f32; d];
@@ -103,8 +110,14 @@ fn main() -> std::io::Result<()> {
         let mut perm: Vec<usize> = (0..n).collect();
         perm.sort_by(|&a, &b| key[a].total_cmp(&key[b]));
         r.base = Vecs { dim: d, data: perm.iter().flat_map(|&i| r.base.row(i)).copied().collect() };
-        stream = (n0 as u32..n as u32).collect();
+    } else if order == "holdout" {
+        // V-19: build on 8 of 10 coarse k-means clusters; stream the 2 smallest (held out) in random order.
+        (r.base, n0) = holdout(&r.base, 10, 2, 23, l2sq_neon);
     }
+    let stream: Vec<u32> = match order.as_str() {
+        "drift" => (n0 as u32..n as u32).collect(),
+        _ => sample_ids(n - n0, n - n0, 13).into_iter().map(|i| (n0 + i) as u32).collect(),
+    };
     // Above 100K (V-15 phase 2): no Flat (user decision: a known linear control, ~0.5 GB and minutes per 1M process),
     // and IVF-PQ re-ranks 160, since 40 caps recall at 0.882 at 1M (results/V-08/n1000000-1_run1.txt).
     let small = n <= 100_000;
@@ -137,8 +150,14 @@ fn main() -> std::io::Result<()> {
     let pq_recall = |p| mean_recall(&r, K, |q| ix.pq.search_with(&r.base, q, l2sq_neon, K, p, rerank, alive(&dead)));
     let (pq_nprobe, m2) = pick(&pq_probes, pq_recall);
     let (ef, m3) = pick(&EF_SWEEP, |e| mean_recall(&r, K, |q| ix.hnsw.search_with(&r.base, q, K, e, alive(&dead)).0));
-    println!("settings ivf_nprobe={nprobe}{m1} pq_nprobe={pq_nprobe}{m2} pq_rerank={rerank} hnsw_ef={ef}{m3}");
-    let s = Settings { nlist, nprobe, pq_nprobe, rerank, ef };
+    let fin = ground_truth_among(&r.base, &(0..n as u32).collect::<Vec<u32>>(), &r.queries, K);
+    let b: Vec<bool> = (0..fin.n()).map(|q| fin.row(q).iter().filter(|&&id| id as usize >= n0).count() > K / 2).collect();
+    let nb = b.iter().filter(|&&x| x).count();
+    println!(
+        "settings ivf_nprobe={nprobe}{m1} pq_nprobe={pq_nprobe}{m2} pq_rerank={rerank} hnsw_ef={ef}{m3} b_queries={nb} rest_queries={}",
+        b.len() - nb
+    );
+    let s = Settings { nlist, nprobe, pq_nprobe, rerank, ef, b };
 
     let at = |dead: &[bool], phase: &str| format!("order={order} phase={phase} live={} per=query", dead.iter().filter(|&&x| !x).count());
     let fresh = |r: &Rung, ix: &Indexes, dead: &[bool], ins: &[bool], phase: &str| {

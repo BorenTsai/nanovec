@@ -49,13 +49,21 @@
   - HNSW still expands dead nodes but never puts them in the result heap, so a beam over many tombstones does more work before it fills.
 - **`Hnsw::bytes_used(inserted)`** is the adjacency a graph would allocate for only the inserted nodes, with one slot entry per node per layer. `bytes()` is the preallocated total for all n.
 - **Live ground truth.** `data::topk_among(base, live_ids, q, k)` gives the exact top-k over the live set, ordered by (distance, id).
-- **`src/bin/fresh.rs`**, run as `fresh sift <n> <nq> <random|drift>`:
-  - **Build** Flat (`Ivf` at nlist 1), IVF-Flat (nlist = √n), IVF-PQ (m 16) and HNSW (M 16, efC 200) on half the rung.
+- **`src/bin/fresh.rs`**, run as `fresh sift <n> <nq> <random|drift|holdout>`:
+  - **Build** Flat (`Ivf` at nlist 1), IVF-Flat (nlist = √n), IVF-PQ (m 16) and HNSW (M 16, efC 200) on the first n0 rows: half the rung, or the kept clusters in `holdout`.
     - IVF-PQ re-ranks 40 candidates at n ≤ 100K and 160 above (architect, phase 2). At 1M, 40 caps recall at 0.882 (`results/V-08/n1000000-1_run1.txt`), so the 0.95 pick would miss.
     - Flat is skipped above 100K (user decision, phase 2): it is a known linear control and would cost ~0.5 GB and minutes per 1M process.
     - `random`: build on the first half, and stream the second half shuffled (seed 13).
     - `drift`: reorder every row by distance to [1000]^d, build on the nearest half, and stream the rest outward.
+    - `holdout` (V-19): `ivf::holdout` runs `ivf::kmeans` on every row (10 clusters, 10 rounds, seed 23) and assigns each row to its nearest centroid.
+      - **Held out (B): the 2 smallest clusters** by row count (ties to the lower cluster id). The rows are reordered so the other 8 clusters (A) come first, both parts in rung order.
+      - Build on A (n0 = |A|, not n/2) and stream B shuffled (seed 13) over the same 5 steps. The delete phase tombstones 10/30/50% of A.
+      - On SIFT 100K, n0 = 85,914, so B is 14,086 rows (14%).
   - **Settings.** Fixed at build by `bench::pick`: the smallest nprobe / ef (ef from `hnsw::EF_SWEEP`) reaching recall 0.95 on the build-time live set. A miss is labelled `_target_missed`.
+  - **Query groups (V-19), in every order.** "B queries" have more than K/2 of their exact top-K over all n rows among the streamed rows (ids ≥ n0). All n rows are the live set after insert5.
+    - Streamed rows are the held-out clusters in `holdout`, the second half in `random` and the far half in `drift`.
+    - Membership is fixed for the run, delete phase included. The `settings` line prints `b_queries` and `rest_queries`.
+    - Every cell's label carries `recall10_b` and `recall10_rest`, computed in the untimed tombstone check. `recall10` stays the mean over all queries.
   - **Steps.** Stream 5 × 10%, then tombstone 10/30/50% of the initial rows (seed 17).
     - Each step prints `insert` lines (one-shot per step, not 5 reps), plus `bytes` and `lists` (min/median/max) lines.
     - It then runs one cell per index against ground truth recomputed for the live set.

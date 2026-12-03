@@ -59,6 +59,20 @@ pub fn kmeans(sample: &Vecs<f32>, nlist: usize, iters: usize, seed: u64, kernel:
     cs
 }
 
+/// V-19: `base` reordered so the `held` smallest of `k` k-means clusters (all rows, 10 rounds; ties: lower
+/// cluster) come last, each part in original order; returns it with the count of rows before them.
+pub fn holdout(base: &Vecs<f32>, k: usize, held: usize, seed: u64, kernel: Kernel) -> (Vecs<f32>, usize) {
+    let cs = kmeans(base, k, 10, seed, kernel);
+    let c: Vec<usize> = (0..base.n()).map(|i| nearest(&cs, base.row(i), kernel)).collect();
+    let mut size = vec![0usize; k];
+    c.iter().for_each(|&l| size[l] += 1);
+    let mut by_size: Vec<usize> = (0..k).collect();
+    by_size.sort_by_key(|&l| size[l]);
+    let (b, a): (Vec<usize>, Vec<usize>) = (0..base.n()).partition(|&i| by_size[..held].contains(&c[i]));
+    let data = a.iter().chain(&b).flat_map(|&i| base.row(i)).copied().collect();
+    (Vecs { dim: base.dim, data }, a.len())
+}
+
 impl Ivf {
     /// Trains on a seeded sample of `sample` base rows, assigns every row, and copies rows list by list.
     pub fn build(base: &Vecs<f32>, nlist: usize, sample: usize, iters: usize, seed: u64, kernel: Kernel) -> Ivf {
@@ -172,20 +186,31 @@ mod tests {
 
     #[test]
     fn inserts_and_tombstones_match_brute_force_over_the_live_set() {
-        // Build on the first half, insert the rest into fixed centroids, tombstone every 7th id.
-        let base = Vecs { dim: 4, data: (0..300 * 4).map(|i| ((i * 37) % 7) as f32).collect() };
-        let half = Vecs { dim: 4, data: base.data[..150 * 4].to_vec() };
-        let mut idx = Ivf::build(&half, 5, 100, 5, 42, l2sq_neon);
-        for v in 150..300 {
-            idx.insert(v as u32, base.row(v), l2sq_neon);
-        }
-        let alive = |id: u32| !id.is_multiple_of(7);
-        let live: Vec<u32> = (0..300).filter(|&i| alive(i)).collect();
-        for q in 0..6 {
-            let query: Vec<f32> = (0..4).map(|j| ((q * 5 + j * 3) % 7) as f32).collect();
-            for k in [1, 10, 300] {
-                let got = idx.search_with(&query, l2sq_neon, k, 5, alive);
-                assert_eq!(got, topk_among(&base, &live, &query, k), "k={k}");
+        // Build on the first half, or on all but V-19's 2 held-out clusters; insert the rest into fixed centroids,
+        // tombstone every 7th id. Values 0..6 give many exact ties.
+        let raw = Vecs { dim: 4, data: synthetic(300, 4, 5).data.iter().map(|x| x % 7.0).collect() };
+        let held = holdout(&raw, 10, 2, 23, l2sq_neon);
+        let rows = |b: &Vecs<f32>| {
+            let mut r: Vec<Vec<u32>> = (0..b.n()).map(|i| b.row(i).iter().map(|x| x.to_bits()).collect()).collect();
+            r.sort();
+            r
+        };
+        assert_eq!(rows(&held.0), rows(&raw), "holdout must reorder the rows, not change them");
+        for (base, n0) in [(&raw, 150), (&held.0, held.1)] {
+            assert!(0 < n0 && n0 < 300, "n0={n0}");
+            let half = Vecs { dim: 4, data: base.data[..n0 * 4].to_vec() };
+            let mut idx = Ivf::build(&half, 5, 100, 5, 42, l2sq_neon);
+            for v in n0..300 {
+                idx.insert(v as u32, base.row(v), l2sq_neon);
+            }
+            let alive = |id: u32| !id.is_multiple_of(7);
+            let live: Vec<u32> = (0..300).filter(|&i| alive(i)).collect();
+            for q in 0..6 {
+                let query: Vec<f32> = (0..4).map(|j| ((q * 5 + j * 3) % 7) as f32).collect();
+                for k in [1, 10, 300] {
+                    let got = idx.search_with(&query, l2sq_neon, k, 5, alive);
+                    assert_eq!(got, topk_among(base, &live, &query, k), "n0={n0} k={k}");
+                }
             }
         }
     }
