@@ -257,18 +257,18 @@ Cycles unless marked burst. "Rebuild" = the `control rebuild` line on the same l
   - IVF-PQ re-rank: 40 at n ≤ 100K (as measured) and 160 at 1M, where 40 caps recall at 0.882 (V-08's 1M table) and the pick would miss its target.
   - `buffered` ef: 40 at n ≤ 100K and 80 at 1M, the smallest ef reaching recall ≥ 0.95 with M 16 at each rung (V-09), matching fresh's 100K pick.
   - Run order: `buffered` 100K gated → `buffered` 1M gated → `fresh … random` 1M with `bench.sh … 5` (plus a top-up for marker failures, as V-09 did), ~3–4.5 h. The power log is checked after the first batch to verify `caffeinate -is`.
-- 2026-12-02 (timing queue 16:41–20:01, AC, `lowpowermode 0`; `results/V-15/queue-power-sleep.txt`):
+- 2026-12-02 (timing queue 16:41–19:59, AC, `lowpowermode 0`; `results/V-15/queue-power-sleep.txt`):
   - **Buffered 100K** (`scripts/gated.sh results/V-15 buffered100000- …`): 8/8 kept. **Buffered 1M**: 6/8 kept (run3 start marker 947 ns, run4 end marker 935 ns).
   - **Fresh 1M random** (`scripts/bench.sh results/V-15 n1000000-random-1 5 …`): runs 1–4 kept; run5 excluded (AC lost at 19:39:28 mid-run; end marker 1,464 ns). **One top-up run is due on AC** before the 1M numbers are final.
   - No "Entering Sleep" in the power log for the whole queue, so `caffeinate -is` held (the earlier NOT VERIFIED is resolved for this batch).
-  - Max RSS 1.3–2.2 GB for fresh 1M. Tables: `table_1000000_random{,_cycles}.txt`, `summary_1000000_random.txt` (now with rebuild medians), `table_buffered_{100000,1000000}_cycles.txt`.
+  - Fresh 1M: max RSS 1.3–2.2 GB, peak footprint 3.00–3.05 GB (max RSS undercounts under memory pressure; the estimate was 2.7–3.0 GB). Tables: `table_1000000_random{,_cycles}.txt`, `summary_1000000_random.txt` (now with rebuild medians), `table_buffered_{100000,1000000}_cycles.txt`.
 
 ## Answer, part 2: 1M (random order) and the buffered segment (2026-12-02; fresh 1M provisional on 4 of 5 runs)
 **At 1M the 100K picture holds, sharper on deletes and rebuild cost: HNSW inserts cost 0.40–0.43 ms (39–43× IVF-Flat), inserts still cost no recall, and with half the original rows deleted the tax against a rebuild is IVF-Flat 1.65×, HNSW 1.35×, IVF-PQ 1.16×. A rebuild repays itself after ~67K queries for IVF-Flat but ~4.6M for HNSW. A flat buffer hides HNSW's insert latency at ~35 cycles per buffered row per query, which doubles the query at ~16K buffered rows.**
 
 Cycles; settings picked at build for recall ≥ 0.95 (IVF nprobe 32; IVF-PQ nprobe 32 + rerank 160; HNSW ef 80). Recall is one seeded build per index.
 
-**Inserts (1M, steps 1–5, median over runs):** IVF-Flat 33.2–34.5K cycles (9.8–10.2 µs burst): **prediction ~11 µs held**. IVF-PQ 76K (22.4 µs). HNSW 1.34M → 1.44M (397–425 µs): **prediction 0.5–2 ms missed low**, and HNSW / IVF-Flat is **39–43×, against ~50–200× predicted (missed)**. From 100K to 1M, HNSW's insert cost grew 1.7× while IVF-Flat's grew 3× with nlist (316 → 1,000).
+**Inserts (1M, steps 1–5, median over runs):** IVF-Flat 33.2–34.5K cycles (9.8–10.2 µs burst): **prediction ~11 µs held**. IVF-PQ 76K (22.4–22.5 µs). HNSW 1.34M → 1.44M (397–425 µs): **prediction 0.5–2 ms missed low**, and HNSW / IVF-Flat is **39–43×, against ~50–200× predicted (missed)**. From 100K to 1M, HNSW's insert cost grew 1.7–2.2× step by step (~1.9× at the middle step) while IVF-Flat's grew 3× with nlist (316 → 1,000).
 
 **Fresh vs rebuild (cycles ratio · recall fresh/rebuild):**
 
@@ -290,5 +290,5 @@ Cycles; settings picked at build for recall ≥ 0.95 (IVF nprobe 32; IVF-PQ npro
 
 - Each buffered row costs **31–44 cycles per query** (streamed-row price, as predicted at ~36). Recall never drops: the buffer scan is exact.
 - **Prediction "B ≈ 1–5% of n stays within 2×": held at 1% on both rungs and at 2% at 100K; missed at 5% on both rungs and at 2% at 1M.** The budget is set by the graph's query cost (~150K cycles at 100K, ~546K at 1M), not by n: a buffer doubles the query at ~4K rows at 100K (~4% of n) and ~16K at 1M (~1.6% of n).
-- **What buffering buys:** an insert is acknowledged after a flat append instead of a 0.40–0.43 ms graph insert at 1M (1.34–1.44M cycles, `fresh`); the graph insert still happens at merge time, so total write work is unchanged. It hides latency, not throughput. (The buffered binary's reference inserts measured ~10% more, 1.47–1.53M cycles; the cause of the gap is **NOT VERIFIED**.)
+- **What buffering buys:** an insert is acknowledged after a flat append instead of a 0.40–0.43 ms graph insert at 1M (1.34–1.44M cycles, `fresh`); the graph insert still happens at merge time, so total write work is unchanged. It hides latency, not throughput. (The buffered binary's reference inserts agree: per-B medians 1.36–1.41M cycles over its 6 kept runs.)
 
