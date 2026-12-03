@@ -114,3 +114,4 @@
 - 2026-12-03 V-16 review fixes verified by architect (one shared IVF scan, u8 kernel through a pointer: blr=1 in IvfSq8::search, no inlined kernel ops; V-07 labels 22/22 unchanged). Queue 3 armed: V-16 100K gated + 1M ×5 after queue 2.
 - 2026-12-03 13:00 AC lost mid-run: V-15 top-up n1000000-random-2_run1 (12:37–13:08, markers 827/828) excluded for power; queue 2's later steps refused off AC (nothing recorded). Queue 4 armed: one run per bench.sh call, AC wait before each, runs ending off AC redone under a new tag; order V-15 → V-17 → V-10 → V-16.
 - 2026-12-03 V-15 done: fresh 1M final on 5 runs (top-up clean in queue 4); numbers moved ≤ ~1%; drift follow-up is V-19.
+- 2026-12-03 V-17 merged into main: per-query tables 1.6–1.9× less work at 1M (2.3–2.8× at 100K), ties IVF-Flat at nlist 1000 at 1M, IVF-Flat's best still 1.3–1.8× ahead; table cost measured 9.4 cycles/entry at m = 16. 1M provisional on 3 kept runs; top-ups queued.
