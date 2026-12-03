@@ -109,3 +109,4 @@
 - 2026-12-02 V-15 part 2: correctness FAIL (reference-insert gap was run1-only; HNSW growth one step) fixed by architect after verifying medians; both reviews now satisfied. Fresh 1M stays provisional until the top-up run.
 - 2026-12-02 21:5x Queue 2 armed (waits for AC): V-15 1M top-up ×2 (main) → V-17 100K gated + 1M pairs ×5 (nanovec-v17 build) → V-10 1M burst ×5 per index + sustained (nanovec-v10 build). V-10 and V-17 passed review; they merge after their runs.
 - 2026-12-03 V-19 filed (held-out-cluster drift, split from V-15 so V-15 can close after its 1M top-up). V-11 started (reference HNSW, IVF sweep edge, GloVe-100; GIST-960 download awaits the user).
+- 2026-12-03 User decision: hold off on GIST-960 (V-11 runs GloVe-100 only for now). Queue 2 started on AC at 12:37.
