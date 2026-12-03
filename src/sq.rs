@@ -1,9 +1,8 @@
 //! SQ8 (V-16): rows as u8 at unit scale (exact on SIFT, whose components are integers 0–255), an integer NEON
 //! L2 kernel, and IVF-SQ8 / HNSW-SQ8 on V-07's lists and V-09's graph. Notes: src/NOTES.md.
 use crate::data::Vecs;
-use crate::exec::volcano::{push_topk, Cand};
 use crate::hnsw::{Hnsw, Stats};
-use crate::ivf::{Ivf, Tail, BATCH};
+use crate::ivf::{scan, Ivf};
 use crate::kernels::Kernel;
 use std::arch::aarch64::*;
 use std::collections::BinaryHeap;
@@ -42,55 +41,43 @@ pub fn l2sq_u8(a: &[u8], b: &[u8]) -> f32 {
     }
 }
 
-/// IVF-SQ8: V-07's centroids, lists and probe selection, with every list's rows stored as u8 in list order.
-pub struct IvfSq8 {
-    /// The source IVF's centroids, offsets and ids, without its f32 rows.
-    pub ivf: Ivf,
+/// IVF-SQ8: an IVF-Flat's centroids, lists and probes, with its list-ordered rows stored again as u8.
+pub struct IvfSq8<'a> {
+    /// The IVF-Flat this reuses; its f32 rows are never read by `search`.
+    pub ivf: &'a Ivf,
     /// Row p of the list order (`ivf.ids[p]`) is `rows[p·d..(p+1)·d]`.
     pub rows: Vec<u8>,
 }
 
-impl IvfSq8 {
-    /// `ivf`'s lists with its rows through `to_u8`; `ivf` must hold no inserted rows (V-15 tails).
-    pub fn from_ivf(ivf: &Ivf) -> IvfSq8 {
+impl<'a> IvfSq8<'a> {
+    /// `ivf`'s built rows through `to_u8`; `ivf` must hold no inserted rows (V-15 tails).
+    pub fn new(ivf: &'a Ivf) -> IvfSq8<'a> {
         assert!(ivf.tails.iter().all(|t| t.ids.is_empty()), "IVF-SQ8 copies built rows only");
-        let c = &ivf.centroids;
-        let lists = Ivf {
-            centroids: Vecs { dim: c.dim, data: c.data.clone() },
-            offsets: ivf.offsets.clone(),
-            data: Vec::new(),
-            ids: ivf.ids.clone(),
-            tails: (0..c.n()).map(|_| Tail::default()).collect(),
-        };
-        IvfSq8 { ivf: lists, rows: to_u8(&ivf.data) }
+        IvfSq8 { ivf, rows: to_u8(&ivf.data) }
     }
 
+    /// Index bytes with u8 rows in place of the f32 ones: centroids, offsets, ids and `rows`.
     pub fn bytes(&self) -> usize {
-        self.ivf.bytes() + self.rows.len()
+        self.ivf.bytes() - 4 * self.ivf.data.len() + self.rows.len()
     }
 
-    /// Top-k ids (ties by lower id) over the `nprobe` nearest lists: `Ivf::search_with`'s batched scan on u8 rows.
-    pub fn search(&self, q: &[f32], kernel: Kernel, k: usize, nprobe: usize) -> Vec<u32> {
+    /// `Ivf::search` over the u8 rows: the same probes (f32 `kernel`) and `ivf::scan`, rows scored by `kernel8`
+    /// through a pointer as IVF-Flat's are.
+    pub fn search(&self, q: &[f32], kernel: Kernel, kernel8: Kernel<u8>, k: usize, nprobe: usize) -> Vec<u32> {
         let (q8, d) = (to_u8(q), q.len());
-        let (mut heap, mut dist) = (BinaryHeap::with_capacity(k + 1), Vec::with_capacity(BATCH));
+        let (mut heap, mut dist) = (BinaryHeap::with_capacity(k + 1), Vec::new());
         for l in self.ivf.probes(q, kernel, nprobe) {
             let (lo, hi) = (self.ivf.offsets[l], self.ivf.offsets[l + 1]);
-            for (rs, is) in self.rows[lo * d..hi * d].chunks(BATCH * d).zip(self.ivf.ids[lo..hi].chunks(BATCH)) {
-                dist.clear();
-                dist.extend(rs.chunks_exact(d).map(|r| l2sq_u8(&q8, r)));
-                for (&x, &id) in dist.iter().zip(is) {
-                    push_topk(&mut heap, k, Cand(x, id, ()));
-                }
-            }
+            scan(&self.rows[lo * d..hi * d], &self.ivf.ids[lo..hi], &q8, kernel8, &|_| true, k, &mut heap, &mut dist);
         }
         heap.into_sorted_vec().into_iter().map(|c| c.1).collect()
     }
 }
 
-/// V-09's search on graph `g` with u8 rows (`to_u8` of the base `g` was built on): on integer data both kernels
-/// are exact, so the walk, ids and work counters equal `g.search`'s.
-pub fn hnsw_search(g: &Hnsw, rows: &Vecs<u8>, q: &[f32], k: usize, ef: usize) -> (Vec<u32>, Stats) {
-    g.search_rows(rows, &to_u8(q), l2sq_u8, k, ef, |_| true)
+/// V-09's search on graph `g` over u8 rows (`to_u8` of the base `g` was built on), scored by `kernel8`. On
+/// integer data both kernels are exact, so the walk, ids and work counters equal `g.search`'s.
+pub fn hnsw_search(g: &Hnsw, rows: &Vecs<u8>, q: &[f32], kernel8: Kernel<u8>, k: usize, ef: usize) -> (Vec<u32>, Stats) {
+    g.search_rows(rows, &to_u8(q), kernel8, k, ef, |_| true)
 }
 
 #[cfg(test)]
@@ -146,7 +133,7 @@ mod tests {
     fn ivf_sq8_returns_the_ivf_flat_ids() {
         let base = twins();
         let ivf = Ivf::build(&base, 7, 600, 5, 3, l2sq_neon);
-        let sq = IvfSq8::from_ivf(&ivf);
+        let sq = IvfSq8::new(&ivf);
         for qs in 0..5 {
             let q = synthetic(1, 40, 50 + qs).data;
             let top = ivf.search(&q, l2sq_neon, 10, 7);
@@ -154,7 +141,7 @@ mod tests {
             for nprobe in [1, 3, 7] {
                 for k in [1, 10, 600] {
                     let want = ivf.search(&q, l2sq_neon, k, nprobe);
-                    assert_eq!(sq.search(&q, l2sq_neon, k, nprobe), want, "q={qs} nprobe={nprobe} k={k}");
+                    assert_eq!(sq.search(&q, l2sq_neon, l2sq_u8, k, nprobe), want, "q={qs} nprobe={nprobe} k={k}");
                 }
             }
         }
@@ -170,7 +157,7 @@ mod tests {
             let q = synthetic(1, 40, 50 + qs).data;
             for ef in [10, 40, 600] {
                 for k in [1, 10] {
-                    let ((want, st), (got, st8)) = (g.search(&base, &q, k, ef), hnsw_search(&g, &base8, &q, k, ef));
+                    let ((want, st), (got, st8)) = (g.search(&base, &q, k, ef), hnsw_search(&g, &base8, &q, l2sq_u8, k, ef));
                     assert_eq!((got, st8.hops, st8.dists), (want, st.hops, st.dists), "q={qs} ef={ef} k={k}");
                 }
             }

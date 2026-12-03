@@ -50,21 +50,22 @@ fn main() -> std::io::Result<()> {
     let (before, t) = (marker_ns(&b.data), Instant::now());
     let ivf = Ivf::build(b, nlist, sample, ITERS, 7, l2sq_neon);
     let build_s = t.elapsed().as_secs_f64();
-    let sq = IvfSq8::from_ivf(&ivf);
+    let sq = IvfSq8::new(&ivf);
     println!(
         "build index=ivf nlist={nlist} sample={sample} iters={ITERS} build_s={build_s:.2} index_bytes={} sq8_index_bytes={} \
-         sq8_rows_mod_128={} build_marker_before_ns={} build_marker_after_ns={}",
-        ivf.bytes(), sq.bytes(), sq.rows.as_ptr() as usize % 128, join(&before), join(&marker_ns(&b.data))
+         rows_mod_128={} sq8_rows_mod_128={} build_marker_before_ns={} build_marker_after_ns={}",
+        ivf.bytes(), sq.bytes(), ivf.data.as_ptr() as usize % 128, sq.rows.as_ptr() as usize % 128, join(&before), join(&marker_ns(&b.data))
     );
     for nprobe in [32, 64, 128].into_iter().filter(|&p| p <= nlist) {
         let scanned = (0..qs.n()).map(|q| ivf.scanned(qs.row(q), l2sq_neon, nprobe)).sum::<usize>() as f64 / qs.n() as f64;
-        let (flat_ids, sq8_ids) = (|q: &[f32]| ivf.search(q, l2sq_neon, K, nprobe), |q: &[f32]| sq.search(q, l2sq_neon, K, nprobe));
+        let (flat_ids, sq8_ids) = (|q: &[f32]| ivf.search(q, l2sq_neon, K, nprobe), |q: &[f32]| sq.search(q, l2sq_neon, l2sq_u8, K, nprobe));
         let label = format!("nlist={nlist} nprobe={nprobe} scanned_per_query={scanned:.1}");
         run_config_approx(&format!("ivf neon {label}"), &r, K, scanned + nlist as f64, flat_ids);
         let eq = ids_equal(qs, flat_ids, sq8_ids);
         run_config_approx(&format!("ivf sq8 {label} ids_equal={eq:.4}"), &r, K, scanned + nlist as f64, sq8_ids);
     }
-    drop((ivf, sq));
+    drop(sq);
+    drop(ivf);
 
     // HNSW and HNSW-SQ8 walk one graph, built from the f32 rows: V-09's 1M speedup configs.
     let (before, t) = (marker_ns(&b.data), Instant::now());
@@ -79,9 +80,9 @@ fn main() -> std::io::Result<()> {
     );
     for ef in [20, 40, 80] {
         let (hops, dists) = g.mean_stats(b, qs, K, ef, |_| true);
-        let (f32_ids, sq8_ids) = (|q: &[f32]| g.search(b, q, K, ef).0, |q: &[f32]| hnsw_search(&g, &b8, q, K, ef).0);
+        let (f32_ids, sq8_ids) = (|q: &[f32]| g.search(b, q, K, ef).0, |q: &[f32]| hnsw_search(&g, &b8, q, l2sq_u8, K, ef).0);
         run_config_approx(&format!("hnsw neon m={M} ef={ef} hops_per_query={hops:.1} dists_per_query={dists:.1}"), &r, K, dists, f32_ids);
-        let st = (0..qs.n()).map(|q| hnsw_search(&g, &b8, qs.row(q), K, ef).1).fold((0, 0), |a, s| (a.0 + s.hops, a.1 + s.dists));
+        let st = (0..qs.n()).map(|q| hnsw_search(&g, &b8, qs.row(q), l2sq_u8, K, ef).1).fold((0, 0), |a, s| (a.0 + s.hops, a.1 + s.dists));
         let (hops8, dists8, eq) = (st.0 as f64 / qs.n() as f64, st.1 as f64 / qs.n() as f64, ids_equal(qs, f32_ids, sq8_ids));
         let label = format!("hnsw sq8 m={M} ef={ef} hops_per_query={hops8:.1} dists_per_query={dists8:.1} ids_equal={eq:.4}");
         run_config_approx(&label, &r, K, dists8, sq8_ids);
