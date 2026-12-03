@@ -1,5 +1,5 @@
 //! V-07: IVF-Flat on a rung: a same-process control cell, then for nlist in {√n/4, √n, 4√n} one build and an nprobe
-//! sweep to 128 (NEON, k = 10). V-11's `edge`: nlist 8√n and 16√n, nprobe to 512. Usage: ivf sift|glove <n> <nq> [edge]
+//! sweep to 128 (NEON, k = 10). V-11's `edge`: nlist 8√n, 16√n below 1M, nprobe to 512. Usage: ivf sift|glove <n> <nq> [edge]
 use nanovec::bench::{end, join, marker_ns, run_config, run_config_approx, start};
 use nanovec::exec::vectorized;
 use nanovec::ivf::Ivf;
@@ -19,7 +19,9 @@ fn main() -> std::io::Result<()> {
     run_config_approx(&format!("control ivf neon nlist=1 nprobe=1 scanned_per_query={n}"), &r, K, (n + 1) as f64, |q| {
         one.search(q, kernel, K, 1)
     });
-    let (factors, max_probe): (&[f64], usize) = if edge { (&[8.0, 16.0], 512) } else { (&[0.25, 1.0, 4.0], 128) };
+    // Architect (2026-12-03): at 1M, 16√n (k-means ~35–47 min) waits until 8√n clearly beats 4√n at recall ≥ 0.95.
+    let edge_factors: &[f64] = if n >= 1_000_000 { &[8.0] } else { &[8.0, 16.0] };
+    let (factors, max_probe): (&[f64], usize) = if edge { (edge_factors, 512) } else { (&[0.25, 1.0, 4.0], 128) };
     let root = (n as f64).sqrt();
     for nlist in factors.iter().map(|f| (f * root).round() as usize) {
         let sample = (64 * nlist).min(n);

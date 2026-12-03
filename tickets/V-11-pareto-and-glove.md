@@ -78,3 +78,16 @@ Before "HNSW does 1.7–1.8× less work than IVF-Flat" (V-09) goes further: are 
     - **Spherical k-means** for angular IVF: not implemented. The −dot partition matches L2 Lloyd's in recall per scanned row but is ~5× more skewed.
     - **Shared-code change.** `Rung` gains `kernel`, and `recall_at_k` / `ground_truth` take a kernel. SIFT output is unchanged: the default `ivf` diff and the rebuilt gt files are identical. V-10/V-17/V-19 branches that call these functions need a one-argument merge fix.
     - Not done this round: the GloVe 1.18M rung (peak RSS ~1.5 GB for `ivf glove` by the V-07 sum: base, control copy and reordered copy at 473 MB each plus a 111 MB sample at nlist 4352; NOT VERIFIED), a usearch QPS comparison (it needs a gated run without the counting metric), and `tickets/LOG.md` lines (left to the architect, to avoid merge conflicts).
+- **Architect decisions (2026-12-03):**
+  1. **1M edge:** nlist 8000 only, with nprobe up to 512. nlist 16000 runs only if 8000 beats 4000 at recall ≥ 0.95 by a clear margin; that is a later decision. `ivf … edge` at n ≥ 1M skips 16√n (one rule in `bin/ivf.rs`).
+  2. **GloVe sweeps:** IVF uses `edge` (nprobe up to 512), and `hnsw … edge` adds ef 1280, so V-09's default output stays byte-identical.
+  3. **Spherical k-means: not now.** Recorded observation: the −dot partition gives about the same recall per scanned row as L2 Lloyd's, but its lists are ~5× more skewed (max 4,478 vs 915 rows at 100K, nlist 316; `glove_kmeans_partition.txt`).
+  4. **Merge order:** V-11 merges last and adapts to V-10/V-16/V-17/V-19.
+  5. **GloVe 1.18M** comes after the 100K gated runs.
+- 2026-12-03 (implementer, after the decisions; `taskpolicy -b` throughout, smoke runs one at a time):
+  - **Code:** `ivf … edge` runs nlist 8√n alone at n ≥ 1M. `hnsw sift|glove <n> <nq> edge` appends ef 1280 to `EF_SWEEP` before the 10K ef = n control. NOTES are updated.
+  - **V-09 default unchanged:** the untimed `hnsw sift 10000 1000` from this code and from a 25fb15a build are compared with timing fields stripped (`hnsw_default_unchanged.txt`). The `edge` run adds exactly the ef 1280 lines (`smoke_hnsw_edge_sift_10000.txt`).
+  - **1M edge estimate, nlist 8000 only, NOT VERIFIED** (from the per-nlist lines of `estimate_1M_edge.txt`):
+    - Build 587–784 s, plus ~0.5 min of cells, 2.6 min of controls and 0.5 min fixed, so ~13–17 min per process and ~1.1–1.4 h for five.
+    - Peak RSS ≈ 1.8 GB by the V-07 sum (base, nlist = 1 control copy and reordered copy at 512 MB each, plus a 262 MB sample). At 100K the edge run measured 246 MB against a ~205 MB sum.
+  - **Not covered by `edge`:** GloVe IVF's default nlists keep the nprobe cap of 128. nlist 1265 stopped at 0.9416, and only nlist 316 / 79 reach 0.99. So the GloVe IVF gated set includes the default grid as well as `edge`.

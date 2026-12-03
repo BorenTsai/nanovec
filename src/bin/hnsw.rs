@@ -1,5 +1,5 @@
 //! V-09: HNSW on a rung: a same-process flat control, then for M ∈ {8, 16, 32} one build (efConstruction 200)
-//! and an ef_search sweep; at 10K also an ef ≥ n control. Usage: hnsw sift|glove <n_base> <n_queries>
+//! and an ef_search sweep; at 10K also an ef ≥ n control. V-11's `edge` adds ef 1280. Usage: hnsw sift|glove <n> <nq> [edge]
 use nanovec::bench::{end, join, marker_ns, run_config_approx, start};
 use nanovec::exec::vectorized;
 use nanovec::hnsw::{Hnsw, EF_SWEEP};
@@ -10,6 +10,7 @@ const EF_CONSTRUCTION: usize = 200;
 
 fn main() -> std::io::Result<()> {
     let args: Vec<String> = std::env::args().skip(1).collect();
+    let edge = args.get(3).is_some_and(|a| a == "edge");
     let r = start(&args, K)?;
     let (b, qs, n) = (&r.base, &r.queries, r.base.n());
     let flat = |q: &[f32]| vectorized::search(b, q, r.kernel, K, 1024);
@@ -25,6 +26,9 @@ fn main() -> std::io::Result<()> {
             g.bytes(), g.layer_count(), b.data.len() * 4, join(&before), join(&marker_ns(&b.data))
         );
         let mut efs = EF_SWEEP.to_vec();
+        if edge {
+            efs.push(1280);
+        }
         if n <= 10_000 {
             efs.push(n); // control: ef ≥ n must give recall 1.0 with ~n distances (each node once on layer 0)
         }
