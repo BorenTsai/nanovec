@@ -48,7 +48,9 @@ Every M2 number so far is one query on one thread, in a short burst. How many qu
     - All four indexes and the sustained path ran.
     - recall@10: Flat 1.000; IVF-Flat 0.993 / 0.998; IVF-PQ 0.998 / 1.000; HNSW 0.994 / 0.999. The 1M settings over-reach at 100K.
     - Peak RSS: Flat 56 MB, IVF-Flat 152 MB, IVF-PQ 133 MB, HNSW 88 MB.
-    - **Prefetch on these E-cores.** HNSW T = 1 median cycles/query fell 2.9× at ef 40 (762,882 → 263,339) and 2.7× at ef 80 (1,237,312 → 455,723), with identical recall, hops and distances. That is beyond the 1.96× bound in the hypothesis. E-cores may have less memory-level parallelism than P-cores; the P-core value is what the gated run will show.
+    - **Prefetch on these E-cores.** HNSW T = 1 median cycles/query fell 2.9× at ef 40 (762,882 → 263,339) and 2.7× at ef 80 (1,237,312 → 455,723). That is beyond the 1.96× bound in the hypothesis.
+      - Recall is equal with and without prefetch in the smoke file. Equal hops and distances come from the test `prefetch_changes_neither_results_nor_work`, not from this file: its labels printed one stats pass for both settings.
+      - E-cores may have less memory-level parallelism than P-cores (**NOT VERIFIED**: not measured here). The P-core value is what the gated run will show.
     - `smoke-hnsw` ran before the label's hops/dists pass moved inside the prefetch loop. That change affects the label only; the timed cells are unchanged.
   - **1M plan estimate, NOT VERIFIED** (projected from V-07/V-08/V-09 1M build times and cycles/query at ~3.4 GHz; not run):
 
@@ -90,8 +92,15 @@ Every M2 number so far is one query on one thread, in a short burst. How many qu
   - **Planned commands** (for the architect to run):
     - Burst: `scripts/bench.sh results/V-10 n1000000-<index>-1 5 /usr/bin/time -l target/release/throughput sift 1000000 1000 <index> 1,2,4,8`
     - Sustained: `scripts/bench.sh results/V-10 sustained-<index>-1 1 /usr/bin/time -l target/release/throughput sift 1000000 1000 <index> 4 120`
+    - **Lock caveat.** `scripts/bench-lock.sh` sets `LOCK` to `<repo of the script>/.bench.lock`. Runs started from this worktree therefore lock `nanovec-v10/.bench.lock` and do not wait for main's queue; start them only after V-15's queue ends (read from the script, not tested).
   - **Revised 1M estimate under these decisions, NOT VERIFIED** (same basis as above):
     - **Flat at nq 1000** takes ~4 min per process. Its T = 1 cell streams 64 s single-threaded, which crosses V-12's 20–40 s clock drop, so its ns are not burst. T = 1 is compared in cycles anyway.
     - **Burst:** one set ≈ 20–21 min, so × 5 ≈ 1.7 h.
     - **Sustained:** flat ~4.5 min, ivf ~11.5, ivfpq ~9.5, hnsw ~18 (build plus 2 cells), ≈ 44 min.
     - **Total** ≈ 2.4 h plus top-ups. Peak RSS is unchanged: at most ~1.4 GB (IVF-Flat).
+- 2026-12-02 (simplicity nits, then correctness PASS wording nits):
+  - **`Ivf::mean_scanned`** (beside `scanned`) now provides `scanned_per_query` in `bin/ivf.rs`, `bin/pq.rs` and `throughput.rs`; throughput's local `mean` is gone.
+    - V-07/V-08 labels are byte-identical before and after on untimed 10K runs (`ivf` and `pq sift 10000 100`, E-cores, NOT REPRESENTATIVE): 22/22 and 62/62 labels, `diff` empty (`results/V-10/labels_v07_v08_10k.txt`).
+  - **`throughput hnsw`** calls `mean_stats` once per ef, above the prefetch loop.
+  - **`hnsw.rs`** binds each hop's neighbour slice once and passes it to `prefetch_rows`; the loop bodies are V-09's.
+  - **Checks.** Tests 30/30 lib plus 1/1 `buffered`; build and clippy clean (`results/V-10/tests.txt`, `build_clippy.txt`).

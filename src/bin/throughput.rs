@@ -74,7 +74,6 @@ fn main() -> std::io::Result<()> {
     let r = start(&args[..3], K)?;
     let (b, qs, n) = (&r.base, &r.queries, r.base.n());
     let row = (4 * b.dim) as f64;
-    let mean = |f: &dyn Fn(&[f32]) -> f64| (0..qs.n()).map(|q| f(qs.row(q))).sum::<f64>() / qs.n() as f64;
     match args[3].as_str() {
         "flat" => {
             let search = |q: &[f32]| vectorized::search(b, q, l2sq_neon, K, 1024);
@@ -85,7 +84,7 @@ fn main() -> std::io::Result<()> {
             let idx = Ivf::build(b, nlist, (64 * nlist).min(n), ITERS, 7, l2sq_neon);
             println!("build ivf nlist={nlist} build_s={:.2} index_bytes={}", t.elapsed().as_secs_f64(), idx.bytes());
             for nprobe in [64, 128] {
-                let scanned = mean(&|q| idx.scanned(q, l2sq_neon, nprobe) as f64);
+                let scanned = idx.mean_scanned(qs, l2sq_neon, nprobe);
                 let label = format!("ivf neon nlist={nlist} nprobe={nprobe} scanned_per_query={scanned:.1}");
                 let bytes = scanned * (row + 4.0) + nlist as f64 * row;
                 cell(&r, &ts, secs, &label, bytes, |q| idx.search(q, l2sq_neon, K, nprobe));
@@ -97,7 +96,7 @@ fn main() -> std::io::Result<()> {
                 let t = Instant::now();
                 let idx = IvfPq::build(b, nlist, m, (64 * KSUB).min(n), ITERS, 7, l2sq_neon);
                 println!("build ivfpq nlist={nlist} m={m} build_s={:.2} index_bytes={}", t.elapsed().as_secs_f64(), idx.bytes());
-                let scanned = mean(&|q| idx.ivf.scanned(q, l2sq_neon, nprobe) as f64);
+                let scanned = idx.ivf.mean_scanned(qs, l2sq_neon, nprobe);
                 let label = format!("ivfpq neon nlist={nlist} m={m} nprobe={nprobe} rerank={rerank} scanned_per_query={scanned:.1}");
                 let bytes = scanned * (m + 4) as f64 + (nlist + rerank) as f64 * row;
                 cell(&r, &ts, secs, &label, bytes, |q| idx.search(b, q, l2sq_neon, K, nprobe, rerank));
@@ -109,9 +108,9 @@ fn main() -> std::io::Result<()> {
             println!("build hnsw m=32 ef_construction=200 build_s={:.2} adjacency_bytes={}", t.elapsed().as_secs_f64(), g.bytes());
             let prefetches: &[bool] = if secs.is_some() { &[true] } else { &[false, true] }; // sustained: on only (architect)
             for ef in [40, 80] {
+                let (hops, dists) = g.mean_stats(b, qs, K, ef, |_| true);
                 for &prefetch in prefetches {
                     g.prefetch = prefetch;
-                    let (hops, dists) = g.mean_stats(b, qs, K, ef, |_| true);
                     let label = format!("hnsw neon m=32 ef={ef} prefetch={} hops_per_query={hops:.1} dists_per_query={dists:.1}", prefetch as u8);
                     cell(&r, &ts, secs, &label, dists * row, |q| g.search(b, q, K, ef).0);
                 }

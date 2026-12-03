@@ -1,4 +1,4 @@
-# V-10 prefetch evidence, 2026-12-02 17:15, release build at 4342fcf (merge of main) + the follow-up commit's diff. Not timing data.
+# V-10 prefetch evidence, 2026-12-02 21:49, release build at bff6a54 + the nit commit's diff. Not timing data.
 
 ## 1. Toolchain
 $ rustc --version
@@ -24,32 +24,34 @@ hw.cachelinesize: 128
 hw.perflevel0.l1dcachesize: 131072
 hw.perflevel0.l2cachesize: 16777216
 
-## 4. PRFM sites in the release binary (stable inline asm), by enclosing function
+## 4. PRFM sites in the release binary (stable inline asm), by enclosing function; then who calls an out-of-line prefetch_rows
 $ objdump -d --no-show-raw-insn target/release/throughput | awk '/^[0-9a-f]+ <.*>:$/ {fn=$0} /prfm/ {print fn " :: " $0}'
-0000000100021d68 <__ZN7nanovec4hnsw4Hnsw13prefetch_rows17h07d03f38d8dc0ec0E>: :: 100021dd4:     	prfm	pldl1keep, [x12]
-00000001000221a4 <__ZN7nanovec4hnsw4Hnsw6greedy17h6a6046c7d14249f4E>: :: 100022308:     	prfm	pldl1keep, [x8]
-00000001000224b0 <__ZN7nanovec4hnsw4Hnsw6insert17h44f2dd6165f34aabE>: :: 100022ad0:     	prfm	pldl1keep, [x11]
-000000010002395c <__ZN7nanovec4hnsw4Hnsw6search17he585378fa71447cfE>: :: 100023e64:     	prfm	pldl1keep, [x10]
+0000000100020934 <__ZN7nanovec4hnsw4Hnsw13prefetch_rows17h07d03f38d8dc0ec0E>: :: 1000209a0:     	prfm	pldl1keep, [x12]
+0000000100020d70 <__ZN7nanovec4hnsw4Hnsw6greedy17h6a6046c7d14249f4E>: :: 100020ed8:     	prfm	pldl1keep, [x10]
+00000001000210d0 <__ZN7nanovec4hnsw4Hnsw6insert17h44f2dd6165f34aabE>: :: 100021714:     	prfm	pldl1keep, [x12]
+000000010002253c <__ZN7nanovec4hnsw4Hnsw6search17he585378fa71447cfE>: :: 100022a5c:     	prfm	pldl1keep, [x12]
+$ objdump -d --no-show-raw-insn target/release/throughput | awk '/^[0-9a-f]+ <.*>:$/ {fn=$0} /bl	.*prefetch_rows/ {print fn}' | sort | uniq -c
+   1 000000010000d038 <__ZN7nanovec4hnsw4Hnsw10mean_stats17h969134f3204d5901E>:
 
 ## 5. The pre-pass inside Hnsw::search (layer 0; search_layer inlined): per neighbour, load its id, bounds-check the row,
 ##    align its address down to 128 B, then one prfm per 128-byte line (add #0x80); the distance loop follows
 $ objdump -d --no-show-raw-insn target/release/throughput | awk '/^[0-9a-f]+ <.*Hnsw6search.*>:$/ {p=1} p && /^$/ {p=0} p' | grep -B14 -A4 prfm
-100023e2c:     	add	x1, x25, x0
-100023e30:     	cmp	x1, x0
-100023e34:     	ccmp	x1, x24, #0x2, hs
-100023e38:     	b.hi	0x100024208 <__ZN7nanovec4hnsw4Hnsw6search17he585378fa71447cfE+0x8ac>
-100023e3c:     	add	x11, x23, x0, lsl #2
-100023e40:     	and	x10, x11, #0xffffffffffffff80
-100023e44:     	add	x11, x11, x25, lsl #2
-100023e48:     	subs	x11, x11, x10
-100023e4c:     	csel	x11, xzr, x11, lo
-100023e50:     	lsr	x12, x11, #7
-100023e54:     	tst	x11, #0x7c
-100023e58:     	cinc	x11, x12, ne
-100023e5c:     	cbz	x11, 0x100023e1c <__ZN7nanovec4hnsw4Hnsw6search17he585378fa71447cfE+0x4c0>
-100023e60:     	neg	x11, x11
-100023e64:     	prfm	pldl1keep, [x10]
-100023e68:     	add	x10, x10, #0x80
-100023e6c:     	adds	x11, x11, #0x1
-100023e70:     	b.lo	0x100023e64 <__ZN7nanovec4hnsw4Hnsw6search17he585378fa71447cfE+0x508>
-100023e74:     	b	0x100023e1c <__ZN7nanovec4hnsw4Hnsw6search17he585378fa71447cfE+0x4c0>
+100022a24:     	add	x1, x25, x0
+100022a28:     	cmp	x1, x0
+100022a2c:     	ccmp	x1, x24, #0x2, hs
+100022a30:     	b.hi	0x100022da0 <__ZN7nanovec4hnsw4Hnsw6search17he585378fa71447cfE+0x864>
+100022a34:     	add	x13, x23, x0, lsl #2
+100022a38:     	and	x12, x13, #0xffffffffffffff80
+100022a3c:     	add	x13, x13, x25, lsl #2
+100022a40:     	subs	x13, x13, x12
+100022a44:     	csel	x13, xzr, x13, lo
+100022a48:     	lsr	x14, x13, #7
+100022a4c:     	tst	x13, #0x7c
+100022a50:     	cinc	x13, x14, ne
+100022a54:     	cbz	x13, 0x100022a14 <__ZN7nanovec4hnsw4Hnsw6search17he585378fa71447cfE+0x4d8>
+100022a58:     	neg	x13, x13
+100022a5c:     	prfm	pldl1keep, [x12]
+100022a60:     	add	x12, x12, #0x80
+100022a64:     	adds	x13, x13, #0x1
+100022a68:     	b.lo	0x100022a5c <__ZN7nanovec4hnsw4Hnsw6search17he585378fa71447cfE+0x520>
+100022a6c:     	b	0x100022a14 <__ZN7nanovec4hnsw4Hnsw6search17he585378fa71447cfE+0x4d8>

@@ -175,9 +175,10 @@ impl Hnsw {
         st.dists += 1;
         loop {
             st.hops += 1;
-            self.prefetch_rows(base, self.layers[l].neighbours(cur));
+            let ns = self.layers[l].neighbours(cur);
+            self.prefetch_rows(base, ns);
             let mut best = (d, cur);
-            for &u in self.layers[l].neighbours(cur) {
+            for &u in ns {
                 let du = (self.kernel)(q, base.row(u as usize));
                 st.dists += 1;
                 if (du, u) < best {
@@ -222,8 +223,9 @@ impl Hnsw {
                 break;
             }
             st.hops += 1;
-            self.prefetch_rows(base, self.layers[l].neighbours(c.1));
-            for &u in self.layers[l].neighbours(c.1) {
+            let ns = self.layers[l].neighbours(c.1);
+            self.prefetch_rows(base, ns);
+            for &u in ns {
                 if vis.0[u as usize] == stamp {
                     continue;
                 }
