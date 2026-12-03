@@ -1,0 +1,36 @@
+[bench-lock] acquired after 0s
+qos_user_interactive_rc=0 set=sift n=1000000 nq=1000 d=128
+marker start ns_per_dist=885.175,842.893,876.064,917.433,928.091
+build n0=500000 hnsw_m=16 ef_construction=200 build_s=219.12 reference=clone
+settings hnsw_ef=80
+insert index=reference b=10000 count=10000 ns_per_insert=675179.4 cycles_per_insert=1395296.9 p_share=0.906
+buffered ef=80 hops_per_query=90.8 dists_per_query=1567.7 b=10000 live=510000 per=query n=1000000 passes=1 recall10=0.984500 ns_per_touched=27.948,27.895,27.016,27.018,26.921 qps=3093.099,3099.036,3199.897,3199.666,3211.106 p50_us=329.542,328.458,318.167,318.583,317.667 p99_us=374.125,374.542,361.209,369.875,362.041 p_share=1.000,1.000,1.000,1.000,1.000 cycles_per_touched=71.780,71.642,73.106,73.600,73.341
+reference ef=80 hops_per_query=90.8 dists_per_query=1572.7 b=10000 live=510000 per=query n=1000000 passes=1 recall10=0.983000 ns_per_touched=107.817,107.354,112.857,107.616,108.297 qps=5897.406,5922.885,5634.060,5908.440,5871.287 p50_us=175.333,174.875,182.958,175.334,176.459 p99_us=218.541,215.416,233.250,219.750,225.042 p_share=1.000,1.000,1.000,1.000,1.000 cycles_per_touched=333.843,334.965,351.793,342.055,347.039
+insert index=reference b=20000 count=10000 ns_per_insert=425149.5 cycles_per_insert=1412887.0 p_share=0.997
+buffered ef=80 hops_per_query=90.8 dists_per_query=1567.7 b=20000 live=520000 per=query n=1000000 passes=1 recall10=0.984600 ns_per_touched=22.295,22.097,21.895,21.700,21.021 qps=2079.610,2098.239,2117.589,2136.652,2205.634 p50_us=483.000,479.750,478.958,473.792,459.500 p99_us=573.541,572.333,529.042,543.750,507.375 p_share=1.000,0.999,1.000,1.000,1.000 cycles_per_touched=56.403,56.473,56.171,56.690,57.244
+reference ef=80 hops_per_query=90.9 dists_per_query=1575.4 b=20000 live=520000 per=query n=1000000 passes=1 recall10=0.982900 ns_per_touched=184.915,225.873,132.691,121.250,120.962 qps=3432.761,2810.300,4783.822,5235.209,5247.695 p50_us=241.417,263.250,212.209,196.292,195.125 p99_us=1125.583,1658.959,295.084,244.833,253.000 p_share=0.920,0.870,0.996,1.000,1.000 cycles_per_touched=394.693,407.914,322.634,315.179,331.679
+insert index=reference b=50000 count=30000 ns_per_insert=431514.9 cycles_per_insert=1417347.6 p_share=0.999
+buffered ef=80 hops_per_query=90.8 dists_per_query=1567.7 b=50000 live=550000 per=query n=1000000 passes=1 recall10=0.986200 ns_per_touched=16.558,16.431,16.688,19.066,16.934 qps=1171.141,1180.206,1162.046,1017.093,1145.141 p50_us=856.084,852.625,860.875,876.958,878.125 p99_us=981.334,912.125,964.166,2957.041,967.958 p_share=1.000,1.000,1.000,0.980,1.000 cycles_per_touched=45.010,44.755,45.142,45.845,44.894
+reference ef=80 hops_per_query=90.9 dists_per_query=1584.7 b=50000 live=550000 per=query n=1000000 passes=1 recall10=0.983000 ns_per_touched=109.692,108.790,108.463,107.185,117.167 qps=5752.893,5800.580,5818.076,5887.428,5385.842 p50_us=179.042,177.583,177.625,175.292,181.750 p99_us=233.583,226.417,223.000,224.750,290.791 p_share=1.000,1.000,1.000,1.000,0.992 cycles_per_touched=351.277,356.500,360.111,362.998,379.752
+insert index=reference b=100000 count=50000 ns_per_insert=458856.5 cycles_per_insert=1451631.0 p_share=0.996
+buffered ef=80 hops_per_query=90.8 dists_per_query=1567.7 b=100000 live=600000 per=query n=1000000 passes=1 recall10=0.988500 ns_per_touched=26.861,49.591,17.645,16.829,17.309 qps=366.534,198.537,557.971,585.057,568.811 p50_us=2236.584,2114.458,1725.833,1698.500,1723.334 p99_us=9296.125,48917.750,2720.416,1988.458,2013.708 p_share=0.822,0.798,0.980,0.998,0.999 cycles_per_touched=48.065,50.616,41.057,40.160,40.248
+reference ef=80 hops_per_query=90.9 dists_per_query=1597.0 b=100000 live=600000 per=query n=1000000 passes=1 recall10=0.981100 ns_per_touched=118.680,131.185,175.219,118.711,120.333 qps=5276.273,4773.292,3573.737,5274.904,5203.789 p50_us=195.416,209.958,209.333,195.250,195.500 p99_us=241.375,374.292,1556.250,249.375,284.875 p_share=1.000,0.993,0.918,0.999,0.996 cycles_per_touched=318.606,351.686,366.023,324.947,341.990
+marker end ns_per_dist=852.267,848.377,1002.415,1188.202,880.690
+      401.02 real       346.96 user         8.29 sys
+           787169280  maximum resident set size
+                   0  average shared memory size
+                   0  average unshared data size
+                   0  average unshared stack size
+              295210  page reclaims
+                  10  page faults
+                   0  swaps
+                   0  block input operations
+                   0  block output operations
+                   0  messages sent
+                   0  messages received
+                   0  signals received
+                2797  voluntary context switches
+             1083681  involuntary context switches
+       1719127633825  instructions retired
+        993095130544  cycles elapsed
+           916540480  peak memory footprint

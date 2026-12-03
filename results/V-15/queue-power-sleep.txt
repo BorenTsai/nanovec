@@ -1,0 +1,8 @@
+$ pmset -g log | grep -E "^2026-12-02 (1[6-9]|2[0-3]):" | grep -E "Entering Sleep|Using Batt|Using AC"
+2026-12-02 16:47:05 -0500 Wake                	DarkWake to FullWake from Deep Idle [CDNVA] : due to HID Activity Using A
+2026-12-02 16:47:07 -0500 Assertions          	Summary- [System: PrevIdle PrevSleep DeclUser kCPU kDisp] Using AC(Charge
+2026-12-02 18:36:41 -0500 Assertions          	Summary- [System: PrevIdle PrevSleep kCPU] Using AC(Charge: 100)         
+2026-12-02 19:11:31 -0500 Assertions          	Summary- [System: PrevIdle PrevSleep DeclUser kCPU kDisp] Using AC(Charge
+2026-12-02 19:39:28 -0500 Assertions          	Summary- [System: PrevIdle DeclUser kDisp] Using Batt(Charge: 100)       
+
+# Queue 16:41–20:01: no 'Entering Sleep' (caffeinate -is held). AC lost at 19:39:28 during fresh 1M run5 (marker-discarded; also excluded for power).

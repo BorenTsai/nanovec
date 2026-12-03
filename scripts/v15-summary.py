@@ -11,6 +11,17 @@ for k in sorted(ins, key=lambda k: (k[0], ["flat", "ivf", "ivfpq", "hnsw"].index
     burst = [ns for ns, c, p in ins[k] if p >= 0.99 and c / ns >= 3.3]
     burst_txt = f"{st.median(burst):.1f} ({len(burst)})" if burst else "- (0)"
     print(f"{k[0]} {k[1]} {k[2]} | {st.median(cy):.0f} ({min(cy):.0f}-{max(cy):.0f}) n={len(cy)} | {burst_txt}")
+reb = {}
+for path in sys.argv[2:]:
+    for line in re.findall(r"^control rebuild build_s .*", open(path).read(), re.M):
+        kv = dict(t.split("=", 1) for t in line.split() if "=" in t)
+        for idx in ("ivf", "ivfpq", "hnsw"):
+            reb.setdefault((kv["phase"], idx), []).append((float(kv[idx]), float(kv["cycles_" + idx])))
+if reb:
+    print("rebuild: phase index | build_s median (min-max) | cycles median, n")
+for (phase, idx), v in sorted(reb.items()):
+    s_, c = [x[0] for x in v], [x[1] for x in v]
+    print(f"{phase} {idx} | {st.median(s_):.1f} ({min(s_):.1f}-{max(s_):.1f}) | {st.median(c) / 1e9:.1f}G, n={len(v)}")
 build = re.search(r"^build .*", open(sys.argv[2]).read(), re.M)[0]
 cfg = dict(t.split("=", 1) for t in build.split() if "=" in t)
 nlist, pq_m = int(cfg["nlist"]), int(cfg["pq_m"])

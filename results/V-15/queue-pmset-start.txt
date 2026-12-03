@@ -1,0 +1,5 @@
+Wed Dec  2 16:41:12 EST 2026
+Now drawing from 'AC Power'
+ -InternalBattery-0 (id=REDACTED)	100%; charged; 0:00 remaining present: true
+ sleep                1 (sleep prevented by caffeinate, dasd)
+ lowpowermode         0
