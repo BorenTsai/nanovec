@@ -1,5 +1,5 @@
 # V-15: write path and freshness across indexes (exploration)
-Status: in-progress | Milestone: M2 (exploration) | Depends on: V-07, V-08, V-09
+Status: done | Milestone: M2 (exploration) | Depends on: V-07, V-08, V-09
 
 ## Question
 What does each index charge for keeping up with writes (inserts, deletes, data drift), and where does that cost land: insert latency, query latency, recall, or a background rebuild? Is any index fundamentally write-bottlenecked, or is it a throughput tax that buffering hides?
@@ -199,6 +199,8 @@ Ways it could be wrong, each worth a finding:
     - `buffered sift 100000 1000`: picks ef 40 and matches the saved smoke run on all 8 label lines (`buffered_100000_q1000_smoke_r2.txt`; 32.7 s wall, 101 MB peak RSS).
   - `results/V-15/tests.txt` resaved: no warnings; 28 lib tests and 1 buffered test pass.
 
+- 2026-12-03 (top-up and close): `n1000000-random-3_run1` (queue 4, AC throughout, markers 832.7/831.9) is the fifth fresh 1M run; `n1000000-random-2_run1` was excluded (AC lost at 13:00 mid-run). With 5 runs, quoted numbers move ≤ ~1% (HNSW step-1 insert 1.34M → 1.33M; HNSW +50% inserts ratio 1.02× → 1.01×); verdicts unchanged. Held-out drift moved to V-19; SPFresh-style stays unbuilt unless V-19 earns it. **V-15 done.**
+
 ## Answer, part 1: 100K (2026-12-02; 1M random and the buffered segment pending; SPFresh-style not built)
 **HNSW is the only write-bottlenecked index, and the bottleneck is insert CPU: 39–75× IVF-Flat's cost, ~4–8K inserts/s per core. Inserts and this drift cost no measurable recall. Deletes are the main freshness cost, paid in query cycles until a rebuild: IVF-Flat 1.62–1.71×, HNSW 1.45–1.59×, IVF-PQ 1.06× against a rebuild on the live set.**
 
@@ -263,23 +265,23 @@ Cycles unless marked burst. "Rebuild" = the `control rebuild` line on the same l
   - No "Entering Sleep" in the power log for the whole queue, so `caffeinate -is` held (the earlier NOT VERIFIED is resolved for this batch).
   - Fresh 1M: max RSS 1.3–2.2 GB, peak footprint 3.00–3.05 GB (max RSS undercounts under memory pressure; the estimate was 2.7–3.0 GB). Tables: `table_1000000_random{,_cycles}.txt`, `summary_1000000_random.txt` (now with rebuild medians), `table_buffered_{100000,1000000}_cycles.txt`.
 
-## Answer, part 2: 1M (random order) and the buffered segment (2026-12-02; fresh 1M provisional on 4 of 5 runs)
+## Answer, part 2: 1M (random order) and the buffered segment (2026-12-02; fresh 1M final on 5 runs, 2026-12-03)
 **At 1M the 100K picture holds, sharper on deletes and rebuild cost: HNSW inserts cost 0.40–0.43 ms (39–43× IVF-Flat), inserts still cost no recall, and with half the original rows deleted the tax against a rebuild is IVF-Flat 1.65×, HNSW 1.35×, IVF-PQ 1.16×. A rebuild repays itself after ~67K queries for IVF-Flat but ~4.6M for HNSW. A flat buffer hides HNSW's insert latency at ~35 cycles per buffered row per query, which doubles the query at ~16K buffered rows.**
 
 Cycles; settings picked at build for recall ≥ 0.95 (IVF nprobe 32; IVF-PQ nprobe 32 + rerank 160; HNSW ef 80). Recall is one seeded build per index.
 
-**Inserts (1M, steps 1–5, median over runs):** IVF-Flat 33.2–34.5K cycles (9.8–10.2 µs burst): **prediction ~11 µs held**. IVF-PQ 76K (22.4–22.5 µs). HNSW 1.34M → 1.44M (397–425 µs): **prediction 0.5–2 ms missed low**, and HNSW / IVF-Flat is **39–43×, against ~50–200× predicted (missed)**. From 100K to 1M, HNSW's insert cost grew 1.7–2.2× step by step (~1.9× at the middle step) while IVF-Flat's grew 3× with nlist (316 → 1,000).
+**Inserts (1M, steps 1–5, median over runs):** IVF-Flat 33.2–34.5K cycles (9.8–10.2 µs burst): **prediction ~11 µs held**. IVF-PQ 76K (22.4–22.5 µs). HNSW 1.33M → 1.44M (397–425 µs): **prediction 0.5–2 ms missed low**, and HNSW / IVF-Flat is **39–43×, against ~50–200× predicted (missed)**. From 100K to 1M, HNSW's insert cost grew 1.7–2.1× step by step (~1.9× at the middle step) while IVF-Flat's grew 3× with nlist (316 → 1,000).
 
 **Fresh vs rebuild (cycles ratio · recall fresh/rebuild):**
 
 | phase | IVF-Flat | IVF-PQ | HNSW |
 |---|---|---|---|
-| +50% inserts (1M live) | 1.12× · .977/.974 | 1.01× · .971/.967 | 1.02× · .976/.973 |
+| +50% inserts (1M live) | 1.12× · .977/.974 | 1.01× · .971/.967 | 1.01× · .976/.973 |
 | half of the first 500K deleted (750K live) | 1.65× · .973/.974 | 1.16× · .967/.970 | 1.35× · .981/.979 |
 
 - Against build-time recall: IVF-Flat +0.007 and HNSW −0.008 after the inserts (**both held**, within 0.01).
 - **HNSW tombstone prediction missed again:** recall rises (.976 → .981), and cycles rise 1.29× over the index before the deletes (against a rebuild: table).
-- **Rebuild cost, measured in cycles** (median of 4; `summary_1000000_random.txt`): at 750K live, IVF-Flat 51G, IVF-PQ 86G, HNSW 929G. Against the delete-phase taxes (760K, 343K, 203K cycles per query), a rebuild repays itself after **~67K queries (IVF-Flat), ~250K (IVF-PQ) and ~4.6M (HNSW)**. HNSW is the index that should live with tombstones longest.
+- **Rebuild cost, measured in cycles** (median of 5; `summary_1000000_random.txt`): at 750K live, IVF-Flat 51G, IVF-PQ 86G, HNSW 928G. Against the delete-phase taxes (760K, 344K, 202K cycles per query), a rebuild repays itself after **~67K queries (IVF-Flat), ~250K (IVF-PQ) and ~4.6M (HNSW)**. HNSW is the index that should live with tombstones longest.
 
 **Buffered segment (HNSW, random order; buffered vs the same rows inserted into a graph copy):**
 

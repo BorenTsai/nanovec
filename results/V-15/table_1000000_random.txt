@@ -1,10 +1,11 @@
-$ python3 -I scripts/table.py --min-pshare 0.99 --min-ghz 3.3 results/V-15/n1000000-random-1_run{1..4}.txt   # burst ns; run5 excluded (AC lost 19:39 mid-run; end marker 1464 ns); top-up pending
+$ python3 -I scripts/table.py --min-pshare 0.99 --min-ghz 3.3 results/V-15/n1000000-random-1_run{1..4}.txt results/V-15/n1000000-random-3_run1.txt   # burst ns; run5 of random-1 excluded (AC lost 19:39 mid-run), random-2_run1 excluded (AC lost 13:00 mid-run)
 results/V-15/n1000000-random-1_run1.txt markers_ns=[832.1, 840.8] kept
 results/V-15/n1000000-random-1_run2.txt markers_ns=[843.1, 829.4] kept
 results/V-15/n1000000-random-1_run3.txt markers_ns=[829.6, 829.4] kept
 results/V-15/n1000000-random-1_run4.txt markers_ns=[830.4, 831.3] kept
-runs=4 kept=4 discarded=0
-min_pshare=0.99 min_ghz=3.3 reps=660 dropped_below_min_pshare=82 dropped_below_min_ghz=152 kept_reps=426
+results/V-15/n1000000-random-3_run1.txt markers_ns=[832.7, 831.9] kept
+runs=5 kept=5 discarded=0
+min_pshare=0.99 min_ghz=3.3 reps=825 dropped_below_min_pshare=142 dropped_below_min_ghz=257 kept_reps=426
 fresh index=ivf nprobe=32 scanned_per_query=18027.3 order=random phase=build live=500000 per=query n=1000000 recall10=0.970500 | ns_per_touched | n=10 | 12.904 (12.857-12.996)
 fresh index=ivf nprobe=32 scanned_per_query=18027.3 order=random phase=build live=500000 per=query n=1000000 recall10=0.970500 | qps | n=10 | 4072.570 (4043.894-4087.744)
 fresh index=ivf nprobe=32 scanned_per_query=18027.3 order=random phase=build live=500000 per=query n=1000000 recall10=0.970500 | p50_us | n=10 | 241.417 (240.625-243.208)

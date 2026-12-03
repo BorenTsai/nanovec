@@ -113,3 +113,4 @@
 - 2026-12-03 V-18 done and merged: counters readable without sudo (custom Instruments package); page walks ~0.91/row at 1M for random/dependent rows (0.03–0.05 at 100K); their cost share NOT VERIFIED. Review: one round, fixes applied by architect.
 - 2026-12-03 V-16 review fixes verified by architect (one shared IVF scan, u8 kernel through a pointer: blr=1 in IvfSq8::search, no inlined kernel ops; V-07 labels 22/22 unchanged). Queue 3 armed: V-16 100K gated + 1M ×5 after queue 2.
 - 2026-12-03 13:00 AC lost mid-run: V-15 top-up n1000000-random-2_run1 (12:37–13:08, markers 827/828) excluded for power; queue 2's later steps refused off AC (nothing recorded). Queue 4 armed: one run per bench.sh call, AC wait before each, runs ending off AC redone under a new tag; order V-15 → V-17 → V-10 → V-16.
+- 2026-12-03 V-15 done: fresh 1M final on 5 runs (top-up clean in queue 4); numbers moved ≤ ~1%; drift follow-up is V-19.
