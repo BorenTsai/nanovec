@@ -3,7 +3,7 @@
 use crate::data::{sample_ids, Vecs};
 use crate::exec::volcano::{push_topk, Cand};
 use crate::ivf::{kmeans, nearest, Ivf};
-use crate::kernels::Kernel;
+use crate::kernels::{dot_neon, Kernel};
 use std::collections::BinaryHeap;
 
 pub const KSUB: usize = 256;
@@ -35,11 +35,20 @@ impl Pq {
     }
 
     #[cfg(test)]
-    pub fn decode(&self, code: &[u8]) -> Vec<f32> {
+    fn decode(&self, code: &[u8]) -> Vec<f32> {
         code.iter().enumerate().flat_map(|(j, &c)| self.books[j].row(c as usize).to_vec()).collect()
     }
 
-    /// ADC table: entry j·KSUB + c is the squared distance from subspace j of `q` to centroid c.
+    /// ‖r̂‖² + 2⟨c, r̂⟩ for r̂ = decode(code), summed per subspace from the codebooks with no allocation:
+    /// a code's precomputed term for per-query tables (V-17).
+    fn term(&self, c: &[f32], code: &[u8]) -> f32 {
+        let s = self.dsub;
+        let sub = |j: usize, b: &[f32]| dot_neon(b, b) + 2.0 * dot_neon(&c[j * s..(j + 1) * s], b);
+        code.iter().enumerate().map(|(j, &k)| sub(j, self.books[j].row(k as usize))).sum()
+    }
+
+    /// Entry j·KSUB + c is `kernel`(subspace j of `q`, centroid c): the squared distance for V-08's ADC tables,
+    /// the inner product with `dot_neon` for V-17's per-query table.
     pub fn table(&self, q: &[f32], kernel: Kernel, out: &mut Vec<f32>) {
         out.clear();
         out.resize(self.m * KSUB, f32::INFINITY);
@@ -63,12 +72,30 @@ pub struct IvfPq {
     pub pq: Pq,
     /// Row p of the list order (`ivf.ids[p]`) has code `codes[p·m..(p+1)·m]`.
     pub codes: Vec<u8>,
+    /// Row p's `Pq::term` with its list centroid (V-17).
+    pub terms: Vec<f32>,
     /// Codes of rows inserted after the build (V-15), per list; their ids are in `ivf.tails[l].ids`.
     pub tail_codes: Vec<Vec<u8>>,
+    /// Terms of the inserted rows, per list, in `tail_codes` order.
+    pub tail_terms: Vec<Vec<f32>>,
+}
+
+/// Top-k ids from the ADC heap: in (ADC, id) order if `rerank` is 0, else re-scored exactly from `base` by original id.
+fn finish(base: &Vecs<f32>, q: &[f32], kernel: Kernel, k: usize, rerank: usize, heap: BinaryHeap<Cand<()>>) -> Vec<u32> {
+    let cands = heap.into_sorted_vec();
+    if rerank == 0 {
+        return cands.into_iter().map(|c| c.1).collect();
+    }
+    let mut exact = BinaryHeap::with_capacity(k + 1);
+    for c in cands {
+        push_topk(&mut exact, k, Cand(kernel(q, base.row(c.1 as usize)), c.1, ()));
+    }
+    exact.into_sorted_vec().into_iter().map(|c| c.1).collect()
 }
 
 impl IvfPq {
-    /// Builds the IVF lists, trains PQ on `pq_sample` residuals, encodes every row, then frees the float copy.
+    /// Builds the IVF lists, trains PQ on `pq_sample` residuals, encodes every row (code and V-17 term), then frees
+    /// the float copy.
     pub fn build(base: &Vecs<f32>, nlist: usize, m: usize, pq_sample: usize, iters: usize, seed: u64, kernel: Kernel) -> IvfPq {
         let d = base.dim;
         let mut ivf = Ivf::build(base, nlist, (64 * nlist).min(base.n()), iters, seed, kernel);
@@ -87,21 +114,26 @@ impl IvfPq {
             codes.extend(pq.encode(&residual(p), kernel));
         }
         ivf.data = Vec::new();
-        IvfPq { tail_codes: vec![Vec::new(); nlist], ivf, pq, codes }
+        let terms = codes.chunks_exact(m).zip(&list_of).map(|(code, &l)| pq.term(ivf.centroids.row(l), code)).collect();
+        IvfPq { tail_codes: vec![Vec::new(); nlist], tail_terms: vec![Vec::new(); nlist], ivf, pq, codes, terms }
     }
 
-    /// Inserts row `v` as `id`: nearest fixed centroid, residual encoded with the fixed codebooks.
+    /// Inserts row `v` as `id`: nearest fixed centroid, residual encoded (code and term) with the fixed codebooks.
     pub fn insert(&mut self, id: u32, v: &[f32], kernel: Kernel) {
         let l = nearest(&self.ivf.centroids, v, kernel);
         let r: Vec<f32> = v.iter().zip(self.ivf.centroids.row(l)).map(|(x, c)| x - c).collect();
-        self.tail_codes[l].extend(self.pq.encode(&r, kernel));
+        let code = self.pq.encode(&r, kernel);
+        self.tail_terms[l].push(self.pq.term(self.ivf.centroids.row(l), &code));
+        self.tail_codes[l].extend(code);
         self.ivf.tails[l].ids.push(id);
     }
 
     pub fn bytes(&self) -> usize {
         let books: usize = self.pq.books.iter().map(|b| b.data.len() * 4).sum();
-        let tails: usize = self.tail_codes.iter().map(|t| t.len()).sum::<usize>() + 4 * self.ivf.tails.iter().map(|t| t.ids.len()).sum::<usize>();
-        self.codes.len() + books + tails + 4 * (self.ivf.centroids.data.len() + self.ivf.ids.len()) + 8 * self.ivf.offsets.len()
+        let tails: usize = self.tail_codes.iter().map(|t| t.len()).sum::<usize>()
+            + 4 * self.ivf.tails.iter().zip(&self.tail_terms).map(|(t, s)| t.ids.len() + s.len()).sum::<usize>();
+        let rows = self.codes.len() + 4 * (self.terms.len() + self.ivf.ids.len());
+        rows + books + tails + 4 * self.ivf.centroids.data.len() + 8 * self.ivf.offsets.len()
     }
 
     /// Top-k ids: ADC over the `nprobe` nearest lists keeps the best `rerank` (or k if 0), then if `rerank` > 0
@@ -129,15 +161,32 @@ impl IvfPq {
                 }
             }
         }
-        let cands = heap.into_sorted_vec();
-        if rerank == 0 {
-            return cands.into_iter().map(|c| c.1).collect();
+        finish(base, q, kernel, k, rerank, heap)
+    }
+
+    /// `search_with` from one ⟨q, codeword⟩ table per query shared by every probe (V-17): a code scores
+    /// ‖q − c‖² + term − 2⟨q, r̂⟩, V-08's ADC up to float rounding.
+    #[allow(clippy::too_many_arguments)]
+    pub fn search_query_table_with(
+        &self, base: &Vecs<f32>, q: &[f32], kernel: Kernel, k: usize, nprobe: usize, rerank: usize,
+        keep: impl Fn(u32) -> bool,
+    ) -> Vec<u32> {
+        let (m, cap) = (self.pq.m, if rerank > 0 { rerank } else { k });
+        let (mut heap, mut table) = (BinaryHeap::with_capacity(cap + 1), Vec::new());
+        self.pq.table(q, dot_neon, &mut table);
+        for (cd, l) in self.ivf.probe_dists(q, kernel, nprobe) {
+            let (lo, hi) = (self.ivf.offsets[l], self.ivf.offsets[l + 1]);
+            let lists = [
+                (&self.codes[lo * m..hi * m], &self.terms[lo..hi], &self.ivf.ids[lo..hi]),
+                (&self.tail_codes[l][..], &self.tail_terms[l][..], &self.ivf.tails[l].ids[..]),
+            ];
+            for (codes, terms, ids) in lists {
+                for ((code, &t), &id) in codes.chunks_exact(m).zip(terms).zip(ids).filter(|(_, &id)| keep(id)) {
+                    push_topk(&mut heap, cap, Cand(cd + t - 2.0 * adc(&table, code), id, ()));
+                }
+            }
         }
-        let mut exact = BinaryHeap::with_capacity(k + 1);
-        for c in cands {
-            push_topk(&mut exact, k, Cand(kernel(q, base.row(c.1 as usize)), c.1, ()));
-        }
-        exact.into_sorted_vec().into_iter().map(|c| c.1).collect()
+        finish(base, q, kernel, k, rerank, heap)
     }
 }
 
@@ -162,6 +211,8 @@ mod tests {
             }
             for k in [1, 10, 64] {
                 assert_eq!(idx.search(&base, &query, l2sq_neon, k, 1, 0), topk(&base, &query, k), "ADC only, k={k}");
+                let got = idx.search_query_table_with(&base, &query, l2sq_neon, k, 1, 0, |_| true);
+                assert_eq!(got, topk(&base, &query, k), "per-query table, k={k}");
             }
         }
     }
@@ -205,6 +256,61 @@ mod tests {
                 all.sort_by(|a, b| a.0.total_cmp(&b.0).then(a.1.cmp(&b.1)));
                 let want: Vec<u32> = all.iter().take(10).map(|x| x.1).collect();
                 assert_eq!(idx.search(&base, &q, l2sq_neon, 10, nprobe, 0), want, "q={qseed} nprobe={nprobe}");
+            }
+        }
+    }
+
+    #[test]
+    fn per_query_terms_reproduce_the_per_probe_adc() {
+        // ‖q − c‖² + term − 2⟨q, r̂⟩ must equal each list's own residual-table ADC, for built and inserted codes.
+        let base = synthetic(400, 32, 6);
+        let mut idx = IvfPq::build(&Vecs { dim: 32, data: base.data[..200 * 32].to_vec() }, 5, 8, 200, 4, 2, l2sq_scalar);
+        for v in 200..400 {
+            idx.insert(v as u32, base.row(v), l2sq_scalar);
+        }
+        let m = idx.pq.m;
+        let (mut ip, mut res) = (Vec::new(), Vec::new());
+        for qs in 0..3 {
+            let q = synthetic(1, 32, 30 + qs).data;
+            idx.pq.table(&q, dot_neon, &mut ip);
+            for (cd, l) in idx.ivf.probe_dists(&q, l2sq_neon, 5) {
+                let qr: Vec<f32> = q.iter().zip(idx.ivf.centroids.row(l)).map(|(x, c)| x - c).collect();
+                idx.pq.table(&qr, l2sq_neon, &mut res);
+                let (lo, hi) = (idx.ivf.offsets[l], idx.ivf.offsets[l + 1]);
+                let built = idx.codes[lo * m..hi * m].chunks_exact(m).zip(&idx.terms[lo..hi]);
+                for (code, &t) in built.chain(idx.tail_codes[l].chunks_exact(m).zip(&idx.tail_terms[l])) {
+                    let (a, b) = (adc(&res, code), cd + t - 2.0 * adc(&ip, code));
+                    assert!((a - b).abs() <= 1e-5 * a.max(1.0), "list {l}: per-probe {a} vs per-query {b}");
+                }
+            }
+        }
+    }
+
+    #[test]
+    fn per_query_table_search_returns_the_per_probe_ids() {
+        // Rows 300..600 repeat rows 0..300: equal codes in one list tie exactly, broken by id. Rows 450.. are inserted.
+        let rows = synthetic(300, 32, 8);
+        let base = Vecs { dim: 32, data: [&rows.data[..], &rows.data[..]].concat() };
+        let mut idx = IvfPq::build(&Vecs { dim: 32, data: base.data[..450 * 32].to_vec() }, 6, 8, 450, 4, 5, l2sq_scalar);
+        for v in 450..600 {
+            idx.insert(v as u32, base.row(v), l2sq_scalar);
+        }
+        let alive = |id: u32| id % 7 != 3; // twins i and i + 300 differ mod 7, so a tie can lose one side
+        for qs in 0..4 {
+            let q = synthetic(1, 32, 20 + qs).data;
+            let top = idx.search(&base, &q, l2sq_neon, 10, 6, 0);
+            assert!(top.iter().any(|&i| i < 300 && top.contains(&(i + 300))), "q={qs}: no tied twins in the top 10");
+            for nprobe in [1, 3, 6] {
+                for k in [1, 10] {
+                    for rerank in [0, 40, 600] {
+                        let at = format!("q={qs} nprobe={nprobe} k={k} rerank={rerank}");
+                        let want = idx.search(&base, &q, l2sq_neon, k, nprobe, rerank);
+                        assert_eq!(idx.search_query_table_with(&base, &q, l2sq_neon, k, nprobe, rerank, |_| true), want, "{at}");
+                        let want = idx.search_with(&base, &q, l2sq_neon, k, nprobe, rerank, alive);
+                        let got = idx.search_query_table_with(&base, &q, l2sq_neon, k, nprobe, rerank, alive);
+                        assert_eq!(got, want, "{at} tombstones");
+                    }
+                }
             }
         }
     }

@@ -1,0 +1,4 @@
+# scripts/v07-speedup.py without the new 3rd argument must reproduce results/V-0X/speedup.txt byte for byte (V-17).
+$ diff <regenerated> results/V-07/speedup.txt: identical (15 lines)
+$ diff <regenerated> results/V-08/speedup.txt: identical (15 lines)
+$ diff <regenerated> results/V-09/speedup.txt: identical (15 lines)
