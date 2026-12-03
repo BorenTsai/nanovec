@@ -1,0 +1,3 @@
+$ scripts/v16-asm.sh   # target/release/sq built at 237aeb2
+l2sq_u8    instrs=153  q_loads(ldr/ldp q)=4   uabd=2  umull/umull2=4  uadalp=4  fsub.4s=0  fmla.4s=0
+l2sq_neon  instrs=91   q_loads(ldr/ldp q)=6   uabd=0  umull/umull2=0  uadalp=0  fsub.4s=5  fmla.4s=5

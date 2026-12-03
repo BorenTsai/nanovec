@@ -85,6 +85,7 @@
   - UDOT (`vdotq_u32`) would square and sum in one instruction, but it is unstable on rustc 1.91 (E0658, `stdarch_neon_dotprod`). The widening intrinsics are stable, so no inline asm was needed.
   - Assembly: `scripts/v16-asm.sh` → `results/V-16/asm/`.
 - **IVF-SQ8.** `IvfSq8::from_ivf` copies an IVF-Flat's centroids, offsets and ids and converts its list-ordered rows to u8. Probes still use the f32 centroids and query, so the probed lists are V-07's. The scan is V-07's batched loop with `l2sq_u8`. Tails (V-15 inserts) are not carried over.
+- **Query conversion is timed.** `IvfSq8::search` and `hnsw_search` take the f32 query and convert it with `to_u8` inside the call: d checks and casts per query, counted in their cells.
 - **HNSW-SQ8.** There is one graph, built from the f32 rows as V-09 builds it. `Hnsw::search_rows<T>` takes the rows and a `Kernel<T>`, so the same walk runs over u8 rows. `greedy` and `search_layer` became generic, with the kernel passed in; their loop bodies are unchanged, so V-10's prefetch merges mechanically.
 - **`Kernel<T = f32>`** generalizes V-01's alias. `bench::kernel_cell` is generic over T, so the u8 kernel runs in V-01's harness unchanged.
 - **Binary (`src/bin/sq.rs`).** In order:

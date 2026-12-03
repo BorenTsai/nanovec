@@ -1,0 +1,31 @@
+# NOT VERIFIED (V-16 at 237aeb2): wall of one sq process per rung, from V-07's and V-09's gated runs; script below.
+# $ python3 -I <script>
+#   import glob, re, statistics as st
+#   # Wall of one `sq sift <n> 1000` process from V-07's and V-09's gated runs (NOT VERIFIED).
+#   # f32 cell = 7·P passes × nq/qps (1 recall + 2P−1 warm-up + 5P timed); each SQ8 cell is bounded by its f32 pair.
+#   nq = 1000
+#   def cells(paths, pattern):
+#       out = {}
+#       for path in paths:
+#           for m in re.finditer(pattern + r".*? passes=(\d+) .*?qps=(\S+)", open(path).read(), re.M):
+#               out.setdefault(m[1], []).append((int(m[2]), nq / st.median(float(x) for x in m[3].split(","))))
+#       return {k: (st.median(7 * p * s for p, s in v), st.median(s for _, s in v)) for k, v in out.items()}
+#   for n, nlist in ((100000, 1265), (1000000, 4000)):
+#       v07, v09 = sorted(glob.glob(f"results/V-07/n{n}-*_run*.txt")), sorted(glob.glob(f"results/V-09/n{n}-*_run*.txt"))
+#       ivf_b = st.median(float(x) for p in v07 for x in re.findall(rf"^build nlist={nlist} .*?build_s=(\S+)", open(p).read(), re.M))
+#       hnsw_b = st.median(float(x) for p in v09 for x in re.findall(r"^build m=32 .*?build_s=(\S+)", open(p).read(), re.M))
+#       flat = cells(v07, r"^(control vectorized neon batch=1024)")["control vectorized neon batch=1024"][0]
+#       ivf = cells(v07, rf"^(ivf neon nlist={nlist} nprobe=(?:32|64|128)) ")
+#       hnsw = cells(v09, r"^(hnsw neon m=32 ef=(?:20|40|80)) ")
+#       f32 = sum(w for w, _ in ivf.values()) + sum(w for w, _ in hnsw.values())
+#       extra = sum(2 * s for _, s in ivf.values()) + sum(4 * s for _, s in hnsw.values())  # ids_equal, stats passes
+#       rest = 25  # kernel cells, markers, load and the 10 s end rest (rough)
+#       base = ivf_b + hnsw_b + flat + f32 + extra + rest
+#       print(f"n={n} runs(V-07,V-09)=({len(v07)},{len(v09)}) ivf_build_s={ivf_b:.0f} hnsw_m32_build_s={hnsw_b:.0f} flat_cell_s={flat:.0f} "
+#             f"f32_cells_s={f32:.0f} untimed_passes_s<={extra:.0f} rest_s~{rest}")
+#       print(f"  wall per process: {(base + f32 / 4) / 60:.1f} min (SQ8 cells at 1/4 of their f32 pairs) to "
+#             f"{(base + f32) / 60:.1f} min (equal) NOT VERIFIED")
+n=100000 runs(V-07,V-09)=(8,8) ivf_build_s=17 hnsw_m32_build_s=27 flat_cell_s=8 f32_cells_s=6 untimed_passes_s<=2 rest_s~25
+  wall per process: 1.5 min (SQ8 cells at 1/4 of their f32 pairs) to 1.5 min (equal) NOT VERIFIED
+n=1000000 runs(V-07,V-09)=(7,5) ivf_build_s=177 hnsw_m32_build_s=591 flat_cell_s=88 f32_cells_s=12 untimed_passes_s<=4 rest_s~25
+  wall per process: 15.0 min (SQ8 cells at 1/4 of their f32 pairs) to 15.2 min (equal) NOT VERIFIED
