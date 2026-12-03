@@ -91,3 +91,9 @@ Before "HNSW does 1.7–1.8× less work than IVF-Flat" (V-09) goes further: are 
     - Build 587–784 s, plus ~0.5 min of cells, 2.6 min of controls and 0.5 min fixed, so ~13–17 min per process and ~1.1–1.4 h for five.
     - Peak RSS ≈ 1.8 GB by the V-07 sum (base, nlist = 1 control copy and reordered copy at 512 MB each, plus a 262 MB sample). At 100K the edge run measured 246 MB against a ~205 MB sum.
   - **Not covered by `edge`:** GloVe IVF's default nlists keep the nprobe cap of 128. nlist 1265 stopped at 0.9416, and only nlist 316 / 79 reach 0.99. So the GloVe IVF gated set includes the default grid as well as `edge`.
+  - **Gated commands** (from the worktree root, after `cargo build --release` at aa4ba38 or later; refcheck needs no timing):
+    - `scripts/bench.sh results/V-11 sift-ivf-edge-n100000 8 /usr/bin/time -l target/release/ivf sift 100000 1000 edge`
+    - `scripts/bench.sh results/V-11 sift-ivf-edge-n1000000 5 /usr/bin/time -l target/release/ivf sift 1000000 1000 edge`
+    - `scripts/bench.sh results/V-11 glove-ivf-edge-n100000 8 /usr/bin/time -l target/release/ivf glove 100000 1000 edge`
+    - `scripts/bench.sh results/V-11 glove-ivf-n100000 8 /usr/bin/time -l target/release/ivf glove 100000 1000` (default nlists 79/316/1265; needs the architect's OK)
+    - `scripts/bench.sh results/V-11 glove-hnsw-edge-n100000 8 /usr/bin/time -l target/release/hnsw glove 100000 1000 edge`
