@@ -96,15 +96,16 @@ fn cells(tag: &str, at: &str, r: &Rung, dead: &[bool], s: &Settings, ix: &Indexe
     cell(format!("index=ivf nprobe={} scanned_per_query={sc:.1} scanned_b={sb:.1} scanned_rest={sr:.1}", s.nprobe), sc + s.nlist as f64, &|q| {
         mapped(ix.ivf.search_with(q, l2sq_neon, K, s.nprobe, v.keep))
     });
-    let sc = means(&s.b, |q| scan(&ix.pq.ivf, qr(q), s.pq_nprobe, v.keep).0)[0];
-    let ([so, ob, or], table) = (means(&s.b, |q| scan(&ix.pq.ivf, qr(q), s.pq_nprobe, v.keep).1), (PQ_M * KSUB * s.pq_nprobe) as f64);
+    let pq: Vec<(f64, f64)> = (0..s.b.len()).map(|q| scan(&ix.pq.ivf, qr(q), s.pq_nprobe, v.keep)).collect();
+    let (sc, [so, ob, or]) = (means(&s.b, |q| pq[q].0)[0], means(&s.b, |q| pq[q].1));
     let label = format!(
         "index=ivfpq nprobe={} rerank={} scanned_per_query={sc:.1} scored_per_query={so:.1} scored_b={ob:.1} scored_rest={or:.1}",
         s.pq_nprobe, s.rerank
     );
+    let table = (PQ_M * KSUB * s.pq_nprobe) as f64;
     cell(label, so + s.nlist as f64 + table, &|q| mapped(ix.pq.search_with(v.base, q, l2sq_neon, K, s.pq_nprobe, s.rerank, v.keep)));
-    let (hops, dists) = ix.hnsw.mean_stats(v.base, &r.queries, K, s.ef, v.keep);
-    let [_, db, dr] = means(&s.b, |q| ix.hnsw.search_with(v.base, qr(q), K, s.ef, v.keep).1.dists as f64);
+    let st: Vec<_> = (0..s.b.len()).map(|q| ix.hnsw.search_with(v.base, qr(q), K, s.ef, v.keep).1).collect();
+    let (hops, [dists, db, dr]) = (means(&s.b, |q| st[q].hops as f64)[0], means(&s.b, |q| st[q].dists as f64));
     let label = format!("index=hnsw ef={} hops_per_query={hops:.1} dists_per_query={dists:.1} dists_b={db:.1} dists_rest={dr:.1}", s.ef);
     cell(label, dists, &|q| mapped(ix.hnsw.search_with(v.base, q, K, s.ef, v.keep).0));
 }
