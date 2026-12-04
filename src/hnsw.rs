@@ -327,6 +327,7 @@ impl Hnsw {
 mod tests {
     use super::*;
     use crate::data::{synthetic, topk, topk_among};
+    use crate::ivf::holdout;
     use crate::kernels::l2sq_neon;
 
     #[test]
@@ -350,19 +351,24 @@ mod tests {
 
     #[test]
     fn inserts_after_build_and_tombstones_match_brute_force_over_the_live_set() {
-        // "Build" on rows 0..200, insert 200..400 later (in reverse, as a stream), tombstone every 5th id.
-        let base = synthetic(400, 16, 3);
-        let mut g = Hnsw::new(400, 8, 11, l2sq_neon);
-        for v in (0..200).chain((200..400).rev()) {
-            g.insert(&base, v, 64);
-        }
-        let alive = |id: u32| !id.is_multiple_of(5);
-        let live: Vec<u32> = (0..400).filter(|&i| alive(i)).collect();
-        assert_eq!(g.reachable_on_layer0(), 400);
-        for qs in 0..5 {
-            let q = synthetic(1, 16, 100 + qs).data;
-            for k in [1, 10, 320] {
-                assert_eq!(g.search_with(&base, &q, k, 400, alive).0, topk_among(&base, &live, &q, k), "k={k}");
+        // "Build" on rows 0..n0, insert the rest later (in reverse, as a stream), tombstone every 5th id. n0 = 200, or
+        // V-19's holdout: the 2 smallest of 10 clusters arrive only as inserts, into regions with no nodes.
+        let raw = synthetic(400, 16, 3);
+        let held = holdout(&raw, 10, 2, 23, l2sq_neon);
+        for (base, n0) in [(&raw, 200), (&held.0, held.1)] {
+            assert!(0 < n0 && n0 < 400, "n0={n0}");
+            let mut g = Hnsw::new(400, 8, 11, l2sq_neon);
+            for v in (0..n0 as u32).chain((n0 as u32..400).rev()) {
+                g.insert(base, v, 64);
+            }
+            let alive = |id: u32| !id.is_multiple_of(5);
+            let live: Vec<u32> = (0..400).filter(|&i| alive(i)).collect();
+            assert_eq!(g.reachable_on_layer0(), 400, "n0={n0}");
+            for qs in 0..5 {
+                let q = synthetic(1, 16, 100 + qs).data;
+                for k in [1, 10, 320] {
+                    assert_eq!(g.search_with(base, &q, k, 400, alive).0, topk_among(base, &live, &q, k), "n0={n0} k={k}");
+                }
             }
         }
     }

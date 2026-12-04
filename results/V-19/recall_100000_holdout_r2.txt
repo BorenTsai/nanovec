@@ -1,0 +1,48 @@
+$ grep -E "^(fresh|control rebuild) index=(ivf|ivfpq|hnsw) " results/V-19/fresh_100000_q1000_holdout_r2.txt | awk '{kind=$1; delete v; for(i=1;i<=NF;i++) if(split($i,kv,"=")==2) v[kv[1]]=kv[2]; x=v["index"]; p=(x=="ivf")?"scanned":(x=="ivfpq")?"scored":"dists"; printf "%s %s %s %s %.4f %.4f %.4f %s %s %s\n", kind, v["phase"], v["live"], x, v["recall10"], v["recall10_b"], v["recall10_rest"], v[p "_per_query"], v[p "_b"], v[p "_rest"]}'
+# recall@10 vs live-set ground truth (all / 113 B queries / 887 rest) and work per query (all / B / rest): rows scanned (ivf), rows scored (ivfpq), distances (hnsw). control = rebuild on the live set (IVF/IVF-PQ retrained, HNSW seeded shuffle). Untimed run; recall and counts are deterministic. Flat rows omitted (recall 1.0).
+kind phase live index recall10 recall10_b recall10_rest work work_b work_rest
+fresh build 85914 ivf 0.9544 0.9726 0.9521 5033.8 5546.3 4968.5
+fresh build 85914 ivfpq 0.9399 0.9442 0.9393 64904.7 67070.8 64628.7
+fresh build 85914 hnsw 0.9770 0.9761 0.9771 840.6 840.2 840.6
+fresh insert1 88731 ivf 0.9557 0.9850 0.9520 5376.5 7015.1 5167.7
+fresh insert1 88731 ivfpq 0.9383 0.9327 0.9390 67093.0 69887.8 66736.9
+fresh insert1 88731 hnsw 0.9774 0.9823 0.9768 829.2 712.2 844.1
+fresh insert2 91548 ivf 0.9561 0.9876 0.9521 5723.4 8510.1 5368.4
+fresh insert2 91548 ivfpq 0.9381 0.9319 0.9389 69279.6 72704.7 68843.2
+fresh insert2 91548 hnsw 0.9782 0.9876 0.9770 833.0 729.1 846.2
+fresh insert3 94365 ivf 0.9559 0.9876 0.9519 6066.7 9976.5 5568.6
+fresh insert3 94365 ivfpq 0.9351 0.9071 0.9387 71467.7 75521.4 70951.3
+fresh insert3 94365 hnsw 0.9774 0.9876 0.9761 835.5 738.8 847.8
+fresh insert4 97182 ivf 0.9562 0.9885 0.9521 6411.6 11460.2 5768.4
+fresh insert4 97182 ivfpq 0.9320 0.8858 0.9379 73654.7 78338.4 73058.0
+fresh insert4 97182 hnsw 0.9772 0.9876 0.9759 838.0 750.1 849.1
+fresh insert5 100000 ivf 0.9564 0.9903 0.9521 6753.0 12929.8 5966.2
+fresh insert5 100000 ivfpq 0.9315 0.8823 0.9378 75858.8 81156.4 75183.9
+fresh insert5 100000 hnsw 0.9772 0.9850 0.9762 839.9 759.7 850.2
+control insert5 100000 ivf 0.9600 0.9726 0.9584 5709.8 5804.5 5697.8
+control insert5 100000 ivfpq 0.9433 0.9690 0.9400 75978.7 78152.3 75701.8
+control insert5 100000 hnsw 0.9766 0.9885 0.9751 825.4 761.4 833.6
+fresh delete10 91409 ivf 0.9560 0.9903 0.9516 6753.0 12929.8 5966.2
+fresh delete10 91409 ivfpq 0.9322 0.8814 0.9387 69351.7 74445.4 68702.8
+fresh delete10 91409 hnsw 0.9800 0.9867 0.9791 893.7 768.6 909.6
+fresh delete30 74226 ivf 0.9545 0.9911 0.9498 6753.0 12929.8 5966.2
+fresh delete30 74226 ivfpq 0.9388 0.8823 0.9460 56371.2 60985.6 55783.3
+fresh delete30 74226 hnsw 0.9849 0.9858 0.9848 1046.4 787.2 1079.4
+fresh delete50 57043 ivf 0.9508 0.9911 0.9457 6753.0 12929.8 5966.2
+fresh delete50 57043 ivfpq 0.9414 0.8823 0.9489 43438.3 47645.9 42902.3
+fresh delete50 57043 hnsw 0.9902 0.9858 0.9908 1302.1 804.9 1365.5
+control delete50 57043 ivf 0.9533 0.9540 0.9532 3231.5 3240.7 3230.4
+control delete50 57043 ivfpq 0.9496 0.9619 0.9480 43448.4 45181.8 43227.6
+control delete50 57043 hnsw 0.9826 0.9850 0.9823 783.5 715.8 792.2
+$ grep ' lists ' results/V-19/fresh_100000_q1000_holdout_r2.txt
+fresh lists order=holdout phase=build live=85914 per=query ivf_min_median_max=32/255/912 ivfpq_min_median_max=32/255/912
+fresh lists order=holdout phase=insert1 live=88731 per=query ivf_min_median_max=32/257/912 ivfpq_min_median_max=32/257/912
+fresh lists order=holdout phase=insert2 live=91548 per=query ivf_min_median_max=33/259/970 ivfpq_min_median_max=33/259/970
+fresh lists order=holdout phase=insert3 live=94365 per=query ivf_min_median_max=33/259/1321 ivfpq_min_median_max=33/259/1321
+fresh lists order=holdout phase=insert4 live=97182 per=query ivf_min_median_max=33/259/1660 ivfpq_min_median_max=33/259/1660
+fresh lists order=holdout phase=insert5 live=100000 per=query ivf_min_median_max=33/259/1996 ivfpq_min_median_max=33/259/1996
+control rebuild lists order=holdout phase=insert5 live=100000 per=query ivf_min_median_max=4/295/830 ivfpq_min_median_max=4/295/830
+fresh lists order=holdout phase=delete10 live=91409 per=query ivf_min_median_max=33/259/1996 ivfpq_min_median_max=33/259/1996
+fresh lists order=holdout phase=delete30 live=74226 per=query ivf_min_median_max=33/259/1996 ivfpq_min_median_max=33/259/1996
+fresh lists order=holdout phase=delete50 live=57043 per=query ivf_min_median_max=33/259/1996 ivfpq_min_median_max=33/259/1996
+control rebuild lists order=holdout phase=delete50 live=57043 per=query ivf_min_median_max=1/169/532 ivfpq_min_median_max=1/169/532

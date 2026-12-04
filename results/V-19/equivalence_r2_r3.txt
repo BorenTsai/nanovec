@@ -1,0 +1,2 @@
+$ bash -c 's() { grep -E "^(fresh|control rebuild) (index|bytes|lists)" "$1" | sed -E "s/ passes=.*recall10=([0-9.]+).*/ recall10=\1/"; }; diff <(s results/V-19/fresh_100000_q1000_holdout_r2.txt) <(s results/V-19/fresh_100000_q1000_holdout_r3.txt) && echo "IDENTICAL: $(s results/V-19/fresh_100000_q1000_holdout_r2.txt | wc -l | tr -d " ") label lines (labels incl. per-group fields, recall10, bytes, lists), r2 (dd83202) vs r3 (7e40b71)"'
+IDENTICAL: 64 label lines (labels incl. per-group fields, recall10, bytes, lists), r2 (dd83202) vs r3 (7e40b71)
