@@ -1,0 +1,25 @@
+# GloVe-100 (V-11). Source: http://ann-benchmarks.com/glove-100-angular.hdf5
+# HTTP HEAD 2026-12-03 18:00 GMT: Content-Length: 485413888, Last-Modified: Mon, 09 Dec 2024 01:21:26 GMT
+# Downloaded 2026-12-03 13:01 (curl -sS -C -, under taskpolicy -b): 485,413,888 bytes, sha256 544af1d5e84e112cd4749571dcfd8ca109818a572f850af75a3a09e093a953c4
+# Disk after conversion: data/glove 482 MB (HDF5 deleted); free space before the download 19 GiB (df)
+$ PY=<venv: h5py 3.16.0, numpy 2.5.5> taskpolicy -b scripts/get-glove.sh   # 2026-12-03 13:02, HDF5 already downloaded at 13:01 by the same curl line
+data/dl/glove-100-angular.hdf5: OK
+distances (10000, 100) float32 compression None
+neighbors (10000, 100) int32 compression None
+test (10000, 100) float32 compression None
+train (1183514, 100) float32 compression None
+zero rows: train 0 test 0
+data/glove/glove_base.fvecs: OK
+data/glove/glove_query.fvecs: OK
+data/glove/glove_groundtruth.ivecs: OK
+exit=0
+data/dl:
+total 0
+
+data/glove:
+total 986504
+-rw-r--r--@ 1 user  staff  478139656 Dec  3 13:02 glove_base.fvecs
+-rw-r--r--@ 1 user  staff    4040000 Dec  3 13:02 glove_groundtruth.ivecs
+-rw-r--r--@ 1 user  staff    4040000 Dec  3 13:02 glove_query.fvecs
+482M	data/glove
+/dev/disk3s5   460Gi   408Gi    18Gi    96%    4.2M  190M    2%   /System/Volumes/Data

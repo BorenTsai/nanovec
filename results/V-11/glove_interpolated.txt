@@ -1,0 +1,36 @@
+# GloVe-100 100K: cheapest cycles/query per threshold, log-interpolated within each family's sweep (architect, after review)
+$ python3 -I interp.py results/V-11/table_glove-{ivf-edge,ivf,hnsw-edge}-n100000_cycles.txt   (script below)
+recall 0.9: ivf 0.464M (nlist=1265 between 64 and 128)
+recall 0.9: hnsw 0.500M (m=32 between 40 and 80)
+recall 0.95: ivf 0.869M (nlist=316 between 32 and 64)
+recall 0.95: hnsw 0.881M (m=32 between 80 and 160)
+recall 0.99: ivf 1.764M (nlist=316 between 64 and 128)
+recall 0.99: hnsw 2.119M (m=32 between 320 and 640)
+--- interp.py
+# Cheapest cycles/query at each recall threshold, log-interpolating cycles between adjacent grid cells of one family.
+import sys, re, math
+fam = {}
+for path in sys.argv[1:]:
+    for line in open(path):
+        p = [x.strip() for x in line.split("|")]
+        if len(p) != 4 or not p[1].startswith("cycles_per_") or p[0].startswith("control"): continue
+        kv = dict(t.split("=", 1) for t in p[0].split() if "=" in t)
+        c = float(p[3].split()[0]); rec = float(kv["recall10"])
+        if p[0].startswith("hnsw"):
+            key, x, w = ("hnsw", "m=" + kv["m"]), int(kv["ef"]), float(kv["dists_per_query"])
+        elif p[0].startswith("ivf"):
+            key, x, w = ("ivf", "nlist=" + kv["nlist"]), int(kv["nprobe"]), float(kv["scanned_per_query"]) + int(kv["nlist"])
+        else: continue
+        fam.setdefault(key, []).append((x, rec, c * w))
+for t in (0.90, 0.95, 0.99):
+    for kind in ("ivf", "hnsw"):
+        best = None
+        for (k, name), pts in fam.items():
+            if k != kind: continue
+            pts.sort()
+            for (x0, r0, c0), (x1, r1, c1) in zip(pts, pts[1:]):
+                if r0 < t <= r1:
+                    cyc = math.exp(math.log(c0) + (t - r0) / (r1 - r0) * (math.log(c1) - math.log(c0)))
+                    if best is None or cyc < best[0]: best = (cyc, f"{name} between {x0} and {x1}")
+            if pts and pts[0][1] >= t and (best is None or pts[0][2] < best[0]): best = (pts[0][2], f"{name} at {pts[0][0]}")
+        print(f"recall {t}: {kind} {best[0]/1e6:.3f}M ({best[1]})" if best else f"recall {t}: {kind} none")

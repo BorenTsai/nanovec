@@ -1,0 +1,36 @@
+$ taskpolicy -b /usr/bin/time -l refcheck/target/release/refcheck 100000 1000   # git 25fb15a + uncommitted refcheck/, 2026-12-03 12:58
+usearch=2.26.6 n=100000 nq=1000 d=128 k=10
+build m=16 ef_construction=200 size=100000 edges=2059421 max_edges=3308496
+usearch m=16 ef=10 recall10=0.795600 dists_per_query=321.3
+usearch m=16 ef=20 recall10=0.905100 dists_per_query=466.3
+usearch m=16 ef=40 recall10=0.966300 dists_per_query=733.3
+usearch m=16 ef=80 recall10=0.992400 dists_per_query=1212.4
+usearch m=16 ef=160 recall10=0.998800 dists_per_query=2026.1
+usearch m=16 ef=320 recall10=0.999900 dists_per_query=3362.6
+usearch m=16 ef=640 recall10=1.000000 dists_per_query=5475.2
+build m=32 ef_construction=200 size=100000 edges=2585955 max_edges=6505024
+usearch m=32 ef=10 recall10=0.840100 dists_per_query=390.9
+usearch m=32 ef=20 recall10=0.932900 dists_per_query=583.3
+usearch m=32 ef=40 recall10=0.980300 dists_per_query=928.7
+usearch m=32 ef=80 recall10=0.997400 dists_per_query=1535.3
+usearch m=32 ef=160 recall10=0.999300 dists_per_query=2533.4
+usearch m=32 ef=320 recall10=0.999900 dists_per_query=4127.9
+usearch m=32 ef=640 recall10=1.000000 dists_per_query=6564.0
+      333.74 real       218.00 user         3.81 sys
+           142770176  maximum resident set size
+                   0  average shared memory size
+                   0  average unshared data size
+                   0  average unshared stack size
+               90781  page reclaims
+                   3  page faults
+                   0  swaps
+                   0  block input operations
+                   0  block output operations
+                   0  messages sent
+                   0  messages received
+                   0  signals received
+                  17  voluntary context switches
+              284308  involuntary context switches
+        201405609568  instructions retired
+        256700380742  cycles elapsed
+           148292928  peak memory footprint

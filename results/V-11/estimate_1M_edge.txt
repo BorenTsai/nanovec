@@ -1,0 +1,40 @@
+# NOT VERIFIED: arithmetic only. Script (run as python3 -I <it>):
+#   # V-11: wall time and peak RSS of one `ivf sift 1000000 1000 edge` process, from V-07's 1M builds and cells (NOT VERIFIED).
+#   n, d, nq, iters = 1_000_000, 128, 1000, 10
+#   # Build = k-means (sample·nlist·iters distances) + assignment (n·nlist). V-07 1M nlist 4000: 170.7 / 178.2 / 228.1 s (min/median/max).
+#   v07 = 256_000 * 4000 * iters + n * 4000
+#   ns = {k: s / v07 * 1e9 for k, s in (("min", 170.68), ("median", 178.20), ("max", 228.11))}
+#   print("V-07 nlist 4000 build: %.3g distances, ns per distance min %.1f median %.1f max %.1f" % (v07, ns["min"], ns["median"], ns["max"]))
+#   total = {k: 0.0 for k in ns}
+#   for nlist in (8000, 16000):
+#       sample = min(64 * nlist, n)
+#       dists = sample * nlist * iters + n * nlist
+#       for k in ns:
+#           total[k] += dists * ns[k] / 1e9
+#       print(f"nlist={nlist} sample={sample} distances={dists:.3g} build_s min {dists*ns['min']/1e9:.0f} median {dists*ns['median']/1e9:.0f} max {dists*ns['max']/1e9:.0f}")
+#   # Cells: a query touches nlist centroids + scanned rows; scanned = 1.11·n·nprobe/nlist (V-07 nlist 4000 nprobe 128 scanned 35,630 vs 32,000).
+#   # ~15.2 ns per touched vector (V-07 nlist 4000 nprobe 128, run 2); a cell is a recall pass, a probe-only pass and ≥ 6 timed passes of ≥ 0.1 s.
+#   cells = 0.0
+#   for nlist in (8000, 16000):
+#       for p in (1, 2, 4, 8, 16, 32, 64, 128, 256, 512):
+#           q = (nlist + 1.11 * n * p / nlist) * 15.2e-9 * nq
+#           cells += q + nlist * 15.2e-9 * nq + 6 * max(q, 0.1)
+#   # Controls (V-07 1M: flat and nlist=1, passes=1, ~11 ms per query): recall pass + 6 passes each, plus the nlist=1 copy.
+#   controls = 2 * 7 * 11e-3 * nq
+#   fixed = 15 + 10 + 2 * 2  # load ~15 s, end rest 10 s, markers
+#   for k in ns:
+#       print(f"{k}: builds {total[k]/60:.0f} min + cells {cells/60:.1f} min + controls {controls/60:.1f} min + fixed {fixed/60:.1f} min = {(total[k]+cells+controls+fixed)/60:.0f} min")
+#   # Peak RSS during the nlist 16000 build: base + the nlist=1 control copy (alive all run) + k-means sample + reordered copy + small.
+#   mb = lambda rows: rows * d * 4 / 1e6
+#   small = (n * 8 + 16000 * d * (4 + 8)) / 1e6  # assignment (usize), centroids f32 + sums f64
+#   peak = mb(n) + mb(n) + mb(min(64 * 16000, n)) + mb(n) + small
+#   v07_peak = mb(n) + mb(n) + mb(256_000) + mb(n) + (n * 8 + 4000 * d * 12) / 1e6
+#   print(f"peak RSS ~{peak:.0f} MB by the same sum that gives V-07 nlist 4000 {v07_peak:.0f} MB (V-07 measured 1197-1565 MB max RSS)")
+
+V-07 nlist 4000 build: 1.42e+10 distances, ns per distance min 12.0 median 12.5 max 16.0
+nlist=8000 sample=512000 distances=4.9e+10 build_s min 587 median 613 max 784
+nlist=16000 sample=1000000 distances=1.76e+11 build_s min 2110 median 2202 max 2819
+min: builds 45 min + cells 0.9 min + controls 2.6 min + fixed 0.5 min = 49 min
+median: builds 47 min + cells 0.9 min + controls 2.6 min + fixed 0.5 min = 51 min
+max: builds 60 min + cells 0.9 min + controls 2.6 min + fixed 0.5 min = 64 min
+peak RSS ~2081 MB by the same sum that gives V-07 nlist 4000 1681 MB (V-07 measured 1197-1565 MB max RSS)

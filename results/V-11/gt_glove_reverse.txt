@@ -1,0 +1,7 @@
+# V-11 review fix: tie-aware recall in both directions (found = ours / truth = ann-benchmarks, and the reverse) plus distance mismatches by position; untimed, taskpolicy -b, git 46fa272 + gt.rs reverse line, 2026-12-03 18:09
+$ taskpolicy -b /usr/bin/time -l target/release/gt glove check
+ours vs provided (data/glove/gt_1183514.ivecs), tie-aware: recall@1=1.000000 recall@10=1.000000 recall@100=1.000000
+provided vs ours (data/glove/gt_1183514.ivecs), tie-aware: recall@1=1.000000 recall@10=0.999900 recall@100=1.000000
+positions_with_different_distance=2/100000
+        1.66 real         0.84 user         0.28 sys
+           479821824  maximum resident set size

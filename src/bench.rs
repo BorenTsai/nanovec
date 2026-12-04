@@ -1,5 +1,5 @@
-use crate::data::{ground_truth, read_fvecs, read_ivecs, synthetic, Vecs};
-use crate::kernels::{l2sq_auto, l2sq_scalar, Kernel};
+use crate::data::{ground_truth, normalize, read_fvecs, read_ivecs, synthetic, Vecs};
+use crate::kernels::{l2sq_neon, l2sq_scalar, neg_dot_neon, Kernel};
 use std::hint::black_box;
 use std::path::Path;
 use std::sync::atomic::{AtomicUsize, Ordering::Relaxed};
@@ -10,10 +10,10 @@ pub const REPS: usize = 5; // timed reps per cell, in one process
 const MARKER_FLOATS: usize = 8192; // 32 KiB marker block: fits every core's L1d
 
 /// Tie-aware recall@k: distinct ids among the first k found whose distance is <= the k-th true
-/// distance, divided by k. Both sides use `l2sq_auto` on `base`, so exact `<=` is consistent.
-pub fn recall_at_k(base: &Vecs<f32>, query: &[f32], found: &[u32], truth: &[u32], k: usize) -> f64 {
+/// distance, divided by k. Both sides use `kernel` on `base`, so exact `<=` is consistent.
+pub fn recall_at_k(base: &Vecs<f32>, query: &[f32], found: &[u32], truth: &[u32], k: usize, kernel: Kernel) -> f64 {
     assert!(k > 0 && truth.len() >= k, "need k > 0 true neighbours");
-    let d = |id: u32| l2sq_auto(base.row(id as usize), query);
+    let d = |id: u32| kernel(base.row(id as usize), query);
     let kth = d(truth[k - 1]);
     let mut hits: Vec<u32> = found.iter().take(k).copied().filter(|&id| d(id) <= kth).collect();
     hits.sort_unstable();
@@ -178,38 +178,67 @@ pub fn quantile(xs: &[f64], p: f64) -> f64 {
     v[((v.len() - 1) as f64 * p).round() as usize]
 }
 
-/// One SIFT rung: the first n base vectors, the first nq queries and their exact top-100 for that prefix.
+/// One rung: the first n base vectors, the first nq queries and their exact top-100 for that prefix, by `kernel`.
 pub struct Rung {
     pub base: Vecs<f32>,
     pub queries: Vecs<f32>,
     pub gt: Vecs<u32>,
+    /// The set's distance for search, ground truth and recall alike (`set_kernel`).
+    pub kernel: Kernel,
+}
+
+/// Squared L2 for SIFT; negated dot for GloVe, whose rows `read_set` normalizes, so it ranks by angle.
+pub fn set_kernel(set: &str) -> Kernel {
+    if set == "glove" { neg_dot_neon } else { l2sq_neon }
+}
+
+/// The first n base and nq query vectors of `set` (sift or glove) from data/<set>/; GloVe rows are normalized.
+pub fn read_set(set: &str, n: usize, nq: usize) -> std::io::Result<(Vecs<f32>, Vecs<f32>)> {
+    assert!(set == "sift" || set == "glove", "unknown set {set}");
+    let dir = Path::new("data").join(set);
+    let mut base = read_fvecs(&dir.join(format!("{set}_base.fvecs")), n)?;
+    let mut queries = read_fvecs(&dir.join(format!("{set}_query.fvecs")), nq)?;
+    if set == "glove" {
+        normalize(&mut base);
+        normalize(&mut queries);
+    }
+    Ok((base, queries))
+}
+
+pub fn load_set(set: &str, n: usize, nq: usize) -> std::io::Result<Rung> {
+    let (base, queries) = read_set(set, n, nq)?;
+    let gt = read_ivecs(&Path::new("data").join(set).join(format!("gt_{n}.ivecs")), nq)?;
+    assert_eq!((base.n(), queries.n(), gt.n()), (n, nq, nq), "rung files too short");
+    Ok(Rung { base, queries, gt, kernel: set_kernel(set) })
 }
 
 pub fn load_rung(n: usize, nq: usize) -> std::io::Result<Rung> {
-    let dir = Path::new("data/sift");
-    let base = read_fvecs(&dir.join("sift_base.fvecs"), n)?;
-    let queries = read_fvecs(&dir.join("sift_query.fvecs"), nq)?;
-    let gt = read_ivecs(&dir.join(format!("gt_{n}.ivecs")), nq)?;
-    assert_eq!((base.n(), queries.n(), gt.n()), (n, nq, nq), "rung files too short");
-    Ok(Rung { base, queries, gt })
+    load_set("sift", n, nq)
 }
 
 /// A synthetic rung (seeded integer vectors) with exact top-k ground truth computed by brute force.
 pub fn synthetic_rung(n: usize, nq: usize, dim: usize, k: usize) -> Rung {
     let (base, queries) = (synthetic(n, dim, 1), synthetic(nq, dim, 2));
-    let gt = ground_truth(&base, &queries, k);
-    Rung { base, queries, gt }
+    let gt = ground_truth(&base, &queries, k, l2sq_neon);
+    Rung { base, queries, gt, kernel: l2sq_neon }
 }
 
 /// Common start of a timing binary: loads `sift <n> <nq>` or `syn <n> <nq> <dim>` from `args` (synthetic
 /// ground truth is top-`k`), requests P-cores, prints the header and the start clock marker.
 pub fn start(args: &[String], k: usize) -> std::io::Result<Rung> {
-    let usage = "expected sift <n_base> <n_queries> | syn <n_base> <n_queries> <dim>";
+    let msg = "glove (angular, -dot) runs only in ivf and hnsw; this binary searches with L2";
+    assert_ne!(args.first().map(String::as_str), Some("glove"), "{msg}");
+    start_any(args, k)
+}
+
+/// `start` that also loads `glove <n> <nq>`, for binaries that search with `Rung::kernel` (ivf, hnsw).
+pub fn start_any(args: &[String], k: usize) -> std::io::Result<Rung> {
+    let usage = "expected sift|glove <n_base> <n_queries> | syn <n_base> <n_queries> <dim>";
     let num = |i: usize| args.get(i).map(|a| a.parse::<usize>().expect(usage)).expect(usage);
     let (set, n, nq) = (args.first().expect(usage).as_str(), num(1), num(2));
     let qos = request_p_cores();
     let r = match set {
-        "sift" => load_rung(n, nq)?,
+        "sift" | "glove" => load_set(set, n, nq)?,
         "syn" => synthetic_rung(n, nq, num(3), k),
         _ => panic!("{usage}"),
     };
@@ -227,7 +256,7 @@ pub fn end(r: &Rung) {
 /// Mean recall@k of `search` over the rung's queries against `r.gt`; untimed.
 pub fn mean_recall(r: &Rung, k: usize, mut search: impl FnMut(&[f32]) -> Vec<u32>) -> f64 {
     let (qs, nq) = (&r.queries, r.queries.n());
-    (0..nq).map(|q| recall_at_k(&r.base, qs.row(q), &search(qs.row(q)), r.gt.row(q), k)).sum::<f64>() / nq as f64
+    (0..nq).map(|q| recall_at_k(&r.base, qs.row(q), &search(qs.row(q)), r.gt.row(q), k, r.kernel)).sum::<f64>() / nq as f64
 }
 
 /// Smallest setting in `opts` whose recall reaches 0.95, as "<setting>"; else "<last>_target_missed" (V-15).
@@ -307,20 +336,20 @@ mod tests {
     #[test]
     fn recall_counts_overlap_ignoring_order() {
         let b = base();
-        assert_eq!(recall_at_k(&b, &[0.0, 0.0], &[2, 1, 0], &[0, 1, 2], 3), 1.0);
-        assert_eq!(recall_at_k(&b, &[0.0, 0.0], &[0, 4], &[0, 1], 2), 0.5);
-        assert_eq!(recall_at_k(&b, &[0.0, 0.0], &[0], &[0, 1, 2], 3), 1.0 / 3.0);
+        assert_eq!(recall_at_k(&b, &[0.0, 0.0], &[2, 1, 0], &[0, 1, 2], 3, l2sq_neon), 1.0);
+        assert_eq!(recall_at_k(&b, &[0.0, 0.0], &[0, 4], &[0, 1], 2, l2sq_neon), 0.5);
+        assert_eq!(recall_at_k(&b, &[0.0, 0.0], &[0], &[0, 1, 2], 3, l2sq_neon), 1.0 / 3.0);
     }
 
     #[test]
     fn recall_counts_exact_ties_only_and_ids_once() {
         let b = base();
         // id 3 is a different point at exactly the k-th true distance (4)
-        assert_eq!(recall_at_k(&b, &[0.0, 0.0], &[0, 1, 3], &[0, 1, 2], 3), 1.0);
+        assert_eq!(recall_at_k(&b, &[0.0, 0.0], &[0, 1, 3], &[0, 1, 2], 3, l2sq_neon), 1.0);
         // with truth [0, 1, 2, 4] the k-th distance is 9; id 5 at 10 = kth + 1 is not a hit
-        assert_eq!(recall_at_k(&b, &[0.0, 0.0], &[0, 1, 2, 5], &[0, 1, 2, 4], 4), 0.75);
+        assert_eq!(recall_at_k(&b, &[0.0, 0.0], &[0, 1, 2, 5], &[0, 1, 2, 4], 4, l2sq_neon), 0.75);
         // found=[1, 1] against truth=[1, 2]
-        assert_eq!(recall_at_k(&b, &[0.0, 0.0], &[1, 1], &[1, 2], 2), 0.5);
+        assert_eq!(recall_at_k(&b, &[0.0, 0.0], &[1, 1], &[1, 2], 2, l2sq_neon), 0.5);
     }
 
     #[test]

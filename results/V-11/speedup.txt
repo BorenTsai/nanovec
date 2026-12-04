@@ -1,0 +1,25 @@
+$ python3 -I scripts/v07-speedup.py 100000 results/V-11/table_sift-ivf-edge-n100000_cycles.txt   # main's script
+n=100000 flat cycles/query=3.60M
+recall>=0.9: ivf neon nlist=2530 nprobe=32 scanned_per_query=1525.7 recall=0.9225 touched=4056 cycles/query=0.189M vs_flat=19.1x
+recall>=0.95: ivf neon nlist=2530 nprobe=64 scanned_per_query=2987.3 recall=0.9750 touched=5517 cycles/query=0.273M vs_flat=13.2x
+recall>=0.99: ivf neon nlist=2530 nprobe=128 scanned_per_query=5796.2 recall=0.9948 touched=8326 cycles/query=0.439M vs_flat=8.2x
+$ python3 -I scripts/v07-speedup.py 1000000 results/V-11/table_sift-ivf-edge-n1000000_cycles.txt   # main's script
+n=1000000 flat cycles/query=35.94M
+recall>=0.9: ivf neon nlist=8000 nprobe=64 scanned_per_query=9345.0 recall=0.9445 touched=17345 cycles/query=0.825M vs_flat=43.6x
+recall>=0.95: ivf neon nlist=8000 nprobe=128 scanned_per_query=18254.3 recall=0.9801 touched=26254 cycles/query=1.332M vs_flat=27.0x
+recall>=0.99: ivf neon nlist=8000 nprobe=256 scanned_per_query=35536.9 recall=0.9958 touched=43537 cycles/query=2.305M vs_flat=15.6x
+$ python3 -I scripts/v07-speedup.py 100000 results/V-11/table_glove-ivf-edge-n100000_cycles.txt   # main's script
+n=100000 flat cycles/query=2.84M
+recall>=0.9: ivf neon nlist=2530 nprobe=128 scanned_per_query=13963.7 recall=0.9124 touched=16494 cycles/query=0.585M vs_flat=4.9x
+recall>=0.95: ivf neon nlist=2530 nprobe=256 scanned_per_query=21986.0 recall=0.9500 touched=24516 cycles/query=0.911M vs_flat=3.1x
+recall>=0.99: none
+$ python3 -I scripts/v07-speedup.py 100000 results/V-11/table_glove-ivf-n100000_cycles.txt   # main's script
+n=100000 flat cycles/query=2.83M
+recall>=0.9: ivf neon nlist=316 nprobe=32 scanned_per_query=19567.7 recall=0.9212 touched=19884 cycles/query=0.607M vs_flat=4.7x
+recall>=0.95: ivf neon nlist=316 nprobe=64 scanned_per_query=33989.4 recall=0.9660 touched=34305 cycles/query=1.060M vs_flat=2.7x
+recall>=0.99: ivf neon nlist=316 nprobe=128 scanned_per_query=56644.7 recall=0.9909 touched=56961 cycles/query=1.798M vs_flat=1.6x
+$ python3 -I scripts/v07-speedup.py 100000 results/V-11/table_glove-hnsw-edge-n100000_cycles.txt   # main's script
+n=100000 flat cycles/query=2.84M
+recall>=0.9: hnsw neon m=32 ef=80 hops_per_query=88.5 dists_per_query=3262.3 recall=0.9263 touched=3262 cycles/query=0.626M vs_flat=4.5x
+recall>=0.95: hnsw neon m=32 ef=160 hops_per_query=167.7 dists_per_query=5727.6 recall=0.9682 touched=5728 cycles/query=1.145M vs_flat=2.5x
+recall>=0.99: hnsw neon m=32 ef=640 hops_per_query=646.8 dists_per_query=17529.4 recall=0.9981 touched=17529 cycles/query=3.880M vs_flat=0.7x

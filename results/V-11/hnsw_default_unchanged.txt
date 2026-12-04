@@ -1,0 +1,12 @@
+# V-11: default `hnsw sift 10000 1000`, new code (the commit after bc3a81b: `edge` flag) vs the pre-V-11 binary (25fb15a, git archive build in scratch); then `edge` vs default. All untimed under taskpolicy -b.
+# strip = grep -E '^(qos|control|build|hnsw|marker)' | sed -E 's/ (ns_per_[a-z]+|qps|p50_us|p99_us|p_share|cycles_per_[a-z]+|passes|build_s|build_marker_[a-z]+_ns)=[^ ]+//g'
+$ diff <(strip smoke_hnsw_default_sift_10000_25fb15a.txt) <(strip smoke_hnsw_default_sift_10000.txt)
+identical: 31 lines (labels, recall, hops, dists, adjacency bytes, layers)
+$ diff <(strip smoke_hnsw_default_sift_10000.txt) <(strip smoke_hnsw_edge_sift_10000.txt)
+11a12
+> hnsw neon m=8 ef=1280 hops_per_query=1288.7 dists_per_query=3359.8 n=10000 recall10=0.999900
+20a22
+> hnsw neon m=16 ef=1280 hops_per_query=1285.8 dists_per_query=3786.0 n=10000 recall10=1.000000
+29a32
+> hnsw neon m=32 ef=1280 hops_per_query=1285.3 dists_per_query=4083.7 n=10000 recall10=1.000000
+exit=1 (only additions expected: ef=1280 per M)

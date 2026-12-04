@@ -1,0 +1,11 @@
+# V-11: gt now ranks by the set kernel (l2sq_neon for SIFT, was l2sq_auto). Rebuilt in a scratch data/sift (base and query symlinked), compared with the saved files.
+$ (cd <scratch> && taskpolicy -b /Users/user/Projects/dbs/nanovec-v11/target/release/gt 10000)
+n=10000 nq=1000 k=100 load_s=0.010 compute_s=0.760 out=data/sift/gt_10000.ivecs
+$ (cd <scratch> && taskpolicy -b /Users/user/Projects/dbs/nanovec-v11/target/release/gt 100000)
+n=100000 nq=1000 k=100 load_s=0.071 compute_s=7.469 out=data/sift/gt_100000.ivecs
+6b2ea7a94eaa9d79cdb7c35a7cf0b518d9b4260e38a331a9492bf756f2b0089d  data/sift/gt_10000.ivecs
+62fb87cf3d021d9741db1396ef29a03bc69d8e4f892a0f424f69778091339fdf  data/sift/gt_100000.ivecs
+6b2ea7a94eaa9d79cdb7c35a7cf0b518d9b4260e38a331a9492bf756f2b0089d  data/sift/gt_10000.ivecs
+62fb87cf3d021d9741db1396ef29a03bc69d8e4f892a0f424f69778091339fdf  data/sift/gt_100000.ivecs
+gt_10000.ivecs identical
+gt_100000.ivecs identical

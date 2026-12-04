@@ -1,0 +1,13 @@
+# V-11: both candidate libraries build cleanly on this Mac (macOS 24.6.0 arm64, rustc 1.91.0, Apple clang 16.0.0).
+## usearch 2.26.6, default-features = false (refcheck/Cargo.toml), clean build into a scratch target dir, 2026-12-03 13:11, taskpolicy -b
+$ CARGO_TARGET_DIR=<scratch> taskpolicy -b cargo build --release
+    Finished `release` profile [optimized] target(s) in 58.65s
+warnings: 0
+crates compiled: 21 rlibs; target size  65M
+
+## hnsw_rs 0.3.5 (default features), scratch crate with one insert/search, 2026-12-03 03:00, before the queue started
+$ cargo build --release
+    Updating crates.io index
+    Finished `release` profile [optimized] target(s) in 26.07s
+cargo build --release  87.22s user 5.91s system 356% cpu 26.123 total
+warnings: 0; compiled crates: 72; target size 164M (deleted after the check)

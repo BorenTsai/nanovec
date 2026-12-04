@@ -1,0 +1,38 @@
+$ taskpolicy -b /usr/bin/time -l refcheck/target/release/refcheck 10000 1000   # git 25fb15a + uncommitted refcheck/, 2026-12-03 12:56
+usearch=2.26.6 n=10000 nq=1000 d=128 k=10
+build m=16 ef_construction=200 size=10000 edges=172692 max_edges=330368
+usearch m=16 ef=10 recall10=0.879900 dists_per_query=233.2
+usearch m=16 ef=20 recall10=0.962200 dists_per_query=340.7
+usearch m=16 ef=40 recall10=0.992100 dists_per_query=531.1
+usearch m=16 ef=80 recall10=0.999000 dists_per_query=837.4
+usearch m=16 ef=160 recall10=0.999900 dists_per_query=1290.5
+usearch m=16 ef=320 recall10=1.000000 dists_per_query=1920.0
+usearch m=16 ef=640 recall10=1.000000 dists_per_query=2737.3
+control usearch m=16 ef=10000 recall10=1.000000 dists_per_query=10050.9
+build m=32 ef_construction=200 size=10000 edges=189945 max_edges=650304
+usearch m=32 ef=10 recall10=0.906200 dists_per_query=272.1
+usearch m=32 ef=20 recall10=0.971000 dists_per_query=396.7
+usearch m=32 ef=40 recall10=0.994500 dists_per_query=610.4
+usearch m=32 ef=80 recall10=0.999300 dists_per_query=943.8
+usearch m=32 ef=160 recall10=0.999900 dists_per_query=1423.3
+usearch m=32 ef=320 recall10=1.000000 dists_per_query=2070.0
+usearch m=32 ef=640 recall10=1.000000 dists_per_query=2885.6
+control usearch m=32 ef=10000 recall10=1.000000 dists_per_query=10055.4
+       91.07 real        41.57 user         1.05 sys
+            21184512  maximum resident set size
+                   0  average shared memory size
+                   0  average unshared data size
+                   0  average unshared stack size
+                5134  page reclaims
+                   0  page faults
+                   0  swaps
+                   0  block input operations
+                   0  block output operations
+                   0  messages sent
+                   0  messages received
+                   0  signals received
+                   9  voluntary context switches
+              114682  involuntary context switches
+         92640669717  instructions retired
+         63295173801  cycles elapsed
+            20841600  peak memory footprint
