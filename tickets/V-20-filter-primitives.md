@@ -41,3 +41,9 @@ Before building any filtered index: what does a filter cost per row to evaluate,
     - (c) One kernel call per matching row, no 1024-row distance column.
     - (d) `scan_bitmap` tests every bit and does not skip zero words, as the ticket specifies.
   - **Next, once the machine is free:** build, clippy and tests. Then `scripts/v20-asm.sh > results/V-20/asm_summary.txt`, to confirm that "branchy" branches on the data and "branchless" does not. Then an untimed 100K smoke run to check peak RSS (estimated at ~0.12 GB for 100K and ~1.2 GB for 1M: base + clustered copy + bitmaps), and then the gated runs.
+- **Architect decision (2026-12-04): (a)–(d) approved.**
+  - (a) No `tenant` column.
+  - (b) Ascending ids for scattered rows, the realistic selection-vector order. The Answer must say that this differs from V-14's shuffled order, and that the hardware prefetcher may help ascending strides (NOT VERIFIED).
+  - (c) One kernel call per matching row.
+  - (d) No zero-word skipping in `scan_bitmap`, as specified.
+  - Build, test and run wait for the architect's go-ahead once the queue is idle.
