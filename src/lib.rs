@@ -4,6 +4,7 @@ pub mod exec;
 pub mod kernels;
 pub mod ivf;
 pub mod access;
+pub mod filter;
 pub mod pq;
 pub mod hnsw;
 pub mod sq;

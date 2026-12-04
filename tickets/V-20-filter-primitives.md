@@ -1,5 +1,5 @@
 # V-20: the price of a filter, per row (M3, Track D)
-Status: todo | Milestone: M3 | Depends on: V-14, V-15
+Status: in-progress | Milestone: M3 | Depends on: V-14, V-15
 
 ## Question
 Before building any filtered index: what does a filter cost per row to evaluate, and what does scanning only the matching rows cost when they sit together versus scattered? V-08's misses came from primitives we had not priced; this prices M3's.
@@ -22,3 +22,22 @@ Before building any filtered index: what does a filter cost per row to evaluate,
 - [ ] Tests: every filtered scan returns exactly brute force over the matching rows
 - [ ] Gated tables in `results/V-20/` (100K, then 1M)
 - [ ] Answer: cycles per row for each primitive and layout, and the selectivity at which scattered rows reach the random price
+
+## Work log
+- 2026-12-04: filed by the architect with predictions.
+- 2026-12-04 (code only, **unbuilt**: a timed queue held the machine, so nothing was built, tested or run):
+  - **Code.** `src/filter.rs` holds the columns, `window`, the four predicates, `cluster_by` and the two scans; `src/bin/filter.rs` takes `filter sift <n>` or `filter syn <n> <dim>` (one query, single thread, NEON, k = 10). `scripts/v20-asm.sh` disassembles the predicates. Notes are in `src/NOTES.md` (filter.rs).
+  - **Cells.**
+    1. Predicates: {branchy, branchless} × {selection vector, bitmap} over `category == 3` (u8, 6.25%) and over `ts` at 50 / 10 / 1 / 0.1%; per evaluated row.
+    2. `scan via=selvec` and 3. `scan via=bitmap` (a bit test per row inside a stream of positions 0..n), each on `layout=contiguous` (rows in ts order with an id map) and `layout=scattered` (as loaded), at the four selectivities; per matching row, with `matches_per_query` on the line for per-query cost.
+  - **Selectivity by windows.** The predicate is "ts in the j-th of `of` equal u32 ranges" (window 0 is `ts < t`). A timed pass runs one query per window, so every row matches once per pass and the pass reads the whole base, as V-14's cells do. Repeating one window would leave 0.1–1% of the rows (51 KB–5 MB at 1M) in cache and price L2 hits.
+  - **Tests** (written, not yet run):
+    - `windows_split_u32_into_equal_ranges`: every value, boundaries included, is in exactly one window, the one ⌊t·of/2³²⌋ gives.
+    - `predicates_match_a_plain_filter`: all four primitives, dirty buffers, a partial last bitmap word.
+    - `every_filtered_scan_equals_brute_force_over_the_matching_rows`: both scans × both layouts × 4 selectivities × 3 windows equal `data::topk_among` over the matching ids. It includes d = 1, where the k-th distance is almost always tied, so ties must break by original id after reordering. It also checks that `cluster_by` is a stable sort with the rows copied, and that a contiguous window is one block.
+  - **Choices for the architect.**
+    - (a) No `tenant` column: no V-20 cell needs it.
+    - (b) Scattered matching rows are visited in ascending id order (a predicate's selection vector is sorted), not shuffled as in V-14's `random`.
+    - (c) One kernel call per matching row, no 1024-row distance column.
+    - (d) `scan_bitmap` tests every bit and does not skip zero words, as the ticket specifies.
+  - **Next, once the machine is free:** build, clippy and tests. Then `scripts/v20-asm.sh > results/V-20/asm_summary.txt`, to confirm that "branchy" branches on the data and "branchless" does not. Then an untimed 100K smoke run to check peak RSS (estimated at ~0.12 GB for 100K and ~1.2 GB for 1M: base + clustered copy + bitmaps), and then the gated runs.
