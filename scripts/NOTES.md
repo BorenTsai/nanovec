@@ -25,3 +25,6 @@
 - **Reading the events.** On this core the L1D miss and L1D TLB events count load **uops** that miss, not lines. A NEON row is 16 `ldp q,q` (32 load uops) and a random row shows about 32, so they cannot show how many lines missed.
   - `L2_TLB_MISS_DATA` equals `MMU_TABLE_WALK_DATA` (one walk per L2 TLB miss).
   - The CPU's event database (`/usr/share/kpep/a15.plist`) has no L2-cache-miss or DRAM event.
+
+## v21-cheapest.py (V-21)
+- Reads a `table.py` output of `filtered` runs. For each (filter, selectivity), recall target 0.90/0.95/0.99 and strategy (`pre layout=…`, `in|post index=ivf|hnsw`), it prints the cheapest cell reaching the target in cycles per query (median `cycles_per_touched` × `touched_per_query`), ranked cheapest first, with its setting, recall, attempts and speedup over the same-process flat control.
