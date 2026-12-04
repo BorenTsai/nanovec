@@ -1,7 +1,8 @@
 //! Distance kernels in three versions: scalar, auto-vectorized, explicit NEON. Notes: src/NOTES.md.
 use std::arch::aarch64::*;
 
-pub type Kernel = fn(&[f32], &[f32]) -> f32;
+/// A distance kernel over rows of T: f32 everywhere, u8 for SQ8 (V-16).
+pub type Kernel<T = f32> = fn(&[T], &[T]) -> f32;
 
 /// One in-order accumulator: without fast-math LLVM may not reorder the sum, so it stays scalar.
 pub fn l2sq_scalar(a: &[f32], b: &[f32]) -> f32 {

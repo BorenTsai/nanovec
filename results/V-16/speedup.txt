@@ -1,0 +1,40 @@
+$ python3 -I scripts/v07-speedup.py 100000 results/V-16/table_100000_cycles.txt 'ivf neon'   # main's script (V-17 label filter)
+n=100000 flat cycles/query=3.66M
+recall>=0.9: ivf neon nlist=1265 nprobe=32 scanned_per_query=2942.4 recall=0.9513 touched=4207 cycles/query=0.195M vs_flat=18.8x
+recall>=0.95: ivf neon nlist=1265 nprobe=32 scanned_per_query=2942.4 recall=0.9513 touched=4207 cycles/query=0.195M vs_flat=18.8x
+recall>=0.99: ivf neon nlist=1265 nprobe=128 scanned_per_query=11099.5 recall=0.9986 touched=12364 cycles/query=0.600M vs_flat=6.1x
+$ python3 -I scripts/v07-speedup.py 100000 results/V-16/table_100000_cycles.txt 'ivf sq8'   # main's script (V-17 label filter)
+n=100000 flat cycles/query=3.66M
+recall>=0.9: ivf sq8 nlist=1265 nprobe=32 scanned_per_query=2942.4 ids_equal=1.0000 recall=0.9513 touched=4207 cycles/query=0.112M vs_flat=32.8x
+recall>=0.95: ivf sq8 nlist=1265 nprobe=32 scanned_per_query=2942.4 ids_equal=1.0000 recall=0.9513 touched=4207 cycles/query=0.112M vs_flat=32.8x
+recall>=0.99: ivf sq8 nlist=1265 nprobe=128 scanned_per_query=11099.5 ids_equal=1.0000 recall=0.9986 touched=12364 cycles/query=0.274M vs_flat=13.4x
+$ python3 -I scripts/v07-speedup.py 100000 results/V-16/table_100000_cycles.txt 'hnsw neon'   # main's script (V-17 label filter)
+n=100000 flat cycles/query=3.66M
+recall>=0.9: hnsw neon m=32 ef=20 hops_per_query=27.9 dists_per_query=866.8 recall=0.9702 touched=867 cycles/query=0.183M vs_flat=20.0x
+recall>=0.95: hnsw neon m=32 ef=20 hops_per_query=27.9 dists_per_query=866.8 recall=0.9702 touched=867 cycles/query=0.183M vs_flat=20.0x
+recall>=0.99: hnsw neon m=32 ef=40 hops_per_query=47.5 dists_per_query=1316.7 recall=0.9934 touched=1317 cycles/query=0.303M vs_flat=12.1x
+$ python3 -I scripts/v07-speedup.py 100000 results/V-16/table_100000_cycles.txt 'hnsw sq8'   # main's script (V-17 label filter)
+n=100000 flat cycles/query=3.66M
+recall>=0.9: hnsw sq8 m=32 ef=20 hops_per_query=27.9 dists_per_query=866.8 ids_equal=1.0000 recall=0.9702 touched=867 cycles/query=0.052M vs_flat=70.8x
+recall>=0.95: hnsw sq8 m=32 ef=20 hops_per_query=27.9 dists_per_query=866.8 ids_equal=1.0000 recall=0.9702 touched=867 cycles/query=0.052M vs_flat=70.8x
+recall>=0.99: hnsw sq8 m=32 ef=40 hops_per_query=47.5 dists_per_query=1316.7 ids_equal=1.0000 recall=0.9934 touched=1317 cycles/query=0.096M vs_flat=38.2x
+$ python3 -I scripts/v07-speedup.py 1000000 results/V-16/table_1000000_cycles.txt 'ivf neon'   # main's script (V-17 label filter)
+n=1000000 flat cycles/query=35.72M
+recall>=0.9: ivf neon nlist=4000 nprobe=32 scanned_per_query=9367.9 recall=0.9119 touched=13368 cycles/query=0.591M vs_flat=60.4x
+recall>=0.95: ivf neon nlist=4000 nprobe=64 scanned_per_query=18314.4 recall=0.9687 touched=22314 cycles/query=1.013M vs_flat=35.2x
+recall>=0.99: ivf neon nlist=4000 nprobe=128 scanned_per_query=35630.4 recall=0.9920 touched=39630 cycles/query=1.824M vs_flat=19.6x
+$ python3 -I scripts/v07-speedup.py 1000000 results/V-16/table_1000000_cycles.txt 'ivf sq8'   # main's script (V-17 label filter)
+n=1000000 flat cycles/query=35.72M
+recall>=0.9: ivf sq8 nlist=4000 nprobe=32 scanned_per_query=9367.9 ids_equal=1.0000 recall=0.9119 touched=13368 cycles/query=0.378M vs_flat=94.5x
+recall>=0.95: ivf sq8 nlist=4000 nprobe=64 scanned_per_query=18314.4 ids_equal=1.0000 recall=0.9687 touched=22314 cycles/query=0.588M vs_flat=60.7x
+recall>=0.99: ivf sq8 nlist=4000 nprobe=128 scanned_per_query=35630.4 ids_equal=1.0000 recall=0.9920 touched=39630 cycles/query=0.999M vs_flat=35.8x
+$ python3 -I scripts/v07-speedup.py 1000000 results/V-16/table_1000000_cycles.txt 'hnsw neon'   # main's script (V-17 label filter)
+n=1000000 flat cycles/query=35.72M
+recall>=0.9: hnsw neon m=32 ef=20 hops_per_query=29.8 dists_per_query=1088.2 recall=0.9219 touched=1088 cycles/query=0.329M vs_flat=108.5x
+recall>=0.95: hnsw neon m=32 ef=40 hops_per_query=49.1 dists_per_query=1689.5 recall=0.9746 touched=1690 cycles/query=0.549M vs_flat=65.1x
+recall>=0.99: hnsw neon m=32 ef=80 hops_per_query=88.7 dists_per_query=2772.4 recall=0.9929 touched=2772 cycles/query=0.949M vs_flat=37.6x
+$ python3 -I scripts/v07-speedup.py 1000000 results/V-16/table_1000000_cycles.txt 'hnsw sq8'   # main's script (V-17 label filter)
+n=1000000 flat cycles/query=35.72M
+recall>=0.9: hnsw sq8 m=32 ef=20 hops_per_query=29.8 dists_per_query=1088.2 ids_equal=1.0000 recall=0.9219 touched=1088 cycles/query=0.131M vs_flat=272.5x
+recall>=0.95: hnsw sq8 m=32 ef=40 hops_per_query=49.1 dists_per_query=1689.5 ids_equal=1.0000 recall=0.9746 touched=1690 cycles/query=0.225M vs_flat=159.1x
+recall>=0.99: hnsw sq8 m=32 ef=80 hops_per_query=88.7 dists_per_query=2772.4 ids_equal=1.0000 recall=0.9929 touched=2772 cycles/query=0.397M vs_flat=89.9x

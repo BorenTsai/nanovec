@@ -89,3 +89,18 @@
     - Clone is identical by construction and cheaper than building twice with the same seed.
     - Each step's inserts print as `insert index=reference` (one-shot): the deferred merge cost per row.
   - Recall is against exact ground truth on the live set (first half plus the B rows) at each B.
+
+## sq.rs (V-16)
+- **Exactness.** SIFT's components are integers 0–255, so unit-scale u8 stores them exactly; `to_u8` panics on anything else. At d = 128 every squared distance is an integer below 128 × 255² = 8,323,200 < 2^24. So the kernel's u32 sum converts to f32 exactly, and every f32 kernel computes the same value whatever its summation order (V-01's note). Equal distances give equal heaps and equal ids at the same settings. The tests check this on SIFT rows and on synthetic integers with exact ties.
+- **Kernel.** `l2sq_u8` does, per 16 bytes: UABD (|a − b|, exact in u8), UMULL/UMULL2 (squares widened to u16, at most 65,025), then UADALP (pairwise sums into u32 lanes). It keeps 4 accumulators over 32 bytes per iteration, V-01's NEON layout, plus a scalar tail.
+  - UDOT (`vdotq_u32`) would square and sum in one instruction, but it is unstable on rustc 1.91 (E0658, `stdarch_neon_dotprod`). The widening intrinsics are stable, so no inline asm was needed.
+  - Assembly: `scripts/v16-asm.sh` → `results/V-16/asm/`.
+- **IVF-SQ8.** `IvfSq8::new` borrows an IVF-Flat (centroids, offsets, ids) and stores its list-ordered rows again as u8. Probes still use the f32 centroids and query, so the probed lists are V-07's. Tails (V-15 inserts) are not carried over.
+- **One scan, kernels through pointers.** `ivf::scan<T>` is V-07's batched scan over one block of rows, shared by `Ivf::search_with` and `IvfSq8::search`. Both take their row kernel as an argument (`Kernel`, `Kernel<u8>`), so both call it through a pointer, one `blr` per row. A first version called `l2sq_u8` directly, which LLVM inlined; that pair would have compared call overhead and different code rather than bytes per row (V-16 review). `hnsw_search` takes its kernel the same way. `scripts/v16-asm.sh` checks every search path for indirect calls and for any inlined or directly called kernel.
+- **Query conversion is timed.** `IvfSq8::search` and `hnsw_search` take the f32 query and convert it with `to_u8` inside the call: d checks and casts per query, counted in their cells.
+- **HNSW-SQ8.** There is one graph, built from the f32 rows as V-09 builds it. `Hnsw::search_rows<T>` takes the rows and a `Kernel<T>`, so the same walk runs over u8 rows. `greedy` and `search_layer` became generic, with the kernel passed in; their loop bodies are unchanged, so V-10's prefetch merges mechanically.
+- **`Kernel<T = f32>`** generalizes V-01's alias. `bench::kernel_cell` is generic over T, so the u8 kernel runs in V-01's harness unchanged.
+- **Binary (`src/bin/sq.rs`).** In order:
+  - Kernel cells with V-01's labels (`bytes_per_dist` 512 vs 128) and the flat control.
+  - IVF at nlist = 4√n with nprobe 32/64/128, and HNSW at M 32 (efC 200) with ef 20/40/80: V-07's and V-09's 1M speedup configs. Each f32 cell is followed by its SQ8 pair, labelled with an untimed `ids_equal`.
+  - Build lines print `*_rows_mod_128`; M2's cache line is 128 B (`sysctl hw.cachelinesize`), so "one line per u8 row" is checked, not assumed.

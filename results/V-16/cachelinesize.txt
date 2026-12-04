@@ -1,0 +1,5 @@
+$ sysctl hw.cachelinesize hw.l1dcachesize hw.perflevel0.l2cachesize machdep.cpu.brand_string
+hw.cachelinesize: 128
+hw.l1dcachesize: 65536
+hw.perflevel0.l2cachesize: 16777216
+machdep.cpu.brand_string: Apple M2

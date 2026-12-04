@@ -6,3 +6,4 @@ pub mod ivf;
 pub mod access;
 pub mod pq;
 pub mod hnsw;
+pub mod sq;

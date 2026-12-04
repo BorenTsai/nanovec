@@ -1,0 +1,8 @@
+# V-16 smoke f32 cells vs V-07/V-09's 10K gated tables: label (incl. scanned/hops/dists) and recall10 must match exactly.
+# $ grep -F '<label up to n=10000> <recall10=...> |' results/V-0{7,9}/table_10000.txt, for each 'ivf neon' / 'hnsw neon' line of results/V-16/smoke_10000.txt
+results/V-07/table_10000.txt: ivf neon nlist=400 nprobe=32 scanned_per_query=954.9 n=10000 recall10=0.980400
+results/V-07/table_10000.txt: ivf neon nlist=400 nprobe=64 scanned_per_query=1827.5 n=10000 recall10=0.997600
+results/V-07/table_10000.txt: ivf neon nlist=400 nprobe=128 scanned_per_query=3417.0 n=10000 recall10=1.000000
+results/V-09/table_10000.txt: hnsw neon m=32 ef=20 hops_per_query=25.9 dists_per_query=606.0 n=10000 recall10=0.992600
+results/V-09/table_10000.txt: hnsw neon m=32 ef=40 hops_per_query=45.6 dists_per_query=876.6 n=10000 recall10=0.999300
+results/V-09/table_10000.txt: hnsw neon m=32 ef=80 hops_per_query=85.4 dists_per_query=1265.6 n=10000 recall10=1.000000

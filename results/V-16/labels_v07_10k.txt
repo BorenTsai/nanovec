@@ -1,0 +1,25 @@
+# V-07's ivf binary at 10K after the shared ivf::scan (results/V-16/ivf_10000_after_scan.txt): every cell's label and recall10 must equal a key of V-07's 10K gated table byte for byte.
+# $ grep -F '<label up to n=10000> <recall10=...> |' results/V-07/table_10000.txt, for each cell line
+results/V-07/table_10000.txt: control vectorized neon batch=1024 n=10000 recall10=1.000000
+results/V-07/table_10000.txt: control ivf neon nlist=1 nprobe=1 scanned_per_query=10000 n=10000 recall10=1.000000
+results/V-07/table_10000.txt: ivf neon nlist=25 nprobe=1 scanned_per_query=445.8 n=10000 recall10=0.596800
+results/V-07/table_10000.txt: ivf neon nlist=25 nprobe=2 scanned_per_query=861.3 n=10000 recall10=0.794900
+results/V-07/table_10000.txt: ivf neon nlist=25 nprobe=4 scanned_per_query=1694.5 n=10000 recall10=0.941100
+results/V-07/table_10000.txt: ivf neon nlist=25 nprobe=8 scanned_per_query=3338.2 n=10000 recall10=0.997600
+results/V-07/table_10000.txt: ivf neon nlist=25 nprobe=16 scanned_per_query=6196.3 n=10000 recall10=1.000000
+results/V-07/table_10000.txt: ivf neon nlist=100 nprobe=1 scanned_per_query=124.4 n=10000 recall10=0.437900
+results/V-07/table_10000.txt: ivf neon nlist=100 nprobe=2 scanned_per_query=243.5 n=10000 recall10=0.623100
+results/V-07/table_10000.txt: ivf neon nlist=100 nprobe=4 scanned_per_query=476.3 n=10000 recall10=0.798300
+results/V-07/table_10000.txt: ivf neon nlist=100 nprobe=8 scanned_per_query=926.8 n=10000 recall10=0.932300
+results/V-07/table_10000.txt: ivf neon nlist=100 nprobe=16 scanned_per_query=1794.9 n=10000 recall10=0.990300
+results/V-07/table_10000.txt: ivf neon nlist=100 nprobe=32 scanned_per_query=3373.2 n=10000 recall10=0.999700
+results/V-07/table_10000.txt: ivf neon nlist=100 nprobe=64 scanned_per_query=6077.8 n=10000 recall10=1.000000
+results/V-07/table_10000.txt: ivf neon nlist=400 nprobe=1 scanned_per_query=33.1 n=10000 recall10=0.314400
+results/V-07/table_10000.txt: ivf neon nlist=400 nprobe=2 scanned_per_query=65.3 n=10000 recall10=0.478400
+results/V-07/table_10000.txt: ivf neon nlist=400 nprobe=4 scanned_per_query=129.0 n=10000 recall10=0.658300
+results/V-07/table_10000.txt: ivf neon nlist=400 nprobe=8 scanned_per_query=253.5 n=10000 recall10=0.811200
+results/V-07/table_10000.txt: ivf neon nlist=400 nprobe=16 scanned_per_query=493.6 n=10000 recall10=0.921100
+results/V-07/table_10000.txt: ivf neon nlist=400 nprobe=32 scanned_per_query=954.9 n=10000 recall10=0.980400
+results/V-07/table_10000.txt: ivf neon nlist=400 nprobe=64 scanned_per_query=1827.5 n=10000 recall10=0.997600
+results/V-07/table_10000.txt: ivf neon nlist=400 nprobe=128 scanned_per_query=3417.0 n=10000 recall10=1.000000
+cells=22

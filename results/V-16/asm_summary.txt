@@ -1,0 +1,11 @@
+$ scripts/v16-asm.sh   # target/release/sq built at dfc2734
+l2sq_u8    instrs=153  q_loads(ldr/ldp q)=4   uabd=2  umull/umull2=4  uadalp=4  fsub.4s=0  fmla.4s=0
+l2sq_neon  instrs=91   q_loads(ldr/ldp q)=6   uabd=0  umull/umull2=0  uadalp=0  fsub.4s=5  fmla.4s=5
+# search paths: indirect calls (blr), direct calls to a kernel, kernel instructions inlined (uabd/fmla)
+hnsw::Hnsw::greedy instrs=135   blr=2  direct_kernel_calls=0 inlined_kernel_ops=0
+hnsw::Hnsw::search instrs=534   blr=2  direct_kernel_calls=0 inlined_kernel_ops=0
+hnsw::Hnsw::search_rows instrs=630   blr=4  direct_kernel_calls=0 inlined_kernel_ops=0
+ivf::Ivf::search instrs=584   blr=1  direct_kernel_calls=0 inlined_kernel_ops=0
+sq::hnsw_search instrs=55    blr=0  direct_kernel_calls=0 inlined_kernel_ops=0
+sq::IvfSq8::search instrs=491   blr=1  direct_kernel_calls=0 inlined_kernel_ops=0
+# sq::hnsw_search calls Hnsw::search_rows (the u8 instance)

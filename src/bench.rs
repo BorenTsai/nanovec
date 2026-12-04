@@ -105,7 +105,7 @@ pub fn reps<T>(mut run: impl FnMut(usize) -> (f64, T)) -> (usize, Vec<T>, Vec<Co
 
 /// ns per distance of `f(q, row)` over every d-sized row of `block` (REPS values), the passes used and
 /// each rep's counters.
-pub fn kernel_cell(f: Kernel, q: &[f32], block: &[f32], d: usize) -> (usize, Vec<f64>, Vec<Counters>) {
+pub fn kernel_cell<T>(f: Kernel<T>, q: &[T], block: &[T], d: usize) -> (usize, Vec<f64>, Vec<Counters>) {
     let (f, rows) = (black_box(f), block.len() / d);
     reps(|passes| {
         let t = Instant::now();

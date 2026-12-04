@@ -135,20 +135,33 @@ impl Ivf {
     pub fn search_with(&self, q: &[f32], kernel: Kernel, k: usize, nprobe: usize, keep: impl Fn(u32) -> bool) -> Vec<u32> {
         assert_eq!(q.len(), self.centroids.dim, "query dimension must match the index");
         let d = q.len();
-        let (mut heap, mut dist) = (BinaryHeap::with_capacity(k + 1), Vec::with_capacity(BATCH));
+        let (mut heap, mut dist) = (BinaryHeap::with_capacity(k + 1), Vec::new());
         for l in self.probes(q, kernel, nprobe) {
             let (lo, hi, t) = (self.offsets[l], self.offsets[l + 1], &self.tails[l]);
             for (rows, ids) in [(&self.data[lo * d..hi * d], &self.ids[lo..hi]), (&t.data[..], &t.ids[..])] {
-                for (rs, is) in rows.chunks(BATCH * d).zip(ids.chunks(BATCH)) {
-                    dist.clear();
-                    dist.extend(rs.chunks_exact(d).map(|r| kernel(q, r)));
-                    for (&x, &id) in dist.iter().zip(is).filter(|(_, &id)| keep(id)) {
-                        push_topk(&mut heap, k, Cand(x, id, ()));
-                    }
-                }
+                scan(rows, ids, q, kernel, &keep, k, &mut heap, &mut dist);
             }
         }
         heap.into_sorted_vec().into_iter().map(|c| c.1).collect()
+    }
+}
+
+/// Scores every row of `rows` as `kernel(q, row)` in BATCH-row distance columns (`dist`, reused) and pushes those
+/// whose id passes `keep` into the top-k `heap`. Generic over the row type: IVF-Flat and IVF-SQ8 (V-16) share it.
+#[allow(clippy::too_many_arguments)]
+pub(crate) fn scan<T>(
+    rows: &[T], ids: &[u32], q: &[T], kernel: Kernel<T>, keep: &impl Fn(u32) -> bool, k: usize,
+    heap: &mut BinaryHeap<Cand<()>>, dist: &mut Vec<f32>,
+) {
+    let d = q.len();
+    dist.clear();
+    dist.reserve(BATCH);
+    for (rs, is) in rows.chunks(BATCH * d).zip(ids.chunks(BATCH)) {
+        dist.clear();
+        dist.extend(rs.chunks_exact(d).map(|r| kernel(q, r)));
+        for (&x, &id) in dist.iter().zip(is).filter(|(_, &id)| keep(id)) {
+            push_topk(heap, k, Cand(x, id, ()));
+        }
     }
 }
 

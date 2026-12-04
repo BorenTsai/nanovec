@@ -1,0 +1,42 @@
+[bench-lock] acquired after 0s
+qos_user_interactive_rc=0 set=sift n=1000000 nq=1000 d=128
+marker start ns_per_dist=831.345,831.228,830.832,830.909,839.196
+kernel_blocks f32_rows_mod_128=0 u8_rows_mod_128=0
+l2sq neon d=128 l1 passes=262144 bytes_per_dist=512 ns_per_dist=7.950,7.949,7.949,7.944,8.050 p_share=1.000,1.000,1.000,1.000,1.000 cycles_per_dist=27.078,27.076,27.078,27.066,27.391
+l2sq u8_neon d=128 l1 passes=524288 bytes_per_dist=128 ns_per_dist=4.583,4.594,4.586,4.586,4.588 p_share=1.000,1.000,1.000,1.000,1.000 cycles_per_dist=15.613,15.648,15.624,15.623,15.633
+l2sq neon d=128 stream passes=64 bytes_per_dist=512 ns_per_dist=11.560,11.616,11.674,11.556,11.567 p_share=1.000,1.000,1.000,1.000,1.000 cycles_per_dist=39.357,39.486,39.731,39.350,39.382
+l2sq u8_neon d=128 stream passes=128 bytes_per_dist=128 ns_per_dist=4.521,4.521,4.526,4.522,4.536 p_share=1.000,1.000,1.000,1.000,1.000 cycles_per_dist=15.396,15.400,15.410,15.398,15.422
+control vectorized neon batch=1024 n=1000000 passes=1 recall10=1.000000 ns_per_touched=10.520,10.540,10.746,10.874,10.814 qps=95.054,94.880,93.054,91.960,92.470 p50_us=10493.708,10511.291,10703.750,10899.250,10735.333 p99_us=10994.208,10849.459,11136.541,11059.875,11153.334 p_share=1.000,1.000,1.000,1.000,1.000 cycles_per_touched=35.800,35.790,35.733,35.682,35.641
+build index=ivf nlist=4000 sample=256000 iters=10 build_s=158.11 index_bytes=518080008 sq8_index_bytes=134080008 rows_mod_128=0 sq8_rows_mod_128=0 build_marker_before_ns=831.620,830.999,831.011,831.487,830.894 build_marker_after_ns=828.927,829.125,830.896,831.071,831.362
+ivf neon nlist=4000 nprobe=32 scanned_per_query=9367.9 n=1000000 passes=1 recall10=0.911900 ns_per_touched=12.981,12.978,12.984,13.006,12.986 qps=5762.948,5763.996,5761.520,5751.678,5760.616 p50_us=167.208,167.625,167.333,167.084,167.875 p99_us=246.209,245.250,247.917,245.834,246.042 p_share=1.000,1.000,1.000,1.000,1.000 cycles_per_touched=44.213,44.198,44.223,44.297,44.234
+ivf sq8 nlist=4000 nprobe=32 scanned_per_query=9367.9 ids_equal=1.0000 n=1000000 passes=1 recall10=0.911900 ns_per_touched=8.583,8.350,8.290,8.298,8.281 qps=8715.191,8958.721,9023.430,9015.176,9033.689 p50_us=110.708,108.334,107.917,107.875,107.667 p99_us=159.459,148.250,146.792,149.375,146.750 p_share=1.000,1.000,1.000,1.000,1.000 cycles_per_touched=28.703,28.421,28.252,28.275,28.216
+ivf neon nlist=4000 nprobe=64 scanned_per_query=18314.4 n=1000000 passes=1 recall10=0.968700 ns_per_touched=13.353,13.333,13.336,13.365,13.332 qps=3356.115,3361.191,3360.350,3353.186,3361.354 p50_us=288.000,288.000,287.791,288.083,288.041 p99_us=412.875,414.458,412.000,413.750,414.959 p_share=1.000,1.000,1.000,1.000,1.000 cycles_per_touched=45.469,45.363,45.413,45.510,45.370
+ivf sq8 nlist=4000 nprobe=64 scanned_per_query=18314.4 ids_equal=1.0000 n=1000000 passes=1 recall10=0.968700 ns_per_touched=7.760,7.781,7.737,7.721,7.736 qps=5774.915,5759.785,5791.871,5804.205,5793.181 p50_us=168.375,169.042,167.625,167.667,167.667 p99_us=228.208,231.417,229.583,227.292,227.542 p_share=1.000,1.000,1.000,1.000,1.000 cycles_per_touched=26.435,26.481,26.351,26.310,26.359
+ivf neon nlist=4000 nprobe=128 scanned_per_query=35630.4 n=1000000 passes=1 recall10=0.992000 ns_per_touched=13.510,13.533,13.519,13.526,13.528 qps=1867.795,1864.624,1866.516,1865.572,1865.304 p50_us=524.709,525.917,526.292,527.584,527.834 p99_us=709.917,710.666,714.584,712.666,710.875 p_share=1.000,1.000,1.000,1.000,1.000 cycles_per_touched=46.016,46.077,46.009,46.053,46.057
+ivf sq8 nlist=4000 nprobe=128 scanned_per_query=35630.4 ids_equal=1.0000 n=1000000 passes=1 recall10=0.992000 ns_per_touched=7.419,7.449,7.399,7.378,7.464 qps=3401.252,3387.316,3410.199,3420.191,3380.421 p50_us=288.750,289.583,288.291,286.208,290.375 p99_us=379.916,388.875,380.334,378.250,386.209 p_share=1.000,1.000,1.000,1.000,1.000 cycles_per_touched=25.273,25.277,25.210,25.135,25.203
+build index=hnsw m=32 ef_construction=200 build_s=561.85 adjacency_bytes=282213820 base_bytes=512000000 sq8_base_bytes=128000000 base_rows_mod_128=0 sq8_rows_mod_128=0 build_marker_before_ns=831.090,832.483,831.417,832.581,832.307 build_marker_after_ns=830.832,830.975,830.914,830.744,831.117
+hnsw neon m=32 ef=20 hops_per_query=29.8 dists_per_query=1088.2 n=1000000 passes=2 recall10=0.921900 ns_per_touched=88.688,88.973,88.630,88.589,88.576 qps=10361.313,10328.193,10368.110,10372.874,10374.409 p50_us=97.875,98.083,97.667,97.792,97.708 p99_us=139.583,142.042,140.167,139.750,140.250 p_share=1.000,1.000,1.000,1.000,1.000 cycles_per_touched=302.273,303.173,301.904,301.821,301.790
+hnsw sq8 m=32 ef=20 hops_per_query=29.8 dists_per_query=1088.2 ids_equal=1.0000 n=1000000 passes=4 recall10=0.921900 ns_per_touched=35.378,35.329,35.576,35.318,35.413 qps=25974.257,26010.855,25830.298,26018.326,25948.833 p50_us=38.625,38.625,38.875,38.625,38.667 p99_us=55.583,55.375,54.625,54.833,54.250 p_share=1.000,1.000,1.000,1.000,1.000 cycles_per_touched=120.473,120.403,121.252,120.420,120.565
+hnsw neon m=32 ef=40 hops_per_query=49.1 dists_per_query=1689.5 n=1000000 passes=1 recall10=0.974600 ns_per_touched=95.411,95.519,95.349,95.576,95.431 qps=6203.673,6196.638,6207.724,6192.957,6202.361 p50_us=167.875,167.458,167.458,167.292,167.542 p99_us=214.042,215.583,213.584,215.667,213.584 p_share=1.000,1.000,1.000,1.000,1.000 cycles_per_touched=325.008,325.389,324.906,325.633,325.051
+hnsw sq8 m=32 ef=40 hops_per_query=49.1 dists_per_query=1689.5 ids_equal=1.0000 n=1000000 passes=2 recall10=0.974600 ns_per_touched=39.024,39.082,39.260,39.020,38.996 qps=15167.456,15144.931,15076.568,15169.082,15178.463 p50_us=67.791,67.833,68.000,67.709,67.708 p99_us=86.500,86.792,86.666,86.333,86.500 p_share=1.000,1.000,1.000,1.000,1.000 cycles_per_touched=133.010,133.213,133.747,132.963,132.910
+hnsw neon m=32 ef=80 hops_per_query=88.7 dists_per_query=2772.4 n=1000000 passes=1 recall10=0.992900 ns_per_touched=100.744,100.760,101.047,100.616,100.454 qps=3580.386,3579.821,3569.629,3584.911,3590.710 p50_us=292.250,290.917,292.250,291.334,290.458 p99_us=368.042,368.167,373.125,366.250,368.792 p_share=1.000,1.000,1.000,1.000,1.000 cycles_per_touched=343.116,343.019,343.163,342.324,342.158
+hnsw sq8 m=32 ef=80 hops_per_query=88.7 dists_per_query=2772.4 ids_equal=1.0000 n=1000000 passes=1 recall10=0.992900 ns_per_touched=42.065,42.033,42.026,42.000,41.987 qps=8574.915,8581.406,8582.850,8588.074,8590.859 p50_us=120.792,120.792,120.333,120.750,120.458 p99_us=149.125,148.167,147.958,149.417,148.209 p_share=1.000,1.000,1.000,1.000,1.000 cycles_per_touched=143.298,143.183,143.156,143.050,143.050
+marker end ns_per_dist=830.553,830.102,830.956,834.058,830.625
+      837.11 real       823.78 user         2.99 sys
+          1379500032  maximum resident set size
+                   0  average shared memory size
+                   0  average unshared data size
+                   0  average unshared stack size
+              141694  page reclaims
+                   0  page faults
+                   0  swaps
+                   0  block input operations
+                   0  block output operations
+                   0  messages sent
+                   0  messages received
+                   0  signals received
+                  17  voluntary context switches
+               13055  involuntary context switches
+       7384585267299  instructions retired
+       2808800253254  cycles elapsed
+          1208208896  peak memory footprint
