@@ -1,5 +1,5 @@
 # V-11: fairness and generality: reference HNSW, the IVF sweep edge, GloVe and high dimension
-Status: in-review | Milestone: M2 | Depends on: V-07, V-08, V-09
+Status: done | Milestone: M2 | Depends on: V-07, V-08, V-09
 
 ## Question
 Before "HNSW does 1.7–1.8× less work than IVF-Flat" (V-09) goes further: are our implementations fair rather than strawmen, did V-07's sweep cut IVF short, and does the ranking hold on a harder distribution and at modern embedding dimensions?
@@ -107,28 +107,28 @@ Before "HNSW does 1.7–1.8× less work than IVF-Flat" (V-09) goes further: are 
   - **Logs.** `tests.txt` is resaved at the new HEAD, and `smoke_ivf_default_sift_10000_25fb15a.txt` now starts with its command and a NOT REPRESENTATIVE header. The identity diff in `ivf_default_unchanged.txt` still holds.
 - 2026-12-03 (architect; timing queue 6, AC throughout, quiet machine, one `bench.sh` run per call from this worktree's build at 2d9992a): SIFT `ivf … edge` 100K ×8 and 1M ×5; GloVe `ivf … edge`, `ivf` (default grid) and `hnsw … edge` at 100K ×8 each. All kept. Tables: `results/V-11/table_<set>_cycles.txt`; speedups: `results/V-11/speedup.txt` (main's `v07-speedup.py`).
 
-## Answer (2026-12-03; GloVe at 100K only; high-dimensional set on hold by user decision)
-**Our implementations are fair, V-07's IVF configuration was not cut short, and HNSW's lead depends on the data: on GloVe-100 at 100K IVF-Flat matches or beats HNSW at every recall target, and at recall ≥ 0.99 HNSW costs more than a full scan. The work/price model from V-09 predicts the flip.**
+## Answer (2026-12-03, revised after review; GloVe at 100K only; high-dimensional set on hold by user decision)
+**Our implementations are fair, V-07's IVF configuration was not cut short, and on GloVe-100 at 100K HNSW's SIFT lead disappears: IVF-Flat matches or slightly beats it at every recall target (by 7%, 1% and 17% at 0.90 / 0.95 / 0.99).**
 
 - **Reference check (fairness):** our HNSW computes 1.00–1.11× usearch's distances at equal recall, at 10K and 100K, M 16 and 32 (`refcheck_compare.txt`; usearch follows hnswlib; QPS not compared). Hypothesis (≤ 1.5×): **held**.
-- **IVF sweep edge (SIFT):** more, smaller lists touch fewer vectors but cost more per touched vector (V-07's short-list overhead), so they don't pay:
+- **IVF sweep edge (SIFT):** no gain at either rung (best cell per threshold, speedup over Flat):
 
   | n | recall | V-07 best | edge best |
   |---|---|---|---|
   | 100K | ≥ 0.99 | 8.4× (nlist 316) | 8.2× (nlist 2,530) |
   | 1M | ≥ 0.90 / 0.95 / 0.99 | 61.8 / 35.7 / 20.1× (nlist 4,000) | 43.6 / 27.0 / 15.6× (nlist 8,000) |
 
-  Hypothesis ("a larger nlist narrows HNSW's lead"): **missed**; V-07's best stands and nlist 16,000 is not earned.
-- **GloVe-100 at 100K (angular; best cell per threshold, cycles per query, speedup over the same process's Flat scan):**
+  At 100K the extra lists touch fewer vectors but cost more per touched vector (short lists). At 1M nlist 8,000 touches *more* vectors (8,000 centroid distances per query: 17,345 / 26,254 / 43,537 against 13,368 / 22,314 / 39,630) and costs more per vector (47.6 against 43.8 cycles at ≥ 0.90). Hypothesis ("a larger nlist narrows HNSW's lead"): **missed**; nlist 16,000 is not earned.
+- **GloVe-100 at 100K** (angular: both sides use −dot on normalized rows; the same Flat scan, 2.84M cycles per query). Cheapest cycles per query at each threshold, log-interpolated within each sweep (`glove_interpolated.txt`; the doubling grid alone overstates gaps):
 
   | recall | IVF-Flat | HNSW (M 32) |
   |---|---|---|
-  | ≥ 0.90 | 4.9× (0.585M; nlist 2,530, nprobe 128) | 4.5× (0.626M; ef 80) |
-  | ≥ 0.95 | 3.1× (0.911M; nlist 2,530, nprobe 256) | 2.5× (1.145M; ef 160) |
-  | ≥ 0.99 | 1.6× (1.80M; nlist 316, nprobe 128) | **0.7×** (3.88M; ef 640) |
+  | 0.90 | 0.464M | 0.500M |
+  | 0.95 | 0.869M | 0.881M |
+  | 0.99 | 1.764M (upper bound: nlist 1,265 stops at its nprobe cap) | 2.119M |
 
-  - **Why, in the model's terms:** at ≥ 0.99 HNSW computes 17,529 distances per query against IVF-Flat's 56,961 touched vectors, only 3.3× fewer (on SIFT at 1M: 12–14×), at 221 against 31.6 cycles each (7.0×). The graph wins only while its distance advantage exceeds its price ratio; on GloVe it doesn't.
-  - Hypothesis (literature: graph recall at fixed ef is lower on GloVe): **held** in measured form: recall 0.99 needs ef 640 on GloVe against ef 40 on SIFT at 100K.
-  - Only 100K is measured; on SIFT the graph's lead grew with n (V-09), so 1.18M may differ: **NOT VERIFIED** until that run.
-- **For the map:** "HNSW for approximate search in RAM" is data-dependent. The deciding quantity is the graph's distance-count advantage over a partitioned scan at the target recall; measure it on a sample of the real data before choosing, since the per-row prices (V-14) don't change with the dataset.
-
+  - **Why, in the model's terms (it explains, not predicts):** near recall 0.99 (HNSW ef 320, recall 0.9899) the graph computes 10,113 distances at 208 cycles each against IVF-Flat's 56,961 touched vectors at 31.6 cycles: 5.6× fewer distances at 6.6× the price. On SIFT at 100K the graph computed 4.9–8.6× fewer at 4.0–5.7× the price (V-09), and at 1M 12–14× fewer at 6.9–7.6×.
+  - Post-hoc observation (not a pre-run hypothesis): recall 0.99 needs ef 320–640 on GloVe against ef 40 on SIFT at 100K.
+  - Only 100K is measured; on SIFT the graph's lead grew with n, so GloVe at 1.18M may differ: **NOT VERIFIED** until that run.
+- **For the map (at 100K):** whether a graph beats a partitioned scan depends on the data, through both its distance-count advantage and its per-distance price (GloVe's price ratio, 6.6–7.0×, is above SIFT 100K's 4.0–5.7×; d = 100 vs 128). Measure both on a sample of the real data before choosing.
+- 2026-12-03 (architect, after the one-round review): FAIL on two claims fixed above: "HNSW costs more than a Flat scan at ≥ 0.99" was a grid artifact (ef 320 reaches 0.9899 at 2.10M, 1.35× cheaper than Flat; interpolation in `glove_interpolated.txt`), and the 1M edge explanation (nlist 8,000 touches more vectors, not fewer). Nits applied: "explains" not "predicts", map line scoped to 100K, the price-ratio reason, the post-hoc label, SIFT 100K as the comparison, IVF ≥ 0.99 as an upper bound. **V-11 done** for this scope; merge waits for an idle machine.
