@@ -121,3 +121,4 @@
 - 2026-12-03 V-16 done (review PASS): SQ8 2.4–2.5× cheaper HNSW per query at 1M (memory-side gain), IVF 1.6–1.8×; merge waits for an idle machine.
 - 2026-12-03 V-11 done (one-round review FAIL on two claims, fixed): our HNSW within 1.00–1.11× of usearch; IVF edge (nlist 8000 at 1M) does not pay; GloVe 100K: IVF-Flat matches or beats HNSW by 7% / 1% / 17% at 0.90/0.95/0.99 (interpolated). Merge waits for an idle machine.
 - 2026-12-03 23:5x Integrated V-16, V-10, V-19, V-11 into main (merges resolved as text during timing; build/clippy/tests and 10K equivalence run in a short queue pause: V-07/V-08/V-09/V-16 labels identical; results/merge-2026-12-03/equivalence.txt). V-10 re-run and V-19's remaining runs continue from their worktree builds.
+- 2026-12-04 M3 started: V-20 (filter primitives price list) and V-21 (filtered ANN strategies) filed with predictions. Blog updated to v13 (findings 8–9, §6, §7 map rows, B.5 cards V-11/15/16/17/18, status).
