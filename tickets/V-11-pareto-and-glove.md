@@ -1,5 +1,5 @@
 # V-11: fairness and generality: reference HNSW, the IVF sweep edge, GloVe and high dimension
-Status: in-progress | Milestone: M2 | Depends on: V-07, V-08, V-09
+Status: in-review | Milestone: M2 | Depends on: V-07, V-08, V-09
 
 ## Question
 Before "HNSW does 1.7–1.8× less work than IVF-Flat" (V-09) goes further: are our implementations fair rather than strawmen, did V-07's sweep cut IVF short, and does the ranking hold on a harder distribution and at modern embedding dimensions?
@@ -105,3 +105,30 @@ Before "HNSW does 1.7–1.8× less work than IVF-Flat" (V-09) goes further: are 
   - **`glove` scope.** `bench::start` now rejects `glove` with "glove (angular, -dot) runs only in ivf and hnsw; this binary searches with L2". Only `ivf` and `hnsw` call `bench::start_any`, which accepts it.
     - `pq`, `fresh`, `buffered`, `engines` and `access` each exit with that message, and `ivf`/`hnsw glove 10000 10` still run (exact controls at recall 1.0; `glove_scope.txt`).
   - **Logs.** `tests.txt` is resaved at the new HEAD, and `smoke_ivf_default_sift_10000_25fb15a.txt` now starts with its command and a NOT REPRESENTATIVE header. The identity diff in `ivf_default_unchanged.txt` still holds.
+- 2026-12-03 (architect; timing queue 6, AC throughout, quiet machine, one `bench.sh` run per call from this worktree's build at 2d9992a): SIFT `ivf … edge` 100K ×8 and 1M ×5; GloVe `ivf … edge`, `ivf` (default grid) and `hnsw … edge` at 100K ×8 each. All kept. Tables: `results/V-11/table_<set>_cycles.txt`; speedups: `results/V-11/speedup.txt` (main's `v07-speedup.py`).
+
+## Answer (2026-12-03; GloVe at 100K only; high-dimensional set on hold by user decision)
+**Our implementations are fair, V-07's IVF configuration was not cut short, and HNSW's lead depends on the data: on GloVe-100 at 100K IVF-Flat matches or beats HNSW at every recall target, and at recall ≥ 0.99 HNSW costs more than a full scan. The work/price model from V-09 predicts the flip.**
+
+- **Reference check (fairness):** our HNSW computes 1.00–1.11× usearch's distances at equal recall, at 10K and 100K, M 16 and 32 (`refcheck_compare.txt`; usearch follows hnswlib; QPS not compared). Hypothesis (≤ 1.5×): **held**.
+- **IVF sweep edge (SIFT):** more, smaller lists touch fewer vectors but cost more per touched vector (V-07's short-list overhead), so they don't pay:
+
+  | n | recall | V-07 best | edge best |
+  |---|---|---|---|
+  | 100K | ≥ 0.99 | 8.4× (nlist 316) | 8.2× (nlist 2,530) |
+  | 1M | ≥ 0.90 / 0.95 / 0.99 | 61.8 / 35.7 / 20.1× (nlist 4,000) | 43.6 / 27.0 / 15.6× (nlist 8,000) |
+
+  Hypothesis ("a larger nlist narrows HNSW's lead"): **missed**; V-07's best stands and nlist 16,000 is not earned.
+- **GloVe-100 at 100K (angular; best cell per threshold, cycles per query, speedup over the same process's Flat scan):**
+
+  | recall | IVF-Flat | HNSW (M 32) |
+  |---|---|---|
+  | ≥ 0.90 | 4.9× (0.585M; nlist 2,530, nprobe 128) | 4.5× (0.626M; ef 80) |
+  | ≥ 0.95 | 3.1× (0.911M; nlist 2,530, nprobe 256) | 2.5× (1.145M; ef 160) |
+  | ≥ 0.99 | 1.6× (1.80M; nlist 316, nprobe 128) | **0.7×** (3.88M; ef 640) |
+
+  - **Why, in the model's terms:** at ≥ 0.99 HNSW computes 17,529 distances per query against IVF-Flat's 56,961 touched vectors, only 3.3× fewer (on SIFT at 1M: 12–14×), at 221 against 31.6 cycles each (7.0×). The graph wins only while its distance advantage exceeds its price ratio; on GloVe it doesn't.
+  - Hypothesis (literature: graph recall at fixed ef is lower on GloVe): **held** in measured form: recall 0.99 needs ef 640 on GloVe against ef 40 on SIFT at 100K.
+  - Only 100K is measured; on SIFT the graph's lead grew with n (V-09), so 1.18M may differ: **NOT VERIFIED** until that run.
+- **For the map:** "HNSW for approximate search in RAM" is data-dependent. The deciding quantity is the graph's distance-count advantage over a partitioned scan at the target recall; measure it on a sample of the real data before choosing, since the per-row prices (V-14) don't change with the dataset.
+
