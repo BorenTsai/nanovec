@@ -1,0 +1,8 @@
+# Integration of V-16, V-10, V-19, V-11 onto main (architect, 2026-12-03 23:4x; queues paused, no timed run active)
+build: cargo build --release, clippy --all-targets: no warnings; cargo test --release: 38 lib + 1 bin tests pass
+Untimed 10K equivalence (result labels: recall, scanned rows, hops, distances; timing fields excluded):
+- ivf sift 10000 1000 vs results/V-07/table_10000.txt: 22/22 labels identical
+- hnsw sift 10000 1000 vs results/V-09/table_10000.txt: 25/25 identical
+- pq sift 10000 1000 vs results/V-08/table_10000.txt: all 62 V-08 labels present and identical (131 with V-17's pairs)
+- sq sift 10000 1000 vs nanovec-v16 results/V-16/smoke_10000.txt: 13/13 identical
+Fix during integration: src/bin/fresh.rs recall_at_k takes V-11's kernel argument (r.kernel).

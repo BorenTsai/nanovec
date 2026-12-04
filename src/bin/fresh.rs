@@ -84,7 +84,7 @@ fn cells(tag: &str, at: &str, r: &Rung, dead: &[bool], s: &Settings, ix: &Indexe
         let [_, rb, rr] = means(&s.b, |q| {
             let ids = f(qr(q));
             assert!(ids.iter().all(|&id| !dead[id as usize]), "{label}: returned a tombstoned id");
-            recall_at_k(&r.base, qr(q), &ids, r.gt.row(q), K)
+            recall_at_k(&r.base, qr(q), &ids, r.gt.row(q), K, r.kernel)
         });
         run_config_approx(&format!("{tag} {label} recall{K}_b={rb:.6} recall{K}_rest={rr:.6} {at}"), r, K, touched, f);
     };
