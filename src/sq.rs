@@ -77,7 +77,7 @@ impl<'a> IvfSq8<'a> {
 /// V-09's search on graph `g` over u8 rows (`to_u8` of the base `g` was built on), scored by `kernel8`. On
 /// integer data both kernels are exact, so the walk, ids and work counters equal `g.search`'s.
 pub fn hnsw_search(g: &Hnsw, rows: &Vecs<u8>, q: &[f32], kernel8: Kernel<u8>, k: usize, ef: usize) -> (Vec<u32>, Stats) {
-    g.search_rows(rows, &to_u8(q), kernel8, k, ef, |_| true)
+    g.search_rows(rows, &to_u8(q), kernel8, k, ef, usize::MAX, |_| true)
 }
 
 #[cfg(test)]

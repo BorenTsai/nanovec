@@ -113,7 +113,7 @@ impl Hnsw {
             eps = vec![self.greedy(base, q, self.kernel, eps[0], l, &mut stats)];
         }
         for l in (0..=lv.min(top)).rev() {
-            let w = self.search_layer(base, q, self.kernel, &eps, ef_construction, l, &mut stats, |_| true);
+            let w = self.search_layer(base, q, self.kernel, &eps, ef_construction, l, &mut stats, usize::MAX, |_| true);
             // Paper Alg. 1: a new node links to M neighbours on every layer; the 2M cap on layer 0 only
             // bounds back-links (re-pruned in `link`).
             let chosen = self.select(base, &w, self.m);
@@ -192,12 +192,12 @@ impl Hnsw {
         }
     }
 
-    /// Beam search on layer `l` from `eps`; returns up to `ef` nearest found with `keep(id)` true, sorted by
-    /// (distance, id). Nodes failing `keep` (V-15 tombstones) are still expanded, just never returned.
+    /// Beam search on layer `l` from `eps`: up to `ef` nearest with `keep(id)` true, by (distance, id). Nodes failing
+    /// `keep` (V-15 tombstones) are expanded, never returned; expansion stops once `st.dists` reaches `budget` (V-21).
     #[allow(clippy::too_many_arguments)]
     fn search_layer<T>(
         &self, base: &Vecs<T>, q: &[T], kernel: Kernel<T>, eps: &[u32], ef: usize, l: usize, st: &mut Stats,
-        keep: impl Fn(u32) -> bool,
+        budget: usize, keep: impl Fn(u32) -> bool,
     ) -> Vec<Cand<()>> {
         let mut vis = VISITED.take();
         if vis.0.len() < self.levels.len() {
@@ -219,7 +219,7 @@ impl Hnsw {
             res.pop();
         }
         while let Some(Reverse(c)) = cand.pop() {
-            if res.len() >= ef && res.peek().is_some_and(|w: &Cand<()>| c > *w) {
+            if (res.len() >= ef && res.peek().is_some_and(|w: &Cand<()>| c > *w)) || st.dists >= budget {
                 break;
             }
             st.hops += 1;
@@ -255,19 +255,22 @@ impl Hnsw {
 
     /// `search` returning only ids with `keep(id)` true (V-15 tombstones); dead nodes are still traversed.
     pub fn search_with(&self, base: &Vecs<f32>, q: &[f32], k: usize, ef: usize, keep: impl Fn(u32) -> bool) -> (Vec<u32>, Stats) {
-        self.search_rows(base, q, self.kernel, k, ef, keep)
+        self.search_rows(base, q, self.kernel, k, ef, usize::MAX, keep)
     }
 
-    /// `search_with` over rows of any type T scored by `kernel`: V-16 walks the f32-built graph with u8 rows.
+    /// `search_with` over rows of any type T scored by `kernel` (V-16 walks the f32-built graph with u8 rows), its
+    /// layer-0 beam cut once the query has computed `budget` distances (V-21's cap; usize::MAX = none).
+    #[allow(clippy::too_many_arguments)]
     pub fn search_rows<T>(
-        &self, base: &Vecs<T>, q: &[T], kernel: Kernel<T>, k: usize, ef: usize, keep: impl Fn(u32) -> bool,
+        &self, base: &Vecs<T>, q: &[T], kernel: Kernel<T>, k: usize, ef: usize, budget: usize,
+        keep: impl Fn(u32) -> bool,
     ) -> (Vec<u32>, Stats) {
         let mut st = Stats::default();
         let Some((mut cur, top)) = self.entry else { return (Vec::new(), st) };
         for l in (1..=top).rev() {
             cur = self.greedy(base, q, kernel, cur, l, &mut st);
         }
-        let w = self.search_layer(base, q, kernel, &[cur], ef.max(k), 0, &mut st, keep);
+        let w = self.search_layer(base, q, kernel, &[cur], ef.max(k), 0, &mut st, budget, keep);
         (w.into_iter().take(k).map(|c| c.1).collect(), st)
     }
 
@@ -370,6 +373,22 @@ mod tests {
                     assert_eq!(g.search_with(base, &q, k, 400, alive).0, topk_among(base, &live, &q, k), "n0={n0} k={k}");
                 }
             }
+        }
+    }
+
+    #[test]
+    fn a_distance_budget_cuts_within_one_expansion_and_a_larger_one_changes_nothing() {
+        // The cut search follows the uncut one until the budget check, so D + 1 is a no-op (D = uncut distances).
+        let base = synthetic(2000, 16, 3);
+        let g = Hnsw::build(&base, 8, 64, 11, l2sq_neon);
+        for qs in 0..5 {
+            let q = synthetic(1, 16, 100 + qs).data;
+            let (ids, st) = g.search(&base, &q, 10, 200);
+            let (same, s2) = g.search_rows(&base, &q, l2sq_neon, 10, 200, st.dists + 1, |_| true);
+            assert_eq!((same, s2.hops, s2.dists), (ids, st.hops, st.dists));
+            let half = st.dists / 2;
+            let cut = g.search_rows(&base, &q, l2sq_neon, 10, 200, half, |_| true).1;
+            assert!(half <= cut.dists && cut.dists < half + 2 * 8, "budget {half}: {} distances", cut.dists);
         }
     }
 

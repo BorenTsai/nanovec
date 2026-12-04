@@ -108,54 +108,67 @@ fn doubling(start: usize, cap: usize) -> impl Iterator<Item = usize> {
     std::iter::successors(Some(start.clamp(1, cap)), move |&x| (x < cap).then_some((2 * x).min(cap)))
 }
 
-/// Pre-filter: exact top-k over rows `pos` of `rows`, reported as `ids` (same order), in BATCH-row distance columns.
-fn pre(rows: &Vecs<f32>, pos: &[u32], ids: &[u32], q: &[f32], kernel: Kernel, k: usize) -> Vec<u32> {
-    let (mut heap, mut dist) = (BinaryHeap::with_capacity(k + 1), Vec::with_capacity(BATCH));
+/// Pre-filter: exact top-K over rows `pos` of `rows`, reported as `ids` (same order), in BATCH-row distance columns.
+fn pre(rows: &Vecs<f32>, pos: &[u32], ids: &[u32], q: &[f32], kernel: Kernel) -> Vec<u32> {
+    let (mut heap, mut dist) = (BinaryHeap::with_capacity(K + 1), Vec::with_capacity(BATCH));
     for (ps, is) in pos.chunks(BATCH).zip(ids.chunks(BATCH)) {
         dist.clear();
         dist.extend(ps.iter().map(|&p| kernel(q, rows.row(p as usize))));
         for (&x, &id) in dist.iter().zip(is) {
-            push_topk(&mut heap, k, Cand(x, id, ()));
+            push_topk(&mut heap, K, Cand(x, id, ()));
         }
     }
     heap.into_sorted_vec().into_iter().map(|c| c.1).collect()
 }
 
-/// IVF post-filter: the matching rows of the `nprobe` nearest lists; nprobe doubles (each retry rescans) until k ids
+/// IVF post-filter: the matching rows of the `nprobe` nearest lists; nprobe doubles (each retry rescans) until K ids
 /// come back or every list is probed. Returns the ids and the attempts.
-fn ivf_post(
-    ivf: &Ivf, q: &[f32], kernel: Kernel, k: usize, nprobe: usize, keep: impl Fn(u32) -> bool,
-) -> (Vec<u32>, usize) {
+fn ivf_post(ivf: &Ivf, q: &[f32], kernel: Kernel, nprobe: usize, keep: impl Fn(u32) -> bool) -> (Vec<u32>, usize) {
     let (mut ids, mut tries) = (Vec::new(), 0);
     for p in doubling(nprobe, ivf.centroids.n()) {
-        (ids, tries) = (ivf.search_with(q, kernel, k, p, &keep), tries + 1);
-        if ids.len() == k {
+        (ids, tries) = (ivf.search_with(q, kernel, K, p, &keep), tries + 1);
+        if ids.len() == K {
             break;
         }
     }
     (ids, tries)
 }
 
-/// HNSW post-filter: the unfiltered ef-beam, then the filter; ef doubles until k ids match or the query has computed
-/// `budget` distances, then returns what it has. Returns the ids, the distances and the attempts.
+/// HNSW in-filter: V-15's `keep` search, cut at `budget` distances; a cut query gives up and returns no ids (a miss).
+/// Returns the ids and the distances.
+fn hnsw_in(
+    g: &Hnsw, base: &Vecs<f32>, q: &[f32], kernel: Kernel, ef: usize, budget: usize, keep: impl Fn(u32) -> bool,
+) -> (Vec<u32>, usize) {
+    let (ids, st) = g.search_rows(base, q, kernel, K, ef, budget, keep);
+    (if st.dists >= budget { Vec::new() } else { ids }, st.dists)
+}
+
+/// HNSW post-filter: the unfiltered ef-beam, then the filter; ef doubles until K ids match. At `budget` distances
+/// (attempts summed, cut mid-search) it gives up and returns no ids. Returns the ids, distances and attempts.
 fn hnsw_post(
-    g: &Hnsw, base: &Vecs<f32>, q: &[f32], k: usize, ef: usize, budget: usize, keep: impl Fn(u32) -> bool,
+    g: &Hnsw, base: &Vecs<f32>, q: &[f32], kernel: Kernel, ef: usize, budget: usize, keep: impl Fn(u32) -> bool,
 ) -> (Vec<u32>, usize, usize) {
-    let (mut ids, mut dists, mut tries) = (Vec::new(), 0, 0);
+    let (mut dists, mut tries) = (0, 0);
     for e in doubling(ef, base.n()) {
-        let (beam, st) = g.search(base, q, e, e);
+        let (beam, st) = g.search_rows(base, q, kernel, e, e, budget - dists, |_| true);
         (dists, tries) = (dists + st.dists, tries + 1);
-        ids = beam.into_iter().filter(|&id| keep(id)).take(k).collect();
-        if ids.len() == k || dists >= budget {
+        if dists >= budget {
             break;
         }
+        let ids: Vec<u32> = beam.into_iter().filter(|&id| keep(id)).take(K).collect();
+        if ids.len() == K || e == base.n() {
+            return (ids, dists, tries);
+        }
     }
-    (ids, dists, tries)
+    (Vec::new(), dists, tries)
 }
 
 /// Which query `q` is: bench passes every query as `qs.row(i)`, so the slice's offset in `qs` gives i.
 fn query_index(qs: &Vecs<f32>, q: &[f32]) -> usize {
-    (q.as_ptr() as usize - qs.data.as_ptr() as usize) / std::mem::size_of_val(q)
+    let (bytes, row) = ((q.as_ptr() as usize).wrapping_sub(qs.data.as_ptr() as usize), std::mem::size_of_val(q));
+    let i = bytes / row;
+    assert!(q.len() == qs.dim && i < qs.n() && i * row == bytes, "query is not a row of the query set");
+    i
 }
 
 /// A sweep ends at a cell reaching recall 0.99 in one attempt per query (larger settings only cost more), or touching
@@ -168,28 +181,29 @@ fn done((recall, touched, attempts): (f64, f64, f64), weight: usize, n: usize) -
 fn sweep(tag: &str, r: &Rung, ix: &Indexes, fs: &[Filter], group: &[usize]) {
     let (n, nq, kernel, nlist, m) = (r.base.n(), r.queries.n(), r.kernel, ix.ivf.centroids.n(), fs[0].sel.len() as f64);
     let fq = |q: &[f32]| &fs[group[query_index(&r.queries, q)]];
-    // Untimed first: every id must pass its query's filter; touched vectors and attempts per query go in the label.
-    let cell = |label: String, untimed: &dyn Fn(&[f32]) -> (Vec<u32>, f64, usize), search: &dyn Fn(&[f32]) -> Vec<u32>| {
-        let (mut touched, mut tries) = (0.0, 0);
+    let cap = n / GRAPH_ROW;
+    // Untimed first: every id must pass its query's filter; per-query touched, attempts and give-ups go in the label.
+    let cell = |label: String, untimed: &dyn Fn(&[f32]) -> (Vec<u32>, f64, usize, bool), search: &dyn Fn(&[f32]) -> Vec<u32>| {
+        let (mut touched, mut tries, mut gave_up) = (0.0, 0, 0);
         for q in (0..nq).map(|q| r.queries.row(q)) {
-            let (ids, t, a) = untimed(q);
+            let (ids, t, a, g) = untimed(q);
             assert!(ids.iter().all(|&id| fq(q).bits[id as usize]), "{tag} {label}: an id fails the filter");
-            (touched, tries) = (touched + t, tries + a);
+            (touched, tries, gave_up) = (touched + t, tries + a, gave_up + g as usize);
         }
-        let (t, a) = (touched / nq as f64, tries as f64 / nq as f64);
-        let label = format!("{tag} {label} touched_per_query={t:.1} attempts_per_query={a:.3}");
+        let (t, a, g) = (touched / nq as f64, tries as f64 / nq as f64, gave_up as f64 / nq as f64);
+        let label = format!("{tag} {label} touched_per_query={t:.1} attempts_per_query={a:.3} gave_up_per_query={g:.3}");
         (run_config_approx(&label, r, K, t, search), t, a)
     };
     let contiguous = |q: &[f32]| {
         let f = fq(q);
-        pre(&ix.layout, &f.pos, &f.pos_ids, q, kernel, K)
+        pre(&ix.layout, &f.pos, &f.pos_ids, q, kernel)
     };
-    cell("strategy=pre layout=contiguous".into(), &|q| (contiguous(q), m, 1), &contiguous);
+    cell("strategy=pre layout=contiguous".into(), &|q| (contiguous(q), m, 1, false), &contiguous);
     let scattered = |q: &[f32]| {
         let f = fq(q);
-        pre(&r.base, &f.sel, &f.sel, q, kernel, K)
+        pre(&r.base, &f.sel, &f.sel, q, kernel)
     };
-    cell("strategy=pre layout=scattered".into(), &|q| (scattered(q), m, 1), &scattered);
+    cell("strategy=pre layout=scattered".into(), &|q| (scattered(q), m, 1, false), &scattered);
 
     let scanned = |q: &[f32], p: usize, tries: usize| {
         doubling(p, nlist).take(tries).map(|x| ix.ivf.scanned(q, kernel, x) + nlist).sum::<usize>() as f64
@@ -199,7 +213,7 @@ fn sweep(tag: &str, r: &Rung, ix: &Indexes, fs: &[Filter], group: &[usize]) {
             let f = fq(q);
             ix.ivf.search_with(q, kernel, K, p, |id| f.bits[id as usize])
         };
-        let untimed = |q: &[f32]| (search(q), scanned(q, p, 1), 1);
+        let untimed = |q: &[f32]| (search(q), scanned(q, p, 1), 1, false);
         if done(cell(format!("strategy=in index=ivf nprobe={p}"), &untimed, &search), 1, n) {
             break;
         }
@@ -207,11 +221,11 @@ fn sweep(tag: &str, r: &Rung, ix: &Indexes, fs: &[Filter], group: &[usize]) {
     for p in doubling(1, nlist) {
         let post = |q: &[f32]| {
             let f = fq(q);
-            ivf_post(&ix.ivf, q, kernel, K, p, |id| f.bits[id as usize])
+            ivf_post(&ix.ivf, q, kernel, p, |id| f.bits[id as usize])
         };
         let untimed = |q: &[f32]| {
             let (ids, tries) = post(q);
-            (ids, scanned(q, p, tries), tries)
+            (ids, scanned(q, p, tries), tries, false)
         };
         if done(cell(format!("strategy=post index=ivf nprobe={p}"), &untimed, &|q| post(q).0), 1, n) {
             break;
@@ -221,11 +235,11 @@ fn sweep(tag: &str, r: &Rung, ix: &Indexes, fs: &[Filter], group: &[usize]) {
     for ef in doubling(10, n) {
         let search = |q: &[f32]| {
             let f = fq(q);
-            ix.hnsw.search_with(&r.base, q, K, ef, |id| f.bits[id as usize])
+            hnsw_in(&ix.hnsw, &r.base, q, kernel, ef, cap, |id| f.bits[id as usize])
         };
         let untimed = |q: &[f32]| {
-            let (ids, st) = search(q);
-            (ids, st.dists as f64, 1)
+            let (ids, dists) = search(q);
+            (ids, dists as f64, 1, dists >= cap)
         };
         if done(cell(format!("strategy=in index=hnsw ef={ef}"), &untimed, &|q| search(q).0), GRAPH_ROW, n) {
             break;
@@ -234,11 +248,11 @@ fn sweep(tag: &str, r: &Rung, ix: &Indexes, fs: &[Filter], group: &[usize]) {
     for ef in doubling(10, n) {
         let post = |q: &[f32]| {
             let f = fq(q);
-            hnsw_post(&ix.hnsw, &r.base, q, K, ef, n / GRAPH_ROW, |id| f.bits[id as usize])
+            hnsw_post(&ix.hnsw, &r.base, q, kernel, ef, cap, |id| f.bits[id as usize])
         };
         let untimed = |q: &[f32]| {
             let (ids, dists, tries) = post(q);
-            (ids, dists as f64, tries)
+            (ids, dists as f64, tries, dists >= cap)
         };
         if done(cell(format!("strategy=post index=hnsw ef={ef}"), &untimed, &|q| post(q).0), GRAPH_ROW, n) {
             break;
@@ -328,12 +342,12 @@ mod tests {
                         let q = synthetic(1, 16, 100 + s).data;
                         let keep = |id: u32| f.bits[id as usize];
                         let want = topk_among(&base, &f.sel, &q, K);
-                        assert_eq!(pre(&layout, &f.pos, &f.pos_ids, &q, kern, K), want, "pre contiguous {label}");
-                        assert_eq!(pre(&base, &f.sel, &f.sel, &q, kern, K), want, "pre scattered {label}");
+                        assert_eq!(pre(&layout, &f.pos, &f.pos_ids, &q, kern), want, "pre contiguous {label}");
+                        assert_eq!(pre(&base, &f.sel, &f.sel, &q, kern), want, "pre scattered {label}");
                         assert_eq!(ivf.search_with(&q, kern, K, 20, keep), want, "in ivf {label}");
-                        assert_eq!(ivf_post(&ivf, &q, kern, K, 20, keep).0, want, "post ivf {label}");
-                        assert_eq!(g.search_with(&base, &q, K, n, keep).0, want, "in hnsw {label}");
-                        assert_eq!(hnsw_post(&g, &base, &q, K, n, usize::MAX, keep).0, want, "post hnsw {label}");
+                        assert_eq!(ivf_post(&ivf, &q, kern, 20, keep).0, want, "post ivf {label}");
+                        assert_eq!(hnsw_in(&g, &base, &q, kern, n, usize::MAX, keep).0, want, "in hnsw {label}");
+                        assert_eq!(hnsw_post(&g, &base, &q, kern, n, usize::MAX, keep).0, want, "post hnsw {label}");
                     }
                 }
             }
@@ -341,8 +355,8 @@ mod tests {
     }
 
     #[test]
-    fn post_filters_retry_until_k_ids_match_or_the_budget_is_spent() {
-        // A 1% uncorrelated filter: from the smallest start both post-filters must retry; budget 0 allows one attempt.
+    fn post_filters_retry_until_k_ids_match_and_graph_searches_give_up_at_the_budget() {
+        // A 1% uncorrelated filter: from the smallest start both post-filters must retry; a budget cut returns no ids.
         let (n, kern) = (2000, l2sq_neon as Kernel);
         let base = synthetic(n, 16, 3);
         let a = Attrs::new(&base, kern);
@@ -351,11 +365,16 @@ mod tests {
         let f = a.filter("uncorrelated", 20, 0, kern);
         let keep = |id: u32| f.bits[id as usize];
         let q = synthetic(1, 16, 100).data;
-        let (ids, tries) = ivf_post(&ivf, &q, kern, K, 1, keep);
+        let (ids, tries) = ivf_post(&ivf, &q, kern, 1, keep);
         assert!(ids.len() == K && ids.iter().all(|&i| keep(i)) && tries > 1, "ivf tries={tries}");
-        let (ids, dists, tries) = hnsw_post(&g, &base, &q, K, 10, usize::MAX, keep);
-        assert!(ids.len() == K && ids.iter().all(|&i| keep(i)) && tries > 1 && dists > 0, "hnsw tries={tries}");
-        assert_eq!(hnsw_post(&g, &base, &q, K, 10, 0, keep).2, 1);
+        let (ids, dists, tries) = hnsw_post(&g, &base, &q, kern, 10, usize::MAX, keep);
+        assert!(ids.len() == K && ids.iter().all(|&i| keep(i)) && tries > 1, "hnsw tries={tries}");
+        // Budget = the uncut work: a no-op one distance above it, a give-up (no ids) at it; same for in-filter.
+        assert_eq!(hnsw_post(&g, &base, &q, kern, 10, dists + 1, keep), (ids.clone(), dists, tries));
+        assert!(hnsw_post(&g, &base, &q, kern, 10, dists, keep).0.is_empty());
+        let (ids, dists) = hnsw_in(&g, &base, &q, kern, 10, usize::MAX, keep);
+        assert_eq!(hnsw_in(&g, &base, &q, kern, 10, dists + 1, keep), (ids, dists));
+        assert!(hnsw_in(&g, &base, &q, kern, 10, dists, keep).0.is_empty());
         assert_eq!(doubling(1, 20).collect::<Vec<_>>(), [1, 2, 4, 8, 16, 20]);
         assert_eq!(doubling(40, 20).collect::<Vec<_>>(), [20]);
         let qs = synthetic(5, 4, 1);

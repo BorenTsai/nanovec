@@ -175,13 +175,28 @@
   - `pos`, `pos_ids`: positions in a copy of the base in (category, ts) order (`Attrs::layout`), with the original id of each. Every filter is at most 16 runs there, one prefix per category block, so this is the contiguous layout. It costs one extra base copy.
   - `bits`: a `Vec<bool>` by id, the `keep` of in- and post-filter (as V-15's tombstones).
 - **Strategies.**
-  - **pre** (exact): one loop for both layouts, rows gathered by position in 1024-row distance columns. Contiguous and scattered differ only in the addresses (V-14's shared-loop design). The selection is given, as from an attribute index: finding the matching rows (V-20's price) is not in the timed cost.
-  - **in:** V-15's `search_with(keep)`. IVF scores every probed row and drops non-matching ones before the heap, so the filter saves heap pushes, not distances. HNSW expands non-matching nodes but never returns them; while fewer than ef matches are found, every visited node stays a candidate, so a rare filter turns the search into a graph-wide walk.
-  - **post, HNSW:** an unfiltered search returning its whole ef-beam, then the filter, keeping the first k matches. If fewer than k match, ef doubles and the search reruns from scratch. It gives up and returns what it has once the query has computed n/8 distances (`GRAPH_ROW`): a graph distance costs ~8 streamed rows (V-09 ~300 cycles at 100K–1M against V-14's 36), so that is about a flat scan's cycles.
-  - **post, IVF:** the filtered rows of the nprobe nearest lists. If fewer than k come back, nprobe doubles (up to nlist) and the search rescans. IVF-Flat scores every probed row either way, so ranking all of them and filtering after returns the same ids as `search_with`, which filters before the heap. IVF post-filter is therefore in-filter plus retries; the large-heap version would only cost more.
-- **Sweeps.** IVF nprobe 1, 2, 4, … nlist; HNSW ef 10, 20, … n (for post-filter, the starting value). A sweep stops after the first cell that either reaches recall 0.99 with one attempt per query (a larger setting only costs more), or touches a flat scan's worth: n rows for IVF, n/8 distances for HNSW.
+  - **pre** (exact): one loop for both layouts, rows gathered by position in 1024-row distance columns. Contiguous and scattered differ only in the addresses (V-14's shared-loop design).
+    - The selection is given, as if from an attribute index: finding the matching rows is not in the timed cost.
+    - **For the Answer** (architect, 2026-12-04): add V-20's measured predicate cost per row × n to pre-filter's cycles as an upper bound. A secondary index could bring it near zero, so the true cost lies between the two.
+  - **in, IVF:** V-15's `search_with(keep)`. `ivf::scan` scores every probed row and applies `keep` after the kernel, so the filter saves heap pushes, not distances.
+    - A variant that skips non-matching rows before scoring them is **not measured** here; V-20 prices that primitive (bitmap test inside a streamed scan).
+  - **in, HNSW:** V-15's `keep` search, through `Hnsw::search_rows` with a distance budget (`hnsw_in`). Non-matching nodes are expanded but never returned. While fewer than ef matches have been found, every visited node stays a candidate, so a rare filter turns the search into a graph-wide walk; the cap below stops that.
+  - **post, HNSW:** an unfiltered search returning its whole ef-beam, then the filter, keeping the first k matches. If fewer than k match, ef doubles and the search reruns from scratch.
+  - **post, IVF:** the filtered rows of the nprobe nearest lists. If fewer than k come back, nprobe doubles (up to nlist) and the search rescans.
+    - IVF-Flat scores every probed row either way, so ranking all of them and filtering after returns the same ids at the same scoring cost as `search_with`, which filters before the heap. The architect checked `ivf::scan` and confirmed this.
+    - IVF post-filter is therefore in-filter plus retries; the large-heap version would only cost more.
+- **Graph cap** (architect, 2026-12-04). Both HNSW strategies stop once a query has computed n/8 distances (`GRAPH_ROW`). A graph distance costs ~8 streamed rows (V-09 ~300 cycles at 100K–1M against V-14's 36), so past n/8 a graph query costs about a flat scan, which pre-filter or flat beats by construction.
+  - **Where it cuts.** `search_layer` checks before each layer-0 expansion. A cut search overshoots by at most one expansion (≤ 2M distances), and post-filter passes each attempt only the budget left.
+  - **Giving up.** A query that reaches the cap returns no ids, so it counts as a miss in recall. Its cell's label prints `gave_up_per_query`.
+- **Sweeps.** IVF nprobe 1, 2, 4, … nlist; HNSW ef 10, 20, … n (for post-filter, the starting value). A sweep stops after the first cell that either reaches recall 0.99 with one attempt per query (a larger setting only costs more), or touches a flat scan's worth: n rows for IVF, n/8 distances for HNSW (the cap, reached on average).
 - **Labels.**
   - `touched_per_query` is the vectors scored: m for pre; scanned rows + nlist, summed over attempts, for IVF; distances over all attempts for HNSW.
-  - `attempts_per_query` is 1 except for post-filter. Every cell first asserts, untimed, that every returned id passes its query's filter.
+  - `attempts_per_query` is 1 except for post-filter.
+  - `gave_up_per_query` is the share of queries that hit the graph cap; it is 0 for pre and IVF.
+  - Every cell first asserts, untimed, that every returned id passes its query's filter.
   - Cycles per query = `cycles_per_touched` × `touched_per_query` (`scripts/v21-cheapest.py`).
 - **Finding a query's filter.** `bench` passes each query as `r.queries.row(i)`, so `query_index` recovers i from the slice's offset (a subtraction and a division), and the group's filter is looked up in the timed closure. No `bench` signature changed.
+  - It asserts that the slice is a whole row inside the query set, so a slice from anywhere else panics instead of reading another query's filter.
+- **`Hnsw::search_rows` takes `budget`** (V-21). Every other caller (`search_with`, `insert`, V-16's `hnsw_search`) passes `usize::MAX`, so their walks are unchanged; one test in `hnsw.rs` checks this.
+  - The only addition to the loop is one compare per expansion.
+  - An equivalence run before merge (V-09's 10K labels and ids identical, as in `results/merge-2026-12-03/`) would confirm it.

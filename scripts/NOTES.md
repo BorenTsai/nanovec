@@ -27,4 +27,4 @@
   - The CPU's event database (`/usr/share/kpep/a15.plist`) has no L2-cache-miss or DRAM event.
 
 ## v21-cheapest.py (V-21)
-- Reads a `table.py` output of `filtered` runs. For each (filter, selectivity), recall target 0.90/0.95/0.99 and strategy (`pre layout=…`, `in|post index=ivf|hnsw`), it prints the cheapest cell reaching the target in cycles per query (median `cycles_per_touched` × `touched_per_query`), ranked cheapest first, with its setting, recall, attempts and speedup over the same-process flat control.
+- Reads a `table.py` output of `filtered` runs. For each (filter, selectivity), recall target 0.90/0.95/0.99 and strategy (`pre layout=…`, `in|post index=ivf|hnsw`), it prints the cheapest cell reaching the target in cycles per query (median `cycles_per_touched` × `touched_per_query`), ranked cheapest first, with its setting, recall, attempts, gave-up share and speedup over the same-process flat control.

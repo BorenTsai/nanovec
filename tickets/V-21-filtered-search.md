@@ -38,3 +38,26 @@ Given a filter of selectivity s, which strategy wins at each recall target, and 
   - **Sweeps** (nprobe 1…nlist, ef 10…n) stop at the first cell with recall ≥ 0.99 in one attempt per query, or at a flat scan's worth of work. Labels carry `touched_per_query` and `attempts_per_query`, so cycles per query = cycles_per_touched × touched.
   - **Tests** (in the binary, as `buffered.rs`): every strategy at exhaustive settings (pre both layouts, IVF in/post at nprobe = nlist, HNSW in/post at ef = n) equals `topk_among` over the matching rows. They cover every kind, every query group and m = 50%, 10%, 1% and k of n = 2,000, with filter invariants: exactly m rows, bitmap and both layouts agree, near/far own-category share. A second test checks the post-filter retries and budget, `doubling` and `query_index`.
 
+- **Architect decisions (2026-12-04, before any build):**
+  1. **`query_index` accepted.** It must assert that `q` is a whole row inside the query set.
+  2. **IVF post-filter = in-filter + nprobe doubling, accepted.** `ivf::scan` scores every probed row and applies `keep` after the kernel, so filtering before or after the heap costs the same scoring. A variant that skips non-matching rows before scoring is **not measured** here; V-20 prices that primitive.
+  3. **HNSW cap of n/8 distances applies to in-filter too,** so no graph strategy costs more than about a flat scan. Capped cells print `gave_up_per_query`, and gave-up queries count as misses in recall.
+  4. **Pre-filter timing excludes finding the matches.** The Answer must add V-20's measured predicate cost explicitly, as an upper bound, since a secondary index could make it near zero.
+  5. **1M is decided after 100K** (scale ladder). Target: one 100K process in about 10 min or less, with the cap and, if needed, 500 queries (bench's ≥ 100 ms × 5 reps per cell holds at any nq).
+- 2026-12-04 (implementer, after decisions 1–5; code only, **still not built or tested**, queue running):
+  - **`query_index`** asserts `q.len() == dim`, an in-range row and an exact row boundary, so a foreign slice panics.
+  - **Cap.**
+    - `Hnsw::search_rows` gains a `budget` that `search_layer` checks before each layer-0 expansion. Every existing caller passes `usize::MAX`: `search_with`, `insert`, and V-16's `hnsw_search` (`sq.rs`).
+    - New test in `hnsw.rs`: a budget one above the uncut distance count returns identical ids, hops and distances; half that count cuts within one expansion (< 2M extra).
+    - **Merge note:** the walk now has one compare per expansion, so a V-09 10K equivalence run before merge would confirm the labels are unchanged.
+  - **Graph strategies give up at the cap.**
+    - `hnsw_in` (V-15's keep search, capped) and `hnsw_post` (each attempt gets the remaining budget, cut mid-search) return **no ids** once a query reaches n/8 distances. A give-up therefore scores recall 0 for that query.
+    - Before, post-filter "returned what it had"; that rule is replaced.
+    - Labels add `gave_up_per_query` on every cell (0 for pre and IVF). `scripts/v21-cheapest.py` prints it.
+  - Strategy functions now use the constant K, which keeps the graph ones at 7 arguments. The tests also check that a budget equal to the uncut work makes both graph strategies give up, and one above it changes nothing.
+  - **Runtime estimate for one 100K process at 1,000 queries: ~11–12 min (arithmetic, NOT VERIFIED).**
+    - About 1 min of builds.
+    - IVF sweeps ~5.5 min, dominated by far and rare filters, where nprobe runs to nlist at ≤ 1 flat scan per query.
+    - HNSW ~4.5 min, with capped cells at ~1 ms per query.
+    - Pre ~0.5 min.
+    - At 500 queries, about 7 min. The untimed smoke run will set nq.
