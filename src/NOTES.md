@@ -64,7 +64,7 @@
     - Streamed rows are the held-out clusters in `holdout`, the second half in `random` and the far half in `drift`.
     - Membership is fixed for the run, delete phase included. The `settings` line prints `b_queries` and `rest_queries`.
     - Every cell's label carries `recall10_b` and `recall10_rest`, computed in the untimed tombstone check. `recall10` stays the mean over all queries.
-    - Work is split the same way, untimed, next to the all-queries fields (unchanged): IVF `scanned_b`/`scanned_rest`, IVF-PQ `scored_b`/`scored_rest`, HNSW `dists_b`/`dists_rest`.
+    - Rows and distances per query are split the same way, untimed, next to the all-queries fields (unchanged): IVF rows scanned `scanned_b`/`scanned_rest`, IVF-PQ rows scored `scored_b`/`scored_rest`, HNSW distances `dists_b`/`dists_rest`.
   - **Steps.** Stream 5 × 10%, then tombstone 10/30/50% of the initial rows (seed 17).
     - Each step prints `insert` lines (one-shot per step, not 5 reps), plus `bytes` and `lists` (min/median/max) lines.
     - It then runs one cell per index against ground truth recomputed for the live set.

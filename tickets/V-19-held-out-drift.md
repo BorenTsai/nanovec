@@ -26,8 +26,8 @@ V-15's drift moved no index's recall, but its drift was weak (a split by distanc
     - `ivf::holdout` runs `ivf::kmeans` on every row (10 clusters, 10 rounds, seed 23) and holds out **the 2 smallest clusters** (B). The rows are reordered with the 8 kept clusters (A) first, each part in rung order.
     - `fresh … holdout` builds on A (n0 = |A|) and streams B shuffled (seed 13) over the same 5 steps. Indexes, `pick`, cells, controls and deletes (10/30/50% of A) are unchanged.
     - In every order, each cell label adds `recall10_b` / `recall10_rest`. A B query has > 5 of its exact top-10 over all n rows (the live set after insert5) among the streamed rows. Group sizes go on the `settings` line.
-  - **Choice of clusters.** I chose the two smallest on size and query counts only, before any recall was measured. A scratch check (unsaved) gave 14,086 rows and ~113 B queries for the two smallest, against 29,644 rows and ~363 B queries for the two largest.
-  - **Tests** (`results/V-19/tests.txt`: no warnings, 28 lib + 1 buffered pass). The ivf, pq and hnsw insert-plus-tombstone tests now also run on a holdout split (n0 = 251/300, 340/400, 346/400). They check nprobe = nlist (IVF; IVF-PQ with full re-rank) and ef ≥ n (HNSW, plus layer-0 reachability) against `topk_among`.
+  - **Choice of clusters.** I chose the two smallest on size and query counts only, before any recall was measured. A scratch check gave 14,086 rows and ~113 B queries for the two smallest, against 29,644 rows and ~363 B queries for the two largest. That comparison is **NOT VERIFIED** (scratch program, output not saved). The two-smallest figures are confirmed by the run: n0 = 85,914 and `b_queries=113`.
+  - **Tests** (`results/V-19/tests.txt`: no warnings, 28 lib + 1 buffered pass). The ivf, pq and hnsw insert-plus-tombstone tests now also run on a holdout split (the tests assert 0 < n0 < n; the values 251/300, 340/400 and 346/400 come from an unsaved scratch run: **NOT VERIFIED**). They check nprobe = nlist (IVF; IVF-PQ with full re-rank) and ef ≥ n (HNSW, plus layer-0 reachability) against `topk_among`.
     - The IVF test's data changed from 7 distinct rows, where a 10-means leaves empty clusters, to random values 0..6, which still has many exact ties.
     - The IVF test also checks that `holdout` only reorders the rows.
   - **Untimed 100K run** (`results/V-19/fresh_100000_q1000_holdout.txt`, NOT REPRESENTATIVE timing: background QoS, 2,922 s wall, peak footprint 357 MB). The pivot is `results/V-19/recall_100000_holdout.txt`.
@@ -45,8 +45,8 @@ V-15's drift moved no index's recall, but its drift was weak (a split by distanc
     - At delete50 (half of A tombstoned) the pattern holds. B queries: IVF-PQ .882 / .962 (−0.080), IVF-Flat .991 / .954, HNSW .986 / .985. Work: IVF-Flat 2.09×, IVF-PQ 1.00×, HNSW 1.66×.
   - **List skew** (min/median/max): 32/255/912 at build and 33/259/1996 at insert5, against a rebuild's 4/295/830. The median barely moves, so the 14K B rows pile into a few lists. The largest list is 2.40× a rebuild's (V-15 drift: 2.25×), from 14K inserts rather than 50K.
   - **Reading (provisional until gated):**
-    - IVF-Flat does not lose recall on unseen regions. B queries gain recall because they probe the swollen border lists that hold B's rows, which costs work (1.18× rows overall). Per-group work is not measured.
-    - The recall loss is in IVF-PQ, at equal work. Its codebooks were trained on A's residuals, and B's residuals relative to far centroids encode badly. Rebalancing lists would not retrain codebooks.
+    - IVF-Flat does not lose recall on unseen regions: B queries gain recall, and fresh IVF-Flat scans 1.18× a rebuild's rows over all queries. Why B queries gain is **NOT VERIFIED** (which lists hold B's rows was not measured; per-group rows come in the re-run below).
+    - The recall loss is in IVF-PQ, at about equal rows scored. Its cause is **NOT VERIFIED** (see the review correction below).
     - 113 queries with recall@10 means a step of 0.0009 per neighbour. Each index is one seeded build.
   - **Gated command for the architect's queue**, from the worktree root (`target/release/fresh` built at b22e255): `scripts/gated.sh results/V-19 n100000-holdout- /usr/bin/time -l target/release/fresh sift 100000 1000 holdout`. The bench lock is per repo, so run it after the main-repo queue, not alongside it.
 - **Architect decisions (2026-12-03), after the untimed 100K run:**
@@ -54,6 +54,9 @@ V-15's drift moved no index's recall, but its drift was weak (a split by distanc
   2. **Split work by group.** IVF-Flat and IVF-PQ print rows scanned or scored per query, and HNSW distances per query, for B queries and the rest. These are untimed counts, added with the smallest change. The all-queries fields stay, so V-15's parsing is unchanged. Re-run the untimed 100K holdout.
   3. **Gated run:** after the review, the architect queues `gated.sh … holdout` from this worktree.
   4. **For the Answer:** say plainly that SPFresh-style list rebalancing is not earned by IVF-Flat. IVF-PQ's loss comes from codebooks trained only on A, so the fix it points to is codebook retraining, **NOT VERIFIED** here.
+- **Review correction (2026-12-03, review PASS; supersedes the cause in decision 4):**
+  - **The cause of IVF-PQ's −0.087 is NOT VERIFIED**, not only the fix. The rebuild retrains both the coarse centroids and the codebooks. So codebook fit can't be told apart from B rows' large residuals to distant A centroids. List rebalancing with re-encoding would also shrink those residuals.
+  - "SPFresh-style rebalancing is not earned" applies to IVF-Flat only. For IVF-PQ it is untested.
 - 2026-12-03 (implementer, decision 2; `taskpolicy -b`, timing NOT REPRESENTATIVE):
   - **Code** (dd83202):
     - One `means()` helper in `fresh` gives [all, B, rest], and the recall split uses it too.
@@ -72,5 +75,12 @@ V-15's drift moved no index's recall, but its drift was weak (a split by distanc
 
     - Fresh IVF-Flat B queries scan 5,546 rows at build, then 7,015 → 12,930 over insert1–5, while the rest go 4,969 → 5,966.
     - At delete50: IVF-Flat B 12,930 against 3,241 for a rebuild (3.99×), rest 1.85×. HNSW B 805 against 716 (1.12×), rest 1,366 against 792 (1.72×).
-    - **Reading:** under held-out drift, IVF-Flat's cost lands on the B queries as rows scanned (2.23× a rebuild at insert5), not as recall (+0.018). IVF-PQ loses recall for B queries (−0.087) at about equal work. HNSW pays neither.
-  - The gated command above is unchanged. `target/release/fresh` in this worktree is now built at dd83202.
+    - **Reading:** under held-out drift, fresh IVF-Flat's B queries scan 2.23× a rebuild's rows at insert5 and do not lose recall (+0.018). IVF-PQ's B queries lose recall (−0.087) at about equal rows scored, cause **NOT VERIFIED**. HNSW's B queries show neither a recall gap nor a distance gap.
+  - The gated command above is unchanged. `target/release/fresh` in this worktree is now built at dd83202 (superseded below).
+- 2026-12-03 (implementer, review fixes; `taskpolicy -b`):
+  - **Code** (7e40b71): IVF-PQ lists are scanned once per query for both counts, and HNSW hops and distances come from one stats pass (no `mean_stats` plus `means`). The timed closures are unchanged.
+    - Not changed: the cell's untimed pass and `mean_recall` inside `bench::measure` both search every query. Merging them needs a change to shared bench code used by every binary.
+    - `results/V-19/tests.txt` resaved at 7e40b71: no warnings, 28 + 1 pass.
+  - **Equivalence:** untimed 100K holdout run `results/V-19/fresh_100000_q1000_holdout_r3.txt` (NOT REPRESENTATIVE timing; 2,877 s at background QoS). All 64 label lines match `_r2`, including the per-group fields (`results/V-19/equivalence_r2_r3.txt`). `_r2` stays the cited run.
+  - Wording: the IVF-PQ cause and the scratch figures are now marked NOT VERIFIED, and per-group fields are called rows scanned/scored or distances.
+  - **Gated command (unchanged)**, from this worktree's root; `target/release/fresh` is built at 7e40b71: `scripts/gated.sh results/V-19 n100000-holdout- /usr/bin/time -l target/release/fresh sift 100000 1000 holdout`
