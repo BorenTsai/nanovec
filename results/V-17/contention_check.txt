@@ -1,0 +1,17 @@
+# Contention check (architect, 2026-12-03): 1M runs r1/r4/r5 ran while other agents built and ran untimed jobs (taskpolicy -b); r6/r7 on a quiet machine.
+$ python3 -I busyquiet.py   (script embedded below)
+cells=42 busy(r1,r4,r5; other agents running) vs quiet(r6,r7) cycles/touched: min -1.5% median +0.0% max +1.2%
+
+--- busyquiet.py
+import re, statistics as st
+def cells(path):
+    out = {}
+    for line in open(path):
+        m = re.match(r"^((?:control )?ivfpq neon.*?|flat vectorized.*?|table_only.*?) n=1000000 .*cycles_per_touched=(\S+)", line)
+        if m:
+            out[re.sub(r" (scanned_per_query|scored_per_query|table_entries|ids_equal)=\S+", "", m[1])] = st.median(float(x) for x in m[2].split(","))
+    return out
+runs = {r: cells(f"results/V-17/n1000000-pairs-r{r}_run1.txt") for r in [1, 4, 5, 6, 7]}
+keys = [k for k in runs[1] if all(k in runs[r] for r in runs)]
+d = sorted(((st.median(runs[r][k] for r in [1, 4, 5]) - st.median(runs[r][k] for r in [6, 7])) / st.median(runs[r][k] for r in [6, 7]) * 100, k) for k in keys)
+print(f"cells={len(d)} busy(r1,r4,r5; other agents running) vs quiet(r6,r7) cycles/touched: min {d[0][0]:+.1f}% median {st.median(x for x, _ in d):+.1f}% max {d[-1][0]:+.1f}%")
