@@ -49,8 +49,7 @@ fn main() -> std::io::Result<()> {
             (&[1, 4, 16, 64], &[0, 10, 40, 160, 640])
         };
         for &nprobe in nprobes.iter().filter(|&&p| p <= nlist) {
-            let scanned_q = |q: usize| idx.ivf.scanned(qs.row(q), l2sq_neon, nprobe);
-            let scanned = (0..qs.n()).map(scanned_q).sum::<usize>() as f64 / qs.n() as f64;
+            let scanned = idx.ivf.mean_scanned(qs, l2sq_neon, nprobe);
             let (per_probe, per_query, fixed) = (m * KSUB * nprobe, m * KSUB, scanned + nlist as f64);
             for &rr in reranks {
                 // V-08's cell (one residual table per probe), then its V-17 pair (one table per query).

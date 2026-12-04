@@ -17,7 +17,7 @@
 - **Build.** A seeded sample of `min(64·nlist, n)` base rows (partial Fisher-Yates over a `data::splitmix64` stream) trains Lloyd's k-means: seeded init from `nlist` sample rows, a fixed number of iterations, f64 sums, and an empty cluster keeps its previous centroid. Every base row is then assigned to its nearest centroid (lowest index on ties) and copied, by a stable counting sort, into a **reordered contiguous array** (`data`) with an id map (`ids`, ascending within each list). That copy doubles base RAM; `Ivf::bytes()` counts it.
 - **Search.** Distances to all `nlist` centroids are taken, then the `nprobe` nearest by (distance, list) are probed. Each probed list is scanned in 1024-row batches, with a distance column from the kernel folded into the shared `push_topk` heap by **original id**, so ties break exactly like `data::topk`. That is why the test can require equal ids at nprobe = nlist.
 - **Engine choice.** The scan is the M1 batched pattern (distance column per 1024 rows, then fold) written as a loop, not V-04's boxed push pipeline. That pipeline keys rows by `first_id + i` (contiguous ids), which a reordered list doesn't have. V-04 measured batched pull vs push within 1% in cycles at chunk 1024, so the operator boxes are not what is being tested here.
-- **Reported costs.** `ns_per_touched` / `cycles_per_touched` divide whole query time by the vectors touched: list rows scanned (`scanned_per_query`, the mean of Σ probed list lengths from `Ivf::scanned`) plus the nlist centroid distances. Scanned rows and nlist stay separate columns in the label. A same-process control cell (nlist = 1, nprobe = 1 vs `vectorized::search` at batch 1024) checks that the IVF scan loop costs what the M1 winner does per vector.
+- **Reported costs.** `ns_per_touched` / `cycles_per_touched` divide whole query time by the vectors touched: list rows scanned (`scanned_per_query`, the mean of Σ probed list lengths, `Ivf::mean_scanned`) plus the nlist centroid distances. Scanned rows and nlist stay separate columns in the label. A same-process control cell (nlist = 1, nprobe = 1 vs `vectorized::search` at batch 1024) checks that the IVF scan loop costs what the M1 winner does per vector.
 
 ## access.rs (V-14)
 - **Patterns.** `contiguous` and `random` share one loop (`score`): i = 0..n in `batch`-row distance columns, with row `i` (contiguous) or `perm[i]` (random; a precomputed seeded permutation, `data::sample_ids(n, n, 11)`, so addresses are known in advance). That way batch 1 differs only in where the row index comes from. `dependent` picks each next row from the distance just computed. Contiguous and random run one-at-a-time (`batch` = 1) or as 1024-row distance columns; dependent is one-at-a-time by construction. All three return the f64 sum of distances (the `black_box`ed sink), which on integer data is exact and order-independent; that is how the test checks contiguous = random.
@@ -47,7 +47,7 @@
 - **Adjacency.** Flat fixed-capacity arrays per layer, with no per-node allocation. Layer l keeps `slot[v]` (u32, NONE when v is absent), `len[slot]` (u16) and `nbrs[slot·cap ..]`, where cap is 2M on layer 0 and M above. Vectors stay in the base array, and `Hnsw::bytes()` counts adjacency only.
 - **Neighbour selection.** Malkov & Yashunin's Alg. 4 heuristic: take candidates nearest-first and keep one only if it is closer to the new node than to every neighbour already kept. Then **keepPrunedConnections** fills the list up to the cap with the nearest pruned candidates. Without that fill, the first test found an unreachable node at M = 4, so layer-0 connectivity, and therefore the ef ≥ n exactness check, could fail. hnswlib omits the fill by default, so this is a deliberate deviation, accepted by the architect. **M vs cap (paper Alg. 1):** a new node selects M neighbours on every layer, layer 0 included, and keepPruned fills up to M. The 2M cap on layer 0 only bounds back-links: when an existing node's list overflows, `link` re-prunes it to the cap.
 - **Counters.** `Stats { hops, dists }` per search. A hop is one expanded node: one greedy step on an upper layer, or one candidate popped on layer 0. **The chain is the hop count**: each expansion pops the best remaining candidate, which depends on the heap state the previous expansion's distances left, so no two expansions can overlap. `dists` counts kernel calls and is the cost denominator (touched).
-- **Search state.** Visited marks are an epoch-stamped `Vec<u32>` behind a `RefCell`, so a search allocates only its heaps and the index is single-threaded (`!Sync`).
+- **Search state.** Visited marks are an epoch-stamped `Vec<u32>`, one per thread since V-10 (below), so a search allocates only its heaps.
 
 ## Write path (V-15)
 - **Inserts.**
@@ -104,3 +104,38 @@
   - Kernel cells with V-01's labels (`bytes_per_dist` 512 vs 128) and the flat control.
   - IVF at nlist = 4√n with nprobe 32/64/128, and HNSW at M 32 (efC 200) with ef 20/40/80: V-07's and V-09's 1M speedup configs. Each f32 cell is followed by its SQ8 pair, labelled with an untimed `ids_equal`.
   - Build lines print `*_rows_mod_128`; M2's cache line is 128 B (`sysctl hw.cachelinesize`), so "one line per u8 row" is checked, not assumed.
+
+## Throughput (V-10)
+- **Runner.** `bench::parallel(T, total, until, work)` runs `work(i)` on T scoped workers. Each worker calls `request_p_cores()` and claims i from one `AtomicUsize` (`fetch_add`) until i reaches `total` or the deadline passes. It returns the number of calls. Workers are spawned once per rep (≥ 100 ms) or per 5 s window, not once per query as in V-05.
+- **One index, shared read-only.** Flat, IVF-Flat and IVF-PQ keep all per-query state inside the call, so they were already `Sync`. HNSW kept its visited marks in a `RefCell` field, which made `Hnsw` `!Sync`.
+  - **Choice: a `thread_local!` `(Vec<u32>, stamp)`.** `search_layer` takes it, replaces it with n zeros if it is shorter than n, and puts it back. No signature changed and no graph is cloned.
+  - **Stamps.** They keep counting on a thread across graphs, so stale marks from another graph never equal the current stamp.
+  - **Cost.** Each new thread zero-allocates 4n bytes on its first search (4 MB at 1M), once per thread per rep. Estimated well under 1% of a ≥ 100 ms rep; **NOT VERIFIED** (not measured separately).
+- **`src/bin/throughput.rs`**, run as `throughput sift <n> <nq> <flat|ivf|ivfpq|hnsw> <t>[,<t>…] [secs]`. One index family per process, built once, then its 1M cells for recall 0.95 and 0.99 (`results/V-07`, `V-08`, `V-09` `speedup.txt`):
+  - **flat:** `vectorized::search` at batch 1024 (exact).
+  - **ivf:** nlist = 4√n (4000 at 1M), nprobe 64 and 128.
+  - **ivfpq:** nlist = √n (1000 at 1M); (m 8, nprobe 64, rerank 640) and (m 16, nprobe 64, rerank 640). That is two builds, one alive at a time.
+  - **hnsw:** M 32, efConstruction 200, ef 40 and 80, each with prefetch off and then on. Sustained runs use prefetch on only (architect, 2026-12-02). Hops and distances per query come from `Hnsw::mean_stats`.
+  - **Other rungs.** The nlist formulas give V-07/V-08's 100K builds (1265 / 316), while nprobe, rerank and ef stay at their 1M values.
+- **Burst cells** (no `secs`). Recall over all nq queries on one thread (`bench::mean_recall`), then for each T `bench::reps` (passes double until ≥ 100 ms, then 5 reps); query i runs row i mod nq.
+  - **Per rep:** `qps` (machine-wide), `gb_per_s`, `ghz_per_thread`, `p_share`, and `cycles_per_query`. `cycles_per_query` is summed over all threads; at T = 1 it is comparable with the speedup files' cycles/query.
+  - **Tail.** At the end of a rep each worker can idle for up to one query, at most about (T − 1)/Q of the rep for Q queries per rep.
+- **`ghz_per_thread`** = process cycles / (wall ns × T). This is V-05's ghz/T: a lower bound on the busy threads' clock (spawn, join and the tail add wall time without cycles), quotable only at p_share = 1.00 and T ≤ 4. The lines carry no `ghz` field, so `table.py --min-ghz` refuses them.
+- **`gb_per_s`** is the index data a query reads, cached or not, times QPS:
+  - **flat:** n·4d.
+  - **IVF-Flat:** scanned·(4d + 4) + nlist·4d.
+  - **IVF-PQ:** scanned·(m + 4) + (nlist + rerank)·4d.
+  - **HNSW:** dists·4d; adjacency (about hops·2M·4 B) is left out.
+- **Sustained** (`secs` given). For each cell and T: sleep 120 s (V-12: enough after 300 s of load), then `secs` of 5 s windows. Each window is one `parallel` call with a deadline.
+  - **Line format.** Each window prints V-12's stream format, `t=… kernel=<cell> queries=… qps=… gb_per_s=… ghz=… p_share=…`, so `scripts/v12-stream-minutes.py` gives per-minute medians of GHz and GB/s for each cell.
+  - **`kernel`** is the cell's label (with threads and recall) as one token: spaces become `/` and `=` becomes `:`.
+  - **`ghz`** is per busy thread, like `ghz_per_thread` in burst lines; at T = 1 it matches V-12's stream `ghz`.
+  - **QPS.** That script does not print QPS. Within a cell, GB/s = QPS × a fixed bytes per query, so the GB/s medians scale to QPS by the ratio `qps` / `gb_per_s` on any of the cell's window lines.
+  - The lines have no comma lists, so `table.py` skips them.
+
+## HNSW neighbour prefetch (V-10)
+- **What.** With `Hnsw::prefetch` on (default off), each expanded node is handled in two steps. This covers every greedy step on the upper layers and every layer-0 pop.
+  - First, `prefetch_rows` issues `PRFM PLDL1KEEP` for each 128-byte line of each neighbour's row, visited or not.
+  - Then the unchanged V-09 loop scores them. With prefetch off, the only added work is one flag test per hop. Builds never prefetch: `new` starts with it off.
+- **Stable Rust.** `core::arch::aarch64::_prefetch` is unstable on rustc 1.91 (E0658, feature `stdarch_aarch64_prefetch`), so the prefetch is stable inline `asm!` (`results/V-10/prefetch_evidence.txt`). Lines are 128 B (`sysctl hw.cachelinesize`). Addresses start at the line holding the row's first byte, so rows that are not aligned are covered too.
+- **Checks.** `prefetch_changes_neither_results_nor_work` requires a prefetching `clone()` to return the same ids, hops and distances as the original. The two are searched in turn on one thread's visited marks. The disassembly shows PRFM, with a stride of 0x80, in `greedy`, `search` and `insert` (where `search_layer` is inlined). It also appears in an out-of-line `prefetch_rows`, which only `mean_stats` (the untimed label stats) calls.

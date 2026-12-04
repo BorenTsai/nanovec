@@ -1,0 +1,8 @@
+# 2026-12-02 21:48, git bff6a54 + the nit commit's diff; sources touched first so every target recompiles; background QoS
+$ taskpolicy -b cargo build --release
+   Compiling nanovec v0.1.0 (/Users/user/Projects/dbs/nanovec-v10)
+    Finished `release` profile [optimized] target(s) in 27.10s
+$ taskpolicy -b cargo clippy --all-targets
+    Checking nanovec v0.1.0 (/Users/user/Projects/dbs/nanovec-v10)
+    Finished `dev` profile [unoptimized + debuginfo] target(s) in 3.38s
+warning_or_error_lines=0

@@ -126,6 +126,11 @@ impl Ivf {
         self.probes(q, kernel, nprobe).iter().map(|&l| self.list_len(l)).sum()
     }
 
+    /// Mean of `scanned` over all `queries` (the `scanned_per_query` label of V-07, V-08 and V-10).
+    pub fn mean_scanned(&self, queries: &Vecs<f32>, kernel: Kernel, nprobe: usize) -> f64 {
+        (0..queries.n()).map(|q| self.scanned(queries.row(q), kernel, nprobe)).sum::<usize>() as f64 / queries.n() as f64
+    }
+
     /// Top-k ids (ties by lower id) over the `nprobe` nearest lists.
     pub fn search(&self, q: &[f32], kernel: Kernel, k: usize, nprobe: usize) -> Vec<u32> {
         self.search_with(q, kernel, k, nprobe, |_| true)

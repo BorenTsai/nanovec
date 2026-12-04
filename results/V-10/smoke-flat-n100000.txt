@@ -1,0 +1,25 @@
+NOT REPRESENTATIVE: untimed V-10 smoke run (code check only, not evidence of speed). Background QoS via taskpolicy -b (E-cores) while a timed V-15 queue held bench-lock; no AC/marker gate, one process.
+$ taskpolicy -b /usr/bin/time -l target/release/throughput sift 100000 100 flat 1,4   # 2026-12-02 16:48:50, git c0568a8 + uncommitted V-10 diff
+qos_user_interactive_rc=0 set=sift n=100000 nq=100 d=128
+marker start ns_per_dist=2915.639,3380.573,2670.587,3237.447,2292.169
+flat vectorized neon batch=1024 threads=1 recall10=1.000000 passes=1 qps=171.181,143.179,165.781,166.858,171.692 gb_per_s=8.764,7.331,8.488,8.543,8.791 ghz_per_thread=1.290,1.057,1.219,1.274,1.270 p_share=0.000,0.000,0.000,0.000,0.000 cycles_per_query=7537854.100,7379423.610,7355854.950,7636904.920,7398729.910
+flat vectorized neon batch=1024 threads=4 recall10=1.000000 passes=1 qps=339.185,364.245,387.053,413.478,390.749 gb_per_s=17.366,18.649,19.817,21.170,20.006 ghz_per_thread=0.701,0.792,0.774,0.834,0.763 p_share=0.000,0.000,0.000,0.000,0.000 cycles_per_query=8263737.660,8697403.700,8004025.390,8072478.680,7807402.910
+marker end ns_per_dist=2381.741,2126.234,2269.635,2146.265,2447.383
+       17.60 real         7.48 user         0.21 sys
+            55525376  maximum resident set size
+                   0  average shared memory size
+                   0  average unshared data size
+                   0  average unshared stack size
+                3763  page reclaims
+                   0  page faults
+                   0  swaps
+                   0  block input operations
+                   0  block output operations
+                   0  messages sent
+                   0  messages received
+                   0  signals received
+                   6  voluntary context switches
+               22051  involuntary context switches
+         28452001830  instructions retired
+         11572853742  cycles elapsed
+            55346176  peak memory footprint

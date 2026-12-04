@@ -35,7 +35,7 @@ fn main() -> std::io::Result<()> {
             idx.bytes(), lens[0], lens[nlist / 2], lens[nlist - 1], join(&before), join(&after)
         );
         for nprobe in [1, 2, 4, 8, 16, 32, 64, 128].into_iter().filter(|&p| p <= nlist) {
-            let scanned = (0..qs.n()).map(|q| idx.scanned(qs.row(q), l2sq_neon, nprobe)).sum::<usize>() as f64 / qs.n() as f64;
+            let scanned = idx.mean_scanned(qs, l2sq_neon, nprobe);
             let label = format!("ivf neon nlist={nlist} nprobe={nprobe} scanned_per_query={scanned:.1}");
             run_config_approx(&label, &r, K, scanned + nlist as f64, |q| idx.search(q, l2sq_neon, K, nprobe));
         }

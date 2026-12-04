@@ -1,0 +1,106 @@
+# V-10 simplicity nit 1: Ivf::mean_scanned must leave V-07/V-08 labels byte-identical. Untimed, NOT REPRESENTATIVE runs (taskpolicy -b, E-cores); only the labels are compared.
+# before: git bff6a54 (bin/ivf.rs, bin/pq.rs with their own scanned means); after: the same tree plus the nit commit's diff (Ivf::mean_scanned).
+$ taskpolicy -b target/release/ivf sift 10000 100   # before, then after
+$ taskpolicy -b target/release/pq sift 10000 100    # before, then after
+# labels = each data line minus its per-rep lists and passes= (labels.py below); compared with diff
+$ diff before_ivf.labels after_ivf.labels   # 22 vs 22 labels
+identical
+$ diff before_pq.labels after_pq.labels   # 62 vs 62 labels
+identical
+
+## labels.py
+# Labels of a timing binary's output: per data line, every token except per-rep lists and passes= (table.py's key).
+import sys
+for line in open(sys.argv[1]):
+    toks = line.split()
+    if line.startswith(("marker ", "build ")) or not any("=" in t and "," in t for t in toks):
+        continue
+    print(" ".join(t for t in toks if "," not in t and not t.startswith("passes=")))
+
+## after_ivf.labels
+control vectorized neon batch=1024 n=10000 recall10=1.000000
+control ivf neon nlist=1 nprobe=1 scanned_per_query=10000 n=10000 recall10=1.000000
+ivf neon nlist=25 nprobe=1 scanned_per_query=429.5 n=10000 recall10=0.617000
+ivf neon nlist=25 nprobe=2 scanned_per_query=864.1 n=10000 recall10=0.830000
+ivf neon nlist=25 nprobe=4 scanned_per_query=1728.6 n=10000 recall10=0.946000
+ivf neon nlist=25 nprobe=8 scanned_per_query=3439.4 n=10000 recall10=1.000000
+ivf neon nlist=25 nprobe=16 scanned_per_query=6283.4 n=10000 recall10=1.000000
+ivf neon nlist=100 nprobe=1 scanned_per_query=125.9 n=10000 recall10=0.501000
+ivf neon nlist=100 nprobe=2 scanned_per_query=252.5 n=10000 recall10=0.690000
+ivf neon nlist=100 nprobe=4 scanned_per_query=490.8 n=10000 recall10=0.852000
+ivf neon nlist=100 nprobe=8 scanned_per_query=943.9 n=10000 recall10=0.964000
+ivf neon nlist=100 nprobe=16 scanned_per_query=1821.7 n=10000 recall10=0.998000
+ivf neon nlist=100 nprobe=32 scanned_per_query=3442.1 n=10000 recall10=1.000000
+ivf neon nlist=100 nprobe=64 scanned_per_query=6181.0 n=10000 recall10=1.000000
+ivf neon nlist=400 nprobe=1 scanned_per_query=33.0 n=10000 recall10=0.391000
+ivf neon nlist=400 nprobe=2 scanned_per_query=65.4 n=10000 recall10=0.570000
+ivf neon nlist=400 nprobe=4 scanned_per_query=132.2 n=10000 recall10=0.757000
+ivf neon nlist=400 nprobe=8 scanned_per_query=253.8 n=10000 recall10=0.869000
+ivf neon nlist=400 nprobe=16 scanned_per_query=497.6 n=10000 recall10=0.957000
+ivf neon nlist=400 nprobe=32 scanned_per_query=961.0 n=10000 recall10=0.994000
+ivf neon nlist=400 nprobe=64 scanned_per_query=1836.8 n=10000 recall10=1.000000
+ivf neon nlist=400 nprobe=128 scanned_per_query=3440.2 n=10000 recall10=1.000000
+
+## after_pq.labels
+control vectorized neon batch=1024 n=10000 recall10=1.000000
+control ivfpq neon nlist=1 m=128 nprobe=1 rerank=0 scanned_per_query=10000.0 table_entries=32768 n=10000 recall10=0.975000
+ivfpq neon nlist=100 m=8 nprobe=1 rerank=0 scanned_per_query=125.9 table_entries=2048 n=10000 recall10=0.412000
+ivfpq neon nlist=100 m=8 nprobe=1 rerank=10 scanned_per_query=125.9 table_entries=2048 n=10000 recall10=0.412000
+ivfpq neon nlist=100 m=8 nprobe=1 rerank=40 scanned_per_query=125.9 table_entries=2048 n=10000 recall10=0.500000
+ivfpq neon nlist=100 m=8 nprobe=1 rerank=160 scanned_per_query=125.9 table_entries=2048 n=10000 recall10=0.501000
+ivfpq neon nlist=100 m=8 nprobe=1 rerank=640 scanned_per_query=125.9 table_entries=2048 n=10000 recall10=0.501000
+ivfpq neon nlist=100 m=8 nprobe=4 rerank=0 scanned_per_query=490.8 table_entries=8192 n=10000 recall10=0.599000
+ivfpq neon nlist=100 m=8 nprobe=4 rerank=10 scanned_per_query=490.8 table_entries=8192 n=10000 recall10=0.599000
+ivfpq neon nlist=100 m=8 nprobe=4 rerank=40 scanned_per_query=490.8 table_entries=8192 n=10000 recall10=0.832000
+ivfpq neon nlist=100 m=8 nprobe=4 rerank=160 scanned_per_query=490.8 table_entries=8192 n=10000 recall10=0.852000
+ivfpq neon nlist=100 m=8 nprobe=4 rerank=640 scanned_per_query=490.8 table_entries=8192 n=10000 recall10=0.852000
+ivfpq neon nlist=100 m=8 nprobe=16 rerank=0 scanned_per_query=1821.7 table_entries=32768 n=10000 recall10=0.614000
+ivfpq neon nlist=100 m=8 nprobe=16 rerank=10 scanned_per_query=1821.7 table_entries=32768 n=10000 recall10=0.614000
+ivfpq neon nlist=100 m=8 nprobe=16 rerank=40 scanned_per_query=1821.7 table_entries=32768 n=10000 recall10=0.946000
+ivfpq neon nlist=100 m=8 nprobe=16 rerank=160 scanned_per_query=1821.7 table_entries=32768 n=10000 recall10=0.996000
+ivfpq neon nlist=100 m=8 nprobe=16 rerank=640 scanned_per_query=1821.7 table_entries=32768 n=10000 recall10=0.998000
+ivfpq neon nlist=100 m=8 nprobe=64 rerank=0 scanned_per_query=6181.0 table_entries=131072 n=10000 recall10=0.614000
+ivfpq neon nlist=100 m=8 nprobe=64 rerank=10 scanned_per_query=6181.0 table_entries=131072 n=10000 recall10=0.614000
+ivfpq neon nlist=100 m=8 nprobe=64 rerank=40 scanned_per_query=6181.0 table_entries=131072 n=10000 recall10=0.947000
+ivfpq neon nlist=100 m=8 nprobe=64 rerank=160 scanned_per_query=6181.0 table_entries=131072 n=10000 recall10=0.998000
+ivfpq neon nlist=100 m=8 nprobe=64 rerank=640 scanned_per_query=6181.0 table_entries=131072 n=10000 recall10=1.000000
+ivfpq neon nlist=100 m=16 nprobe=1 rerank=0 scanned_per_query=125.9 table_entries=4096 n=10000 recall10=0.458000
+ivfpq neon nlist=100 m=16 nprobe=1 rerank=10 scanned_per_query=125.9 table_entries=4096 n=10000 recall10=0.458000
+ivfpq neon nlist=100 m=16 nprobe=1 rerank=40 scanned_per_query=125.9 table_entries=4096 n=10000 recall10=0.501000
+ivfpq neon nlist=100 m=16 nprobe=1 rerank=160 scanned_per_query=125.9 table_entries=4096 n=10000 recall10=0.501000
+ivfpq neon nlist=100 m=16 nprobe=1 rerank=640 scanned_per_query=125.9 table_entries=4096 n=10000 recall10=0.501000
+ivfpq neon nlist=100 m=16 nprobe=4 rerank=0 scanned_per_query=490.8 table_entries=16384 n=10000 recall10=0.692000
+ivfpq neon nlist=100 m=16 nprobe=4 rerank=10 scanned_per_query=490.8 table_entries=16384 n=10000 recall10=0.692000
+ivfpq neon nlist=100 m=16 nprobe=4 rerank=40 scanned_per_query=490.8 table_entries=16384 n=10000 recall10=0.850000
+ivfpq neon nlist=100 m=16 nprobe=4 rerank=160 scanned_per_query=490.8 table_entries=16384 n=10000 recall10=0.852000
+ivfpq neon nlist=100 m=16 nprobe=4 rerank=640 scanned_per_query=490.8 table_entries=16384 n=10000 recall10=0.852000
+ivfpq neon nlist=100 m=16 nprobe=16 rerank=0 scanned_per_query=1821.7 table_entries=65536 n=10000 recall10=0.755000
+ivfpq neon nlist=100 m=16 nprobe=16 rerank=10 scanned_per_query=1821.7 table_entries=65536 n=10000 recall10=0.755000
+ivfpq neon nlist=100 m=16 nprobe=16 rerank=40 scanned_per_query=1821.7 table_entries=65536 n=10000 recall10=0.988000
+ivfpq neon nlist=100 m=16 nprobe=16 rerank=160 scanned_per_query=1821.7 table_entries=65536 n=10000 recall10=0.998000
+ivfpq neon nlist=100 m=16 nprobe=16 rerank=640 scanned_per_query=1821.7 table_entries=65536 n=10000 recall10=0.998000
+ivfpq neon nlist=100 m=16 nprobe=64 rerank=0 scanned_per_query=6181.0 table_entries=262144 n=10000 recall10=0.756000
+ivfpq neon nlist=100 m=16 nprobe=64 rerank=10 scanned_per_query=6181.0 table_entries=262144 n=10000 recall10=0.756000
+ivfpq neon nlist=100 m=16 nprobe=64 rerank=40 scanned_per_query=6181.0 table_entries=262144 n=10000 recall10=0.990000
+ivfpq neon nlist=100 m=16 nprobe=64 rerank=160 scanned_per_query=6181.0 table_entries=262144 n=10000 recall10=1.000000
+ivfpq neon nlist=100 m=16 nprobe=64 rerank=640 scanned_per_query=6181.0 table_entries=262144 n=10000 recall10=1.000000
+ivfpq neon nlist=100 m=32 nprobe=1 rerank=0 scanned_per_query=125.9 table_entries=8192 n=10000 recall10=0.473000
+ivfpq neon nlist=100 m=32 nprobe=1 rerank=10 scanned_per_query=125.9 table_entries=8192 n=10000 recall10=0.473000
+ivfpq neon nlist=100 m=32 nprobe=1 rerank=40 scanned_per_query=125.9 table_entries=8192 n=10000 recall10=0.501000
+ivfpq neon nlist=100 m=32 nprobe=1 rerank=160 scanned_per_query=125.9 table_entries=8192 n=10000 recall10=0.501000
+ivfpq neon nlist=100 m=32 nprobe=1 rerank=640 scanned_per_query=125.9 table_entries=8192 n=10000 recall10=0.501000
+ivfpq neon nlist=100 m=32 nprobe=4 rerank=0 scanned_per_query=490.8 table_entries=32768 n=10000 recall10=0.746000
+ivfpq neon nlist=100 m=32 nprobe=4 rerank=10 scanned_per_query=490.8 table_entries=32768 n=10000 recall10=0.746000
+ivfpq neon nlist=100 m=32 nprobe=4 rerank=40 scanned_per_query=490.8 table_entries=32768 n=10000 recall10=0.852000
+ivfpq neon nlist=100 m=32 nprobe=4 rerank=160 scanned_per_query=490.8 table_entries=32768 n=10000 recall10=0.852000
+ivfpq neon nlist=100 m=32 nprobe=4 rerank=640 scanned_per_query=490.8 table_entries=32768 n=10000 recall10=0.852000
+ivfpq neon nlist=100 m=32 nprobe=16 rerank=0 scanned_per_query=1821.7 table_entries=131072 n=10000 recall10=0.831000
+ivfpq neon nlist=100 m=32 nprobe=16 rerank=10 scanned_per_query=1821.7 table_entries=131072 n=10000 recall10=0.831000
+ivfpq neon nlist=100 m=32 nprobe=16 rerank=40 scanned_per_query=1821.7 table_entries=131072 n=10000 recall10=0.998000
+ivfpq neon nlist=100 m=32 nprobe=16 rerank=160 scanned_per_query=1821.7 table_entries=131072 n=10000 recall10=0.998000
+ivfpq neon nlist=100 m=32 nprobe=16 rerank=640 scanned_per_query=1821.7 table_entries=131072 n=10000 recall10=0.998000
+ivfpq neon nlist=100 m=32 nprobe=64 rerank=0 scanned_per_query=6181.0 table_entries=524288 n=10000 recall10=0.832000
+ivfpq neon nlist=100 m=32 nprobe=64 rerank=10 scanned_per_query=6181.0 table_entries=524288 n=10000 recall10=0.832000
+ivfpq neon nlist=100 m=32 nprobe=64 rerank=40 scanned_per_query=6181.0 table_entries=524288 n=10000 recall10=1.000000
+ivfpq neon nlist=100 m=32 nprobe=64 rerank=160 scanned_per_query=6181.0 table_entries=524288 n=10000 recall10=1.000000
+ivfpq neon nlist=100 m=32 nprobe=64 rerank=640 scanned_per_query=6181.0 table_entries=524288 n=10000 recall10=1.000000

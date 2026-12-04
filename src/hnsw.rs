@@ -49,8 +49,22 @@ pub struct Hnsw {
     entry: Option<(u32, usize)>,
     layers: Vec<Layer>,
     kernel: Kernel,
-    /// Epoch-stamped visited marks (no per-search clearing).
-    visited: std::cell::RefCell<(Vec<u32>, u32)>,
+    /// Prefetch every neighbour's row before scoring any of them (V-10); off by default, results unchanged.
+    pub prefetch: bool,
+}
+
+thread_local! {
+    /// Epoch-stamped visited marks (no per-search clearing), one array per thread so threads can share a graph.
+    static VISITED: std::cell::Cell<(Vec<u32>, u32)> = const { std::cell::Cell::new((Vec::new(), 0)) };
+}
+
+/// PRFM PLDL1KEEP on each 128-byte line (M2's line size) of `row`, as stable inline asm (V-10).
+fn prefetch<T>(row: &[T]) {
+    const LINE: usize = 128;
+    for a in (row.as_ptr() as usize & !(LINE - 1)..row.as_ptr_range().end as usize).step_by(LINE) {
+        // SAFETY: PRFM is a hint: it never faults and changes no memory, registers or flags.
+        unsafe { std::arch::asm!("prfm pldl1keep, [{a}]", a = in(reg) a, options(nostack, readonly, preserves_flags)) };
+    }
 }
 
 impl Hnsw {
@@ -83,7 +97,7 @@ impl Hnsw {
                 Layer { cap, slot, len: vec![0; count as usize], nbrs: vec![0; count as usize * cap] }
             })
             .collect();
-        Hnsw { m, levels, entry: None, layers, kernel, visited: std::cell::RefCell::new((vec![0; n], 0)) }
+        Hnsw { m, levels, entry: None, layers, kernel, prefetch: false }
     }
 
     /// Inserts row `v` of `base` (the same step for build and for later inserts, V-15). Each row once.
@@ -148,14 +162,23 @@ impl Hnsw {
         kept
     }
 
+    /// With `prefetch` on, issues loads for every row in `ns` before any of their distances is computed.
+    fn prefetch_rows<T>(&self, base: &Vecs<T>, ns: &[u32]) {
+        if self.prefetch {
+            ns.iter().for_each(|&u| prefetch(base.row(u as usize)));
+        }
+    }
+
     /// Greedy walk to a local minimum on layer `l` (ef = 1).
     fn greedy<T>(&self, base: &Vecs<T>, q: &[T], kernel: Kernel<T>, mut cur: u32, l: usize, st: &mut Stats) -> u32 {
         let mut d = kernel(q, base.row(cur as usize));
         st.dists += 1;
         loop {
             st.hops += 1;
+            let ns = self.layers[l].neighbours(cur);
+            self.prefetch_rows(base, ns);
             let mut best = (d, cur);
-            for &u in self.layers[l].neighbours(cur) {
+            for &u in ns {
                 let du = kernel(q, base.row(u as usize));
                 st.dists += 1;
                 if (du, u) < best {
@@ -176,7 +199,10 @@ impl Hnsw {
         &self, base: &Vecs<T>, q: &[T], kernel: Kernel<T>, eps: &[u32], ef: usize, l: usize, st: &mut Stats,
         keep: impl Fn(u32) -> bool,
     ) -> Vec<Cand<()>> {
-        let mut vis = self.visited.borrow_mut();
+        let mut vis = VISITED.take();
+        if vis.0.len() < self.levels.len() {
+            vis.0 = vec![0; self.levels.len()];
+        }
         vis.1 += 1;
         let stamp = vis.1;
         let (mut cand, mut res) = (BinaryHeap::new(), BinaryHeap::new());
@@ -197,7 +223,9 @@ impl Hnsw {
                 break;
             }
             st.hops += 1;
-            for &u in self.layers[l].neighbours(c.1) {
+            let ns = self.layers[l].neighbours(c.1);
+            self.prefetch_rows(base, ns);
+            for &u in ns {
                 if vis.0[u as usize] == stamp {
                     continue;
                 }
@@ -216,6 +244,7 @@ impl Hnsw {
                 }
             }
         }
+        VISITED.set(vis);
         res.into_sorted_vec()
     }
 
@@ -348,6 +377,23 @@ mod tests {
                 assert!(deg <= cap && cap == if l == 0 { 2 * m } else { m }, "M={m} layer {l}: {deg} > {cap}");
             }
             assert_eq!(g.reachable_on_layer0(), 2000, "M={m}: layer 0 must be connected from the entry point");
+        }
+    }
+
+    #[test]
+    fn prefetch_changes_neither_results_nor_work() {
+        // A prefetching clone, searched in turn on one thread's visited marks, must match ids, hops and distances.
+        // n = 3000 has upper layers (greedy steps); d = 100 gives rows that are not 128-byte aligned.
+        let base = synthetic(3000, 100, 4);
+        let g = Hnsw::build(&base, 8, 64, 9, l2sq_neon);
+        let mut p = g.clone();
+        p.prefetch = true;
+        for qs in 0..10 {
+            let q = synthetic(1, 100, 300 + qs).data;
+            for (k, ef) in [(1, 10), (10, 40), (100, 200)] {
+                let ((ids, st), (pids, pst)) = (g.search(&base, &q, k, ef), p.search(&base, &q, k, ef));
+                assert_eq!((pids, pst.hops, pst.dists), (ids, st.hops, st.dists), "k={k} ef={ef}");
+            }
         }
     }
 }
