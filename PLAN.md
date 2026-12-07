@@ -184,7 +184,7 @@ The foyer and Cachey spikes move from M0 to M4, where they're first needed. M0 b
 4. **Execution models:** four. Volcano, vectorized, push-based, and morsel-driven parallel.
 5. **Review checkpoints:** after M1 and after M3.
 6. **Disk:** managed by the user. Experiments still delete their large intermediate files.
-7. **Publishing:** a blog post as the final write-up. Code stays nanoGPT-simple (see `CLAUDE.md`). It was committed locally only until 2026-12-02, when the user asked for a **private GitHub repo** (§12).
+7. **Publishing:** a blog post as the final write-up. Code stays nanoGPT-simple (see `CLAUDE.md`). It was committed locally only until 2026-12-02, then pushed to GitHub (`BorenTsai/nanovec`) and scrubbed for public release.
 
 ## 12. Revision 2026-12-02 (user-approved, after the M2 index results)
 The reasoning is in the midpoint review page and the tickets cited below. In RAM the core hypothesis (§3) held for unit prices and lost on totals: HNSW reads rows at ~7× the price of a stream but computes 12–14× fewer distances, so it does 1.7–1.8× less work than IVF-Flat at 1M (V-09). Its real tests are filters (M3) and slower tiers (M4).
@@ -205,7 +205,7 @@ The reasoning is in the midpoint review page and the tickets cited below. In RAM
 6. **M4** reuses the sibling lab's simulators (T-06's range server with injected round trips, T-08's `F_NOCACHE` page pool) instead of integrating foyer and Cachey; those come in only if a Track C question needs them.
 7. **M5** is trimmed to what answers "when do multiple indexes pay": a minimal BM25 inverted index (E1, no quality claims) and E3. Hybrid relevance (E2) needs labelled queries; without them it reports latency and agreement only, relevance **NOT VERIFIED**.
 8. **M6** is largely covered by V-15 (F1 and F2). Concurrent writers stay **NOT VERIFIED** unless a ticket earns them.
-9. **Publishing:** a private GitHub repo (user request, 2026-12-02); no public remote.
+9. **Publishing:** GitHub repo (`BorenTsai/nanovec`), scrubbed for public release.
 10. **Measurement:** whole batches hold `caffeinate -is` (`-i` alone let the Mac sleep, V-15), and `bench.sh` waits on the 1-minute load.
 
 ### 12.3 Predictions on file (arithmetic from measured unit prices; to be tested, never edited after a run)
