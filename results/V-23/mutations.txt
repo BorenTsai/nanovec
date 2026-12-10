@@ -1,0 +1,20 @@
+# Mutation checks at 55f5cc3: each edit must fail cargo test --release --bin partitioned; source restored after each.
+# Under each heading: matches of the original text, matches of the edit (the second check's 0 is its unescaped [ ] in grep;
+# the sed applied, as the panic at the keep/selection assertion shows), then the test result.
+## tail insert is a no-op
+1
+1
+thread 'tests::partitioned_search_at_exhaustive_settings_equals_brute_force_over_the_partitions_rows' (90830991) panicked at src/bin/partitioned.rs:346:17:
+test result: FAILED. 1 passed; 1 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.41s
+## keep without the modulo wrap
+1
+0
+thread 'tests::partitioned_search_at_exhaustive_settings_equals_brute_force_over_the_partitions_rows' (90831247) panicked at src/bin/partitioned.rs:351:21:
+test result: FAILED. 1 passed; 1 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.45s
+## merge keyed by block position, not id
+1
+1
+thread 'tests::partitioned_search_at_exhaustive_settings_equals_brute_force_over_the_partitions_rows' (90831534) panicked at src/bin/partitioned.rs:357:29:
+test result: FAILED. 1 passed; 1 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.45s
+## restored
+test result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.59s
