@@ -1,0 +1,6 @@
+# V-21 budget change (Hnsw::search_rows/search_layer): untimed 10K equivalence, 2026-12-04 12:30:42; timing fields excluded, NOT REPRESENTATIVE
+# labels = run line text before ' passes=' plus recall10; compared as sets
+$ target/release/hnsw sift 10000 1000  vs results/V-09/table_10000.txt
+new=25 ref=25 identical=25 only_new=0 only_ref=0
+$ target/release/sq sift 10000 1000  vs nanovec-v16 results/V-16/smoke_10000.txt (pre-change build, V-16 branch)
+new=13 ref=13 identical=13 only_new=0 only_ref=0

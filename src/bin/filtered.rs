@@ -177,13 +177,16 @@ fn done((recall, touched, attempts): (f64, f64, f64), weight: usize, n: usize) -
     (recall >= 0.99 && attempts <= 1.0) || touched * weight as f64 >= n as f64
 }
 
+/// One query's untimed run of a strategy: ids, vectors touched, attempts, and whether it gave up at the cap.
+type Run = (Vec<u32>, f64, usize, bool);
+
 /// Every strategy's sweep for one filter kind and selectivity; `fs[g]` is the filter of query group g.
 fn sweep(tag: &str, r: &Rung, ix: &Indexes, fs: &[Filter], group: &[usize]) {
     let (n, nq, kernel, nlist, m) = (r.base.n(), r.queries.n(), r.kernel, ix.ivf.centroids.n(), fs[0].sel.len() as f64);
     let fq = |q: &[f32]| &fs[group[query_index(&r.queries, q)]];
     let cap = n / GRAPH_ROW;
     // Untimed first: every id must pass its query's filter; per-query touched, attempts and give-ups go in the label.
-    let cell = |label: String, untimed: &dyn Fn(&[f32]) -> (Vec<u32>, f64, usize, bool), search: &dyn Fn(&[f32]) -> Vec<u32>| {
+    let cell = |label: String, untimed: &dyn Fn(&[f32]) -> Run, search: &dyn Fn(&[f32]) -> Vec<u32>| {
         let (mut touched, mut tries, mut gave_up) = (0.0, 0, 0);
         for q in (0..nq).map(|q| r.queries.row(q)) {
             let (ids, t, a, g) = untimed(q);
