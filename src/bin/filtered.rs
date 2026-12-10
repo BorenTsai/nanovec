@@ -1,9 +1,9 @@
 //! V-21: filtered top-k by pre-, in- and post-filter over IVF-Flat and HNSW, for uncorrelated and correlated filters
 //! at five selectivities (src/NOTES.md, "Filtered search"). Usage: filtered sift <n_base> <n_queries>
-use nanovec::bench::{end, run_config, run_config_approx, start, Rung};
+use nanovec::bench::{doubling, end, query_index, run_config, run_config_approx, start, Rung};
 use nanovec::data::{topk_among, Vecs};
 use nanovec::exec::vectorized;
-use nanovec::filter::{scan_selvec, ts_column};
+use nanovec::filter::{hnsw_in, scan_selvec, ts_column, GRAPH_ROW};
 use nanovec::hnsw::Hnsw;
 use nanovec::ivf::Ivf;
 use nanovec::kernels::Kernel;
@@ -14,8 +14,6 @@ const K: usize = 10;
 const CATS: usize = 16;
 const M: usize = 32;
 const EFC: usize = 200;
-/// A graph distance costs ~8 streamed rows (V-09 ~300 cycles, V-14 36), so n/8 HNSW distances ≈ one flat scan.
-const GRAPH_ROW: usize = 8;
 const KINDS: [&str; 3] = ["uncorrelated", "near", "far"];
 const SELECTIVITIES: [f64; 5] = [0.5, 0.1, 0.01, 0.001, 0.0001];
 
@@ -102,11 +100,6 @@ struct Indexes {
     hnsw: Hnsw,
 }
 
-/// `start`, then doubling, capped at and ending with `cap`: the sweep and retry schedule.
-fn doubling(start: usize, cap: usize) -> impl Iterator<Item = usize> {
-    std::iter::successors(Some(start.clamp(1, cap)), move |&x| (x < cap).then_some((2 * x).min(cap)))
-}
-
 /// IVF post-filter: the matching rows of the `nprobe` nearest lists; nprobe doubles (each retry rescans) until K ids
 /// come back or every list is probed. Returns the ids and the attempts.
 fn ivf_post(ivf: &Ivf, q: &[f32], kernel: Kernel, nprobe: usize, keep: impl Fn(u32) -> bool) -> (Vec<u32>, usize) {
@@ -118,15 +111,6 @@ fn ivf_post(ivf: &Ivf, q: &[f32], kernel: Kernel, nprobe: usize, keep: impl Fn(u
         }
     }
     (ids, tries)
-}
-
-/// HNSW in-filter: V-15's `keep` search, cut at `budget` distances; a cut query gives up and returns no ids (a miss).
-/// Returns the ids and the distances.
-fn hnsw_in(
-    g: &Hnsw, base: &Vecs<f32>, q: &[f32], kernel: Kernel, ef: usize, budget: usize, keep: impl Fn(u32) -> bool,
-) -> (Vec<u32>, usize) {
-    let (ids, st) = g.search_rows(base, q, kernel, K, ef, budget, keep);
-    (if st.dists >= budget { Vec::new() } else { ids }, st.dists)
 }
 
 /// HNSW post-filter: the unfiltered ef-beam, then the filter; ef doubles until K ids match. At `budget` distances
@@ -147,14 +131,6 @@ fn hnsw_post(
         }
     }
     (Vec::new(), dists, tries)
-}
-
-/// Which query `q` is: bench passes every query as `qs.row(i)`, so the slice's offset in `qs` gives i.
-fn query_index(qs: &Vecs<f32>, q: &[f32]) -> usize {
-    let (bytes, row) = ((q.as_ptr() as usize).wrapping_sub(qs.data.as_ptr() as usize), std::mem::size_of_val(q));
-    let i = bytes / row;
-    assert!(q.len() == qs.dim && i < qs.n() && i * row == bytes, "query is not a row of the query set");
-    i
 }
 
 /// A sweep ends at recall 0.99 in one attempt per query, at half its queries giving up, or once the first attempt
@@ -222,7 +198,7 @@ fn sweep(tag: &str, r: &Rung, ix: &Indexes, fs: &[Filter], group: &[usize], m: u
     for ef in doubling(10, n) {
         let search = |q: &[f32]| {
             let f = fq(q);
-            hnsw_in(&ix.hnsw, &r.base, q, kernel, ef, cap, |id| f.bits[id as usize])
+            hnsw_in(&ix.hnsw, &r.base, q, kernel, K, ef, cap, |id| f.bits[id as usize])
         };
         let untimed = |q: &[f32]| {
             let (ids, dists) = search(q);
@@ -340,7 +316,7 @@ mod tests {
                         assert_eq!(scan_selvec(&base, &identity, &f.sel, &q, kern, K), want, "pre scattered {label}");
                         assert_eq!(ivf.search_with(&q, kern, K, 20, keep), want, "in ivf {label}");
                         assert_eq!(ivf_post(&ivf, &q, kern, 20, keep).0, want, "post ivf {label}");
-                        assert_eq!(hnsw_in(&g, &base, &q, kern, n, usize::MAX, keep).0, want, "in hnsw {label}");
+                        assert_eq!(hnsw_in(&g, &base, &q, kern, K, n, usize::MAX, keep).0, want, "in hnsw {label}");
                         assert_eq!(hnsw_post(&g, &base, &q, kern, n, usize::MAX, keep).0, want, "post hnsw {label}");
                     }
                 }
@@ -366,12 +342,8 @@ mod tests {
         // Budget = the uncut work: a no-op one distance above it, a give-up (no ids) at it; same for in-filter.
         assert_eq!(hnsw_post(&g, &base, &q, kern, 10, dists + 1, keep), (ids.clone(), dists, tries));
         assert!(hnsw_post(&g, &base, &q, kern, 10, dists, keep).0.is_empty());
-        let (ids, dists) = hnsw_in(&g, &base, &q, kern, 10, usize::MAX, keep);
-        assert_eq!(hnsw_in(&g, &base, &q, kern, 10, dists + 1, keep), (ids, dists));
-        assert!(hnsw_in(&g, &base, &q, kern, 10, dists, keep).0.is_empty());
-        assert_eq!(doubling(1, 20).collect::<Vec<_>>(), [1, 2, 4, 8, 16, 20]);
-        assert_eq!(doubling(40, 20).collect::<Vec<_>>(), [20]);
-        let qs = synthetic(5, 4, 1);
-        assert_eq!((0..5).map(|i| query_index(&qs, qs.row(i))).collect::<Vec<_>>(), [0, 1, 2, 3, 4]);
+        let (ids, dists) = hnsw_in(&g, &base, &q, kern, K, 10, usize::MAX, keep);
+        assert_eq!(hnsw_in(&g, &base, &q, kern, K, 10, dists + 1, keep), (ids, dists));
+        assert!(hnsw_in(&g, &base, &q, kern, K, 10, dists, keep).0.is_empty());
     }
 }
