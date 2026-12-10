@@ -182,8 +182,7 @@ At lower recall targets the index strategies reach further down:
   - So the cap changes no winner at 1M (NOT VERIFIED for uncapped graph runs, which can only cost more).
 
 ## Review
-- **Code, round 1: correctness FAIL, simplicity FAIL.** The uncorrelated filter used the same rows for every query; the post-filter sweep stopped on total cost; graph sweeps continued past their give-ups. There were also the simplicity items. All are fixed in eb3e32f. The timed batch run before the fix is set aside in `results/V-21/aborted-2026-12-09-same-rows/` and never cited.
-- **Code, round 2 (merge and V-20 adoption): FAIL.** Fixed with round 1 before any cited timing.
+- **Code: correctness FAIL and simplicity FAIL.** Causes: the uncorrelated filter used the same rows for every query; the post-filter sweep stopped on total cost; graph sweeps continued past their give-ups; plus the simplicity items. All are fixed in eb3e32f. The timed batch run before the fix is set aside in `results/V-21/aborted-2026-12-09-same-rows/` and never cited.
 - **100K Answer: FAIL with 6 text fixes,** applied in c3ec2eb.
 - **1M Answer: FAIL with 6 text fixes, every number verified correct,** applied in this commit along with the optional fixes.
 
