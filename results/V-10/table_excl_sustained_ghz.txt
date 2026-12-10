@@ -1,0 +1,30 @@
+$ python3 -I -c '<script below>' results/V-10/excl-sustained-{flat,ivf,ivfpq,hnsw}-r1_run1.txt   # GHz rule (src/NOTES.md): windows with p_share >= 0.995 only; cycles_per_query = 4 threads x ghz / qps
+# import sys,statistics as s,collections as c
+# for p in sys.argv[1:]:
+#   r=c.defaultdict(list)
+#   for l in open(p):
+#     if l.startswith("t="):
+#       f=dict(t.split("=") for t in l.split()); r[(f["kernel"],int((float(f["t"])-0.01)//60))].append((float(f["qps"]),float(f["ghz"]),float(f["p_share"])))
+#   print("==",p)
+#   for (k,m),v in sorted(r.items()):
+#     w=[x for x in v if x[2]>=0.995]
+#     print(f"{k} minute={m} windows={len(v)} kept={len(w)}"+(f" ghz median={s.median(x[1] for x in w):.2f} (min {min(x[1] for x in w):.2f} max {max(x[1] for x in w):.2f}) qps median={s.median(x[0] for x in w):.1f} cycles_per_query_M median={s.median(4e3*x[1]/x[0] for x in w):.2f}" if w else ""))
+== results/V-10/excl-sustained-flat-r1_run1.txt
+flat/vectorized/neon/batch:1024/threads:4/recall10:1.000000 minute=0 windows=11 kept=7 ghz median=2.68 (min 2.60 max 3.08) qps median=198.7 cycles_per_query_M median=54.62
+flat/vectorized/neon/batch:1024/threads:4/recall10:1.000000 minute=1 windows=12 kept=9 ghz median=2.44 (min 2.39 max 2.70) qps median=181.6 cycles_per_query_M median=53.39
+flat/vectorized/neon/batch:1024/threads:4/recall10:1.000000 minute=2 windows=1 kept=1 ghz median=2.43 (min 2.43 max 2.43) qps median=187.2 cycles_per_query_M median=51.84
+== results/V-10/excl-sustained-ivf-r1_run1.txt
+ivf/neon/nlist:4000/nprobe:128/scanned_per_query:35630.4/threads:4/recall10:0.992000 minute=0 windows=12 kept=8 ghz median=3.12 (min 2.94 max 3.20) qps median=3095.6 cycles_per_query_M median=4.03
+ivf/neon/nlist:4000/nprobe:128/scanned_per_query:35630.4/threads:4/recall10:0.992000 minute=1 windows=12 kept=9 ghz median=2.72 (min 2.68 max 2.91) qps median=3092.7 cycles_per_query_M median=3.51
+ivf/neon/nlist:4000/nprobe:64/scanned_per_query:18314.4/threads:4/recall10:0.968700 minute=0 windows=12 kept=10 ghz median=3.09 (min 2.88 max 3.20) qps median=5999.4 cycles_per_query_M median=2.06
+ivf/neon/nlist:4000/nprobe:64/scanned_per_query:18314.4/threads:4/recall10:0.968700 minute=1 windows=12 kept=8 ghz median=2.68 (min 2.47 max 2.87) qps median=5980.1 cycles_per_query_M median=1.82
+== results/V-10/excl-sustained-ivfpq-r1_run1.txt
+ivfpq/neon/nlist:1000/m:16/nprobe:64/rerank:640/scanned_per_query:69704.4/threads:4/recall10:0.995000 minute=0 windows=12 kept=11 ghz median=2.87 (min 2.76 max 3.18) qps median=2408.1 cycles_per_query_M median=4.77
+ivfpq/neon/nlist:1000/m:16/nprobe:64/rerank:640/scanned_per_query:69704.4/threads:4/recall10:0.995000 minute=1 windows=12 kept=10 ghz median=2.63 (min 2.60 max 2.74) qps median=2208.4 cycles_per_query_M median=4.76
+ivfpq/neon/nlist:1000/m:8/nprobe:64/rerank:640/scanned_per_query:69704.4/threads:4/recall10:0.979800 minute=0 windows=12 kept=11 ghz median=2.80 (min 2.71 max 3.18) qps median=3999.3 cycles_per_query_M median=2.80
+ivfpq/neon/nlist:1000/m:8/nprobe:64/rerank:640/scanned_per_query:69704.4/threads:4/recall10:0.979800 minute=1 windows=12 kept=12 ghz median=2.57 (min 2.54 max 2.70) qps median=3684.1 cycles_per_query_M median=2.79
+== results/V-10/excl-sustained-hnsw-r1_run1.txt
+hnsw/neon/m:32/ef:40/prefetch:1/hops_per_query:49.1/dists_per_query:1689.5/threads:4/recall10:0.974600 minute=0 windows=12 kept=9 ghz median=3.20 (min 3.19 max 3.20) qps median=30441.1 cycles_per_query_M median=0.42
+hnsw/neon/m:32/ef:40/prefetch:1/hops_per_query:49.1/dists_per_query:1689.5/threads:4/recall10:0.974600 minute=1 windows=12 kept=11 ghz median=3.15 (min 2.98 max 3.20) qps median=30315.3 cycles_per_query_M median=0.42
+hnsw/neon/m:32/ef:80/prefetch:1/hops_per_query:88.7/dists_per_query:2772.4/threads:4/recall10:0.992900 minute=0 windows=12 kept=10 ghz median=3.20 (min 3.18 max 3.20) qps median=17392.6 cycles_per_query_M median=0.74
+hnsw/neon/m:32/ef:80/prefetch:1/hops_per_query:88.7/dists_per_query:2772.4/threads:4/recall10:0.992900 minute=1 windows=12 kept=11 ghz median=3.03 (min 2.91 max 3.16) qps median=17238.1 cycles_per_query_M median=0.70

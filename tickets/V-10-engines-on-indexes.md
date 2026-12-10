@@ -1,5 +1,5 @@
 # V-10: throughput under concurrency, and HNSW prefetch (Tracks A3–A4)
-Status: review | Milestone: M2 | Depends on: V-07, V-08, V-09
+Status: done | Milestone: M2 | Depends on: V-07, V-08, V-09
 
 ## Question
 Every M2 number so far is one query on one thread, in a short burst. How many queries per second can each index serve on this machine, what limits each one (memory bandwidth, memory latency or compute), and does the winner change under load? Separately: can HNSW hide its random reads by prefetching a node's neighbours?
@@ -22,7 +22,7 @@ Every M2 number so far is one query on one thread, in a short burst. How many qu
 ## Acceptance criteria
 - [x] Tests: identical results with and without prefetch, and single- vs multi-threaded
 - [x] Gated tables in `results/V-10/`, including the ≥ 60 s sustained cells
-- [x] Answer: QPS per index and thread count, the limiting resource of each, and whether the ranking changes under load (draft, for review)
+- [x] Answer: QPS per index and thread count, the limiting resource of each, and whether the ranking changes under load
 
 ## Work log
 - 2026-12-02 (implementer; code and untimed 100K smoke runs only, no timed runs):
@@ -120,6 +120,7 @@ Every M2 number so far is one query on one thread, in a short burst. How many qu
     - `table_excl_sustained_qps.txt`: per-minute QPS and min p_share. The script is embedded.
     - The same `_t1`, `sustained_minutes` and `sustained_qps` tables for the contaminated runs, without the `excl` prefix.
     - `compare_excl_vs_contaminated.txt`: per-cell medians side by side, with the script embedded.
+    - Added after review: `table_excl_1000000_<index>_ghz.txt` (T ≤ 4, `--min-pshare 0.995`) and `table_excl_sustained_ghz.txt` (windows with p_share ≥ 0.995). These are for the GHz rule in the Answer.
   - **Gate:** 20/20 burst and 4/4 sustained processes kept; markers 808–870 ns, all within 10% of 830. Contaminated: 20/20 and 4/4 kept.
   - **Dropped T = 1 reps** (p_share < 0.99): 8 of 225 in the exclusive runs (flat 0/25, IVF-Flat 0/50, IVF-PQ 2/50, HNSW 6/100); 20 of 225 in the contaminated runs (5/25, 7/50, 8/50, 0/100).
   - **Peak RSS:** flat 0.52 GB, IVF-Flat 1.17–1.22 GB, IVF-PQ 1.12–1.21 GB, HNSW 0.82–0.86 GB.
@@ -130,12 +131,33 @@ Every M2 number so far is one query on one thread, in a short burst. How many qu
   2. The contaminated run files stay committed, labelled as above.
   3. Home paths in tracked result files are the placeholder that the repo's scrub filter writes on commit. Raw output is left as is.
 
+## Review
+- **Code:** correctness PASS and simplicity PASS (2026-12-02), after the nits in the Work log.
+- **Timed runs:** the first set (2026-12-03) overlapped other agents' builds and was contaminated, so it was re-run exclusive (queue 11, 2026-12-10, binary 639b1dc).
+- **Answer review (2026-12-10): FAIL, 11 text fixes, all applied.** The arithmetic otherwise checked out. The fixes:
+  1. The one-liner now says both IVF-PQ's and Flat's sustained QPS fall with the clock.
+  2. The ranking change at T = 8 is marked burst only, with the sustained change **NOT VERIFIED**.
+  3. The E-core inference is marked **NOT VERIFIED**.
+  4. The comparison bounds are exact: 5.4% for QPS, 6.6% for cycles.
+  5. The flat T = 1 filter note says which runs' reps were dropped and which pass.
+  6. Flat r4 at T = 8 is described separately.
+  7. The end-of-run load is reported, and the contaminated QPS range corrected to 54–88.
+  8. The HNSW cycle rises use the p_share-filtered T = 1 values.
+  9. ef 80 at T = 8 is 4.22.
+  10. The IVF-Flat bound is reworded: held for QPS, and the centroid table is separated from list bytes.
+  11. One GHz rule (`src/NOTES.md`: T ≤ 4, p_share ≥ 0.995) now applies to every quoted GHz.
+  - The reviewer's optional notes are also applied: flat's minute-1 window span; HNSW at or just above the random price; flat's sustained agreement; HNSW's sustained drop matching IVF-Flat's.
+- **Status:** done (architect).
+
 ## Answer / Evidence
-Draft for review. All numbers are from the exclusive re-run unless marked contaminated.
+All numbers are from the exclusive re-run unless marked contaminated.
 - QPS is the median over 25 reps (5 per process × 5 processes).
 - T ≥ 2 is unfiltered and shows p_share; T = 1 cycles are taken at p_share ≥ 0.99.
-- **Sustained** means 4 threads, after a 120 s rest: the median of the 5 s windows from 60 to 120 s of load (minute 1 in `table_excl_sustained_qps.txt`).
-- GHz is per-thread process cycles over wall time. It is a lower bound, quoted only at T ≤ 4 with p_share ≥ 0.96.
+- **Sustained** means 4 threads, after a 120 s rest: the median of the 5 s windows from 60 to 120 s of load (minute 1 in `table_excl_sustained_qps.txt`). Flat's windows run slightly over 5 s, so its minute 1 covers 55–115 s.
+- **GHz rule** (from `src/NOTES.md`, applied to every GHz quoted here). `ghz_per_thread` (or the sustained `ghz`) is a lower bound on the busy threads' clock.
+  - It is quoted only at T ≤ 4 and p_share = 1.00 (≥ 0.995), as the median over the reps or 5 s windows that meet the rule: `table_excl_1000000_<index>_ghz.txt` and `table_excl_sustained_ghz.txt`.
+  - Where a GHz change is set against a QPS change, both come from the same qualifying windows.
+  - At T = 8 it is cited only as a trend, never as a clock. QPS itself stays unfiltered.
 
 | cell (recall@10) | T = 1 | T = 2 | T = 4 | T = 8 [p_share] | GB/s at T = 4 | sustained |
 |---|---|---|---|---|---|---|
@@ -161,27 +183,30 @@ Draft for review. All numbers are from the exclusive re-run unless marked contam
 - **Flat:** 1.35 / 1.90 / 1.50. It peaks at T = 4; at T = 8 (p_share 0.50) QPS is lower than at T = 4. What limits it is **NOT VERIFIED** (see anomaly 2). It does not behave like a bandwidth wall.
 - **IVF-Flat:** 1.55 / 1.79 / 1.78 (nprobe 64) and 1.47 / 1.66 / 1.68 (nprobe 128). It saturates at T = 4 on memory bandwidth.
   - Counting list bytes only (scanned × 516 B, without the 2 MB centroid table), every IVF-Flat cell at T ≥ 4 reads 56.2–57.8 GB/s, burst and sustained, at both nprobes.
-  - In the sustained run the clock fell 12–14% from minute 0 to minute 1, while QPS fell only 0.1–0.8%.
+  - In the sustained run the clock fell 13% from minute 0 to minute 1 (3.09 → 2.68 and 3.12 → 2.72 GHz), while QPS fell only 0.3% / 0.1%.
   - That the cap is DRAM and not another shared level is **NOT VERIFIED** (no bandwidth counters). That the centroids are served from cache is **NOT VERIFIED**.
 - **IVF-PQ:** 1.88 / 3.54 / 4.91 (m 8) and 1.90 / 3.51 / 4.76 (m 16). It is compute-bound and does not saturate by T = 8.
   - Cycles per query hold within 1% from T = 1 to T = 4 (2.83M → 2.81M; 4.78M → 4.77M).
   - The shortfall from 4× matches the per-thread clock: 3.40 → 2.99 GHz, a factor of 0.88.
-  - Sustained QPS follows the clock (−7.5% / −7.8% QPS against −7.9% / −8.0% GHz).
-- **HNSW without prefetch:** 1.84 / 3.27 / 4.21 (both ef). It keeps scaling, with cycles per query +15% at T = 4 (550.8K → 633.4K).
-- **HNSW with prefetch:** 1.65 / 2.28 / 2.47 (ef 40) and 1.67 / 2.30 / 2.46 (ef 80). It nearly stops at T = 4, where cycles per query rise 64% (256.3K → 421.4K) and 62% (458.7K → 745.0K).
+  - Sustained QPS follows the clock: −7.9% / −8.3% QPS against −8.2% / −8.4% GHz.
+- **HNSW without prefetch:** 1.84 / 3.27 / 4.21 (ef 40) and 1.84 / 3.27 / 4.22 (ef 80). It keeps scaling, with cycles per query +15% at T = 4 (550.1K → 633.4K).
+- **HNSW with prefetch:** 1.65 / 2.28 / 2.47 (ef 40) and 1.67 / 2.30 / 2.46 (ef 80). It nearly stops at T = 4, where cycles per query rise 65% (256.1K → 421.4K) and 63% (456.6K → 745.0K).
+- The T = 1 cycle values above are p_share-filtered (`_t1` tables); the T = 4 values are unfiltered.
   - It still serves the most QPS at every T, but its lead over no-prefetch shrinks: 2.15 / 1.92 / 1.50 / 1.26× at T = 1 / 2 / 4 / 8 (ef 40) and 2.08 → 1.21× (ef 80).
   - The shared resource it hits is **NOT VERIFIED**. GB/s omits the prefetched rows of already-visited neighbours and the adjacency reads, and there are no miss counters.
 
 **Predictions:**
-- **IVF-Flat flattens at 2–4 threads near 64 GB/s, at most ~3,000 QPS: held, 3% over the QPS bound.**
+- **IVF-Flat flattens at 2–4 threads near 64 GB/s, at most ~3,000 QPS: held for QPS, 3% (T = 4) to 5% (T = 8) over the bound.**
   - At recall 0.992 it reads 20.4 MB per query.
   - It reaches 3,097 QPS at T = 4 and 3,145 at T = 8 (burst), and 3,092 sustained, at 63.2–64.3 GB/s.
+  - The 63–64 GB/s counts the 2 MB centroid table. List bytes alone are 56–58 GB/s at both nprobes, and nprobe 64 reads 69 GB/s by the full count.
 - **HNSW and IVF-PQ keep scaling to 4 P-cores: held for IVF-PQ and for HNSW without prefetch; missed for HNSW with prefetch** (2.3× at T = 4, above).
 - **The ranking can change under load: held only at T = 8, and only between the IVF variants.**
   - HNSW > IVF-Flat > IVF-PQ > Flat at T = 1, 2 and 4, and sustained, at both recall tiers.
   - At T = 8, IVF-PQ m 16 passes IVF-Flat nprobe 128: 3,383 vs 3,145 QPS, and the rep ranges (3,290–3,452 vs 3,088–3,170) do not overlap.
   - IVF-PQ m 8 ties IVF-Flat nprobe 64 (5,906 vs 5,982; the ranges overlap).
-  - The E-cores add compute, which IVF-PQ uses, but no bandwidth, which IVF-Flat needs.
+  - Burst only. T = 8 was not run sustained, and IVF-PQ m 16's lead at T = 8 (+7.6%) is smaller than its sustained loss at T = 4 (−11.7%), so the change under sustained load is **NOT VERIFIED**.
+  - The E-cores add compute, which IVF-PQ uses, but no bandwidth, which IVF-Flat needs (**NOT VERIFIED**: inferred from QPS; no per-core or bandwidth counters).
   - Recall is close but not equal within a tier (0.969–0.980; 0.992–0.995).
 - **Sustained, NEON scans lose ~28%, HNSW less: missed for the scans; held for HNSW.**
   - Sustained against burst T = 4:
@@ -190,13 +215,13 @@ Draft for review. All numbers are from the exclusive re-run unless marked contam
     - IVF-PQ −13.4% / −11.7%;
     - HNSW with prefetch +0.1% / +0.8%.
   - Within the sustained run, minute 0 → 1:
-    - **Scans:** the per-thread clock falls 8–14% (minute 1: 2.46–2.71 GHz). QPS falls with it where the work is cycle-bound (IVF-PQ −7.5% / −7.8%, Flat −9.1%) but not where it waits on memory (IVF-Flat ≤ −0.8%).
-    - **HNSW:** the clock falls 2% / 6% (3.13 / 3.01 GHz) and QPS ≤ 0.9%.
+    - **Scans:** the per-thread clock falls 8–13% (minute 1: 2.44–2.72 GHz). QPS falls with it where the work is cycle-bound (IVF-PQ −7.9% / −8.3%, Flat −8.6%) but not where it waits on memory (IVF-Flat ≤ −0.3%).
+    - **HNSW:** the clock falls 2% / 5% (3.15 / 3.03 GHz) and QPS 0.4% / 0.9%, about the same as IVF-Flat's drop.
   - V-12's −28% was one thread streaming DRAM. At 4 threads, IVF-Flat is capped by bandwidth, so a lower clock costs it nothing.
-  - Flat's T = 4 burst cell is not burst: it follows at least ~95 s of T = 1 and T = 2 load in the same process, and its clock (2.37 GHz) is already below sustained minute 1 (2.46).
+  - Flat's T = 4 burst cell is not burst: it follows at least ~95 s of T = 1 and T = 2 load in the same process, and its clock (2.39 GHz) is already below sustained minute 1 (2.44).
 - **Prefetch lowers HNSW's cost per distance by at most 1.96×: missed (exceeded).**
   - At T = 1 and p_share ≥ 0.99, cycles per distance fall 325.6 → 151.6 (2.15×) at ef 40 and 343.7 → 164.7 (2.09×) at ef 80.
-  - The bound assumed HNSW without prefetch sat between V-14's random-independent and dependent prices. It sits at the random-independent price (309–323 cycles per row at 1M; V-09), and prefetch roughly halves even that.
+  - The bound assumed HNSW without prefetch sat between V-14's random-independent and dependent prices. It sits at or just above the random-independent price (325.6 / 343.7 against 309–323 cycles per row at 1M; V-09), and prefetch roughly halves even that.
   - Candidate mechanism: one prefetch puts a node's whole neighbourhood (up to 64 rows of 4 lines) in flight at once, more misses than out-of-order execution overlaps in V-14's random loop. **NOT VERIFIED** (no miss or MLP counters).
   - Results are identical with and without prefetch: the test `prefetch_changes_neither_results_nor_work`, and equal recall labels.
 
@@ -204,20 +229,24 @@ Draft for review. All numbers are from the exclusive re-run unless marked contam
 1. **Flat's low p_share: not reproduced at T = 4 (it was contamination); partly reproduced at T = 8.**
    - **T = 4.**
      - Exclusive: p_share 0.958–0.999 in all 5 runs.
-     - Contaminated: 0.10–0.17 in r1–r4, with QPS 54–87 (except r3's first rep: 0.59 and 112).
+     - Contaminated: 0.10–0.17 in r1–r4, with QPS 54–88 (except r3's first rep: 0.59 and 112).
      - In contaminated r5, p_share was 0.98–1.00 and QPS 138–152, near the exclusive 142–193.
    - **T = 8.**
-     - Runs r2, r4 and r5: p_share 0.44–0.59 and QPS 135–142, like the other indexes (0.56–0.60).
-     - Runs r1 and r3: 0.24–0.42, with QPS falling rep by rep (130 → 110 and 130 → 116).
-     - The same two runs already had a falling clock in their T = 4 cell (2.01 → 1.81 and 2.21 → 1.79 GHz over 5 reps), while r2, r4 and r5 held 2.35–2.58.
+     - r2 and r5: p_share 0.57–0.59, like the other indexes.
+     - r4: 0.55 → 0.44 rep by rep, below every other index's minimum (0.526), with QPS steady at 135–139. Its GHz fell 2.31 → 1.94, a trend only, since T = 8 is outside the GHz rule.
+     - r1 and r3: 0.24–0.42, with QPS falling rep by rep (130 → 110 and 130 → 116).
+     - r1 and r3 already ran slower in their T = 4 cell: their reps meeting the GHz rule ran at 1.97 → 1.89 and 2.21 → 2.08 GHz, against 2.36–2.49 in r2, r4 and r5.
+     - **Load.** The 1-minute load at the end of every flat process was 12.5–36.3, against 3.1–11.2 for the other indexes (`power_excl-n1000000-flat-r*.txt`). That is above what flat's 8 threads produce, so other load during the T = 8 cells is not excluded.
      - Candidate: P-cores slowing under long flat load, which raises the E-cores' share of cycles. **NOT VERIFIED** (per-core clocks not measured).
 2. **Flat above V-05's 64 GB/s: reproduced.**
    - Burst T = 4: 88.5 GB/s (72.7–98.7).
    - Sustained: 101.7 GB/s in minute 0 and 92.5 in minute 1, against 102.9 / 96.6 contaminated.
    - **The two experiments split the work differently.** V-05 split one query's rows across threads. Here each thread scans all 1M rows for its own query, in the same order. The two agree at T = 1 (46.6 vs ~47.9 GB/s) and T = 2 (63.1 vs ~63) and part at T = 4 (88.5 vs 64).
    - **Flat at T = 4 follows the clock; IVF-Flat does not.**
-     - Sustained: cycles per query (GHz × 4 / QPS) stay at 54.5–54.8M while the clock drops 9.6% and QPS 9.1%.
-     - Burst r3: the clock fell 19% (2.21 → 1.79 GHz) over 5 reps and QPS 18% (173 → 142).
+     - Sustained: cycles per query (GHz × 4 / QPS) stay at 53.4–54.6M while the clock drops 9.0% and QPS 8.6%.
+     - Burst T = 4, over the reps meeting the GHz rule (`table_excl_1000000_flat_ghz.txt`, `_ivf_ghz.txt`):
+       - Flat spans 1.89–2.49 GHz (+32%) and its QPS 148–193 (+31%).
+       - IVF-Flat nprobe 64 spans 2.40–3.20 GHz (+34%), but its QPS spans only 5,931–6,144 (+3.6%); its cycles per query rise instead (1.59M–2.15M).
      - A DRAM-bandwidth wall would hold QPS steady as the clock fell, as it does for IVF-Flat.
    - **Candidate:** threads scanning the same rows close together share lines through the shared L2 or system cache, so DRAM traffic is below the bytes read. **NOT VERIFIED** (no DRAM or cache counters).
    - **Alternative not excluded:** V-05's ~64 GB/s is not the DRAM limit; V-05 already marks that NOT VERIFIED.
@@ -231,12 +260,12 @@ Draft for review. All numbers are from the exclusive re-run unless marked contam
   - T = 1 (filtered): median 0.8%, max 3.7%.
   - T = 2 / 4 for IVF-Flat, IVF-PQ and HNSW: median 1.9%, max 4.8%.
   - T = 8: median 2.6%, max 5.4%.
-  - Sustained minute 1: within 0.2–4.2%; exclusive was lower in all 7 cells (one run each).
+  - Sustained minute 1: within 0.2–4.2%; exclusive was lower in all 7 cells (one run each). Flat's sustained QPS agreed too (−4.2%).
 - **Flat disagreed in both QPS and cycles:**
   - QPS +41% / +115% / +71% at T = 2 / 4 / 8.
   - Cycles per query +12% / −40% / +25%. Multi-thread cycles per query sums all threads, including E-core threads and stalls, so it is not clock-independent.
-  - Unfiltered flat T = 1 QPS differed by +9.3% at equal cycles (+0.2%); the p_share filter dropped those reps (5 of 25).
+  - Unfiltered flat T = 1 QPS differed by +9.3% at equal cycles (+0.2%). The filter dropped 5 of 25 reps (r2, r3). r1's five reps at 1.42–1.49 GHz (40.7–42.5 QPS) pass it, and the filtered median still differs by +2.0%.
   - Flat ran first (15:10–15:44), in the window the LOG names.
-- **Conclusion:** "cycles agree, QPS doesn't" held for flat T = 1 only. Elsewhere the contamination moved both by at most ~5%, and in flat's multi-thread cells it moved both a lot. The contaminated numbers are superseded.
+- **Conclusion:** "cycles agree, QPS doesn't" held for flat T = 1 only. Elsewhere the contamination moved QPS by at most 5.4% (HNSW ef 40, T = 8) and cycles by at most 6.6% (IVF-Flat nprobe 64, T = 8). In flat's multi-thread cells it moved both a lot. The contaminated numbers are superseded.
 
-**In one line:** under load, HNSW with prefetch serves the most queries: 30.3K QPS sustained at recall 0.975 and 17.2K at 0.993 on 4 threads. IVF-Flat hits a bandwidth wall at ~57 GB/s of list reads (6.0K / 3.1K QPS). IVF-PQ is the only index whose sustained QPS falls with the clock, and it passes IVF-Flat only when E-cores join at T = 8.
+**In one line:** under load, HNSW with prefetch serves the most queries: 30.3K QPS sustained at recall 0.975 and 17.2K at 0.993 on 4 threads. IVF-Flat hits a bandwidth wall at ~57 GB/s of list reads (6.0K / 3.1K QPS). IVF-PQ's and Flat's sustained QPS fall with the clock (Flat −8.6% QPS on a −9.0% clock). IVF-PQ passes IVF-Flat only when E-cores join at T = 8. That is burst only: T = 8 was not run sustained, and IVF-PQ m 16's lead at T = 8 (+7.6%) is smaller than its sustained loss at T = 4 (−11.7%), so the change under sustained load is **NOT VERIFIED**.

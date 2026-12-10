@@ -1,0 +1,38 @@
+$ python3 -I scripts/table.py --min-pshare 0.995 <(grep -E '^marker |threads=[124] ' results/V-10/excl-n1000000-ivfpq-r1_run1.txt) <(grep -E '^marker |threads=[124] ' results/V-10/excl-n1000000-ivfpq-r2_run1.txt) <(grep -E '^marker |threads=[124] ' results/V-10/excl-n1000000-ivfpq-r3_run1.txt) <(grep -E '^marker |threads=[124] ' results/V-10/excl-n1000000-ivfpq-r4_run1.txt) <(grep -E '^marker |threads=[124] ' results/V-10/excl-n1000000-ivfpq-r5_run1.txt)   # GHz rule (src/NOTES.md): ghz_per_thread quoted only at T <= 4 and p_share = 1.00 (>= 0.995); /dev/fd args are r1..r5
+/dev/fd/12 markers_ns=[830.9, 830.2] kept
+/dev/fd/13 markers_ns=[832.3, 831.3] kept
+/dev/fd/14 markers_ns=[831.9, 832.1] kept
+/dev/fd/15 markers_ns=[830.2, 830.5] kept
+/dev/fd/16 markers_ns=[831.8, 830.4] kept
+runs=5 kept=5 discarded=0
+min_pshare=0.995 min_ghz=None reps=150 dropped_below_min_pshare=10 dropped_below_min_ghz=0 kept_reps=140
+ivfpq neon nlist=1000 m=8 nprobe=64 rerank=640 scanned_per_query=69704.4 threads=1 recall10=0.979800 | qps | n=23 | 1203.670 (1186.228-1206.413)
+ivfpq neon nlist=1000 m=8 nprobe=64 rerank=640 scanned_per_query=69704.4 threads=1 recall10=0.979800 | gb_per_s | n=23 | 2.018 (1.988-2.022)
+ivfpq neon nlist=1000 m=8 nprobe=64 rerank=640 scanned_per_query=69704.4 threads=1 recall10=0.979800 | ghz_per_thread | n=23 | 3.403 (3.367-3.405)
+ivfpq neon nlist=1000 m=8 nprobe=64 rerank=640 scanned_per_query=69704.4 threads=1 recall10=0.979800 | p_share | n=23 | 1.000 (0.998-1.000)
+ivfpq neon nlist=1000 m=8 nprobe=64 rerank=640 scanned_per_query=69704.4 threads=1 recall10=0.979800 | cycles_per_query | n=23 | 2826522.502 (2821590.604-2838699.514)
+ivfpq neon nlist=1000 m=8 nprobe=64 rerank=640 scanned_per_query=69704.4 threads=2 recall10=0.979800 | qps | n=25 | 2266.039 (2246.461-2335.812)
+ivfpq neon nlist=1000 m=8 nprobe=64 rerank=640 scanned_per_query=69704.4 threads=2 recall10=0.979800 | gb_per_s | n=25 | 3.798 (3.765-3.915)
+ivfpq neon nlist=1000 m=8 nprobe=64 rerank=640 scanned_per_query=69704.4 threads=2 recall10=0.979800 | ghz_per_thread | n=25 | 3.210 (3.161-3.297)
+ivfpq neon nlist=1000 m=8 nprobe=64 rerank=640 scanned_per_query=69704.4 threads=2 recall10=0.979800 | p_share | n=25 | 1.000 (0.998-1.000)
+ivfpq neon nlist=1000 m=8 nprobe=64 rerank=640 scanned_per_query=69704.4 threads=2 recall10=0.979800 | cycles_per_query | n=25 | 2821586.014 (2813430.405-2835757.533)
+ivfpq neon nlist=1000 m=8 nprobe=64 rerank=640 scanned_per_query=69704.4 threads=4 recall10=0.979800 | qps | n=23 | 4256.232 (4185.671-4391.657)
+ivfpq neon nlist=1000 m=8 nprobe=64 rerank=640 scanned_per_query=69704.4 threads=4 recall10=0.979800 | gb_per_s | n=23 | 7.134 (7.016-7.361)
+ivfpq neon nlist=1000 m=8 nprobe=64 rerank=640 scanned_per_query=69704.4 threads=4 recall10=0.979800 | ghz_per_thread | n=23 | 2.988 (2.938-3.089)
+ivfpq neon nlist=1000 m=8 nprobe=64 rerank=640 scanned_per_query=69704.4 threads=4 recall10=0.979800 | p_share | n=23 | 1.000 (0.998-1.000)
+ivfpq neon nlist=1000 m=8 nprobe=64 rerank=640 scanned_per_query=69704.4 threads=4 recall10=0.979800 | cycles_per_query | n=23 | 2808278.295 (2804451.845-2815931.183)
+ivfpq neon nlist=1000 m=16 nprobe=64 rerank=640 scanned_per_query=69704.4 threads=1 recall10=0.995000 | qps | n=24 | 711.422 (709.039-712.571)
+ivfpq neon nlist=1000 m=16 nprobe=64 rerank=640 scanned_per_query=69704.4 threads=1 recall10=0.995000 | gb_per_s | n=24 | 1.589 (1.584-1.592)
+ivfpq neon nlist=1000 m=16 nprobe=64 rerank=640 scanned_per_query=69704.4 threads=1 recall10=0.995000 | ghz_per_thread | n=24 | 3.403 (3.393-3.405)
+ivfpq neon nlist=1000 m=16 nprobe=64 rerank=640 scanned_per_query=69704.4 threads=1 recall10=0.995000 | p_share | n=24 | 1.000 (0.999-1.000)
+ivfpq neon nlist=1000 m=16 nprobe=64 rerank=640 scanned_per_query=69704.4 threads=1 recall10=0.995000 | cycles_per_query | n=24 | 4784207.138 (4776884.797-4788492.019)
+ivfpq neon nlist=1000 m=16 nprobe=64 rerank=640 scanned_per_query=69704.4 threads=2 recall10=0.995000 | qps | n=25 | 1350.256 (1329.274-1384.427)
+ivfpq neon nlist=1000 m=16 nprobe=64 rerank=640 scanned_per_query=69704.4 threads=2 recall10=0.995000 | gb_per_s | n=25 | 3.016 (2.969-3.092)
+ivfpq neon nlist=1000 m=16 nprobe=64 rerank=640 scanned_per_query=69704.4 threads=2 recall10=0.995000 | ghz_per_thread | n=25 | 3.232 (3.187-3.319)
+ivfpq neon nlist=1000 m=16 nprobe=64 rerank=640 scanned_per_query=69704.4 threads=2 recall10=0.995000 | p_share | n=25 | 1.000 (0.995-1.000)
+ivfpq neon nlist=1000 m=16 nprobe=64 rerank=640 scanned_per_query=69704.4 threads=2 recall10=0.995000 | cycles_per_query | n=25 | 4795029.198 (4775118.930-4831751.873)
+ivfpq neon nlist=1000 m=16 nprobe=64 rerank=640 scanned_per_query=69704.4 threads=4 recall10=0.995000 | qps | n=20 | 2505.960 (2459.649-2572.696)
+ivfpq neon nlist=1000 m=16 nprobe=64 rerank=640 scanned_per_query=69704.4 threads=4 recall10=0.995000 | gb_per_s | n=20 | 5.598 (5.494-5.747)
+ivfpq neon nlist=1000 m=16 nprobe=64 rerank=640 scanned_per_query=69704.4 threads=4 recall10=0.995000 | ghz_per_thread | n=20 | 2.986 (2.931-3.070)
+ivfpq neon nlist=1000 m=16 nprobe=64 rerank=640 scanned_per_query=69704.4 threads=4 recall10=0.995000 | p_share | n=20 | 1.000 (0.995-1.000)
+ivfpq neon nlist=1000 m=16 nprobe=64 rerank=640 scanned_per_query=69704.4 threads=4 recall10=0.995000 | cycles_per_query | n=20 | 4765991.532 (4760819.020-4774972.354)
