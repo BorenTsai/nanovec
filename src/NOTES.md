@@ -250,3 +250,37 @@
 - **`Hnsw::search_rows` takes `budget`** (V-21). Every other caller (`search_with`, `insert`, V-16's `hnsw_search`) passes `usize::MAX`, so their walks are unchanged; one test in `hnsw.rs` checks this.
   - The only addition to the loop is one compare per expansion.
   - **Checked** (`results/V-21/equivalence_10000.txt`): `hnsw sift 10000 1000` matches `results/V-09/table_10000.txt` on 25/25 labels, and `sq` matches V-16's smoke on 13/13. Labels and recall are compared, not ids.
+
+## Partitioned indexes (V-23)
+- **`src/bin/partitioned.rs`**, run as `partitioned sift <n> <nq>`. k = 10; a same-process flat control (`control vectorized neon batch=1024`) comes first.
+- **Partitions are ranges of V-21's `ts`** (`ts_column(n, 31)`, a seeded permutation), so they are seeded, exactly sized and uncorrelated with the vectors. Row i is in partition j when bounds[j] ≤ ts[i] < bounds[j + 1].
+  - **categories:** 16 equal ranges (`equal_bounds`, V-20's `window` boundaries). Partition 0 is V-21's uncorrelated `ts < m` at s = 6.25%.
+  - **tenants:** V-20's 10,000 values with Zipf (exponent 1) sizes. The bounds are round(n·H_r / H_P), so tenant r has n / ((r + 1)·H_P) ± 1 rows: the largest ≈ n / 9.79, the smallest ≈ n / 97,876 (1 row at 100K, 10 at 1M). Empty ranges are dropped, which happens only below 100K.
+  - V-21's correlated categories (k-means clusters, 1,701–11,613 rows at 100K) are not used: the ticket asks for equal sizes, and partitions that follow the vectors would let an unfiltered query skip partitions, which is IVF.
+  - **Partitions follow ts, not the vectors** (architect, 2026-12-09). The correlated case, where a partition is a compact cluster (e.g. a product category), is not measured. Its effect on per-partition graphs is **NOT VERIFIED**.
+- **Partitioned design** (`Scheme`). Each partition copies its rows, in ascending id order, into one block with an id map. The block is the flat index and also the rows of the partition's own HNSW (M 32, efC 200, seed 7 + partition).
+  - A flat block is V-21's pre-filter over the contiguous layout, restricted to one partition.
+- **Global design.** V-09's HNSW (M 32, efC 200, seed 7) over the base as loaded, with V-21's two winning strategies:
+  - **in-filter:** `filter::hnsw_in`, capped at n/8 distances (a capped query gives up and counts as a miss).
+  - **pre-filter:** `scan_selvec` over the query's rows in the base as loaded (scattered), with the identity id map. As in V-21, finding the rows is not timed.
+  - Post-filter and IVF are left out: V-21's untimed 100K run has in-filter at or below post-filter for uncorrelated filters, and the ticket names these two.
+  - The global filter is `Scheme::keep`: the row's partition id (a u32 column) and a modulo, where V-21 used a `Vec<bool>`.
+- **Query mixes** (`mixes`). Query i searches the k partitions from first[i] (mod P). Partitions are random, so k consecutive ones are any k.
+  - **categories:** k = 1, 2, 4, 8, 16 with first = i mod 16 (first = 0 when k = 16).
+  - **tenants:** one tenant per query from each size decade of at least K rows (10–99, 100–999, …), the decade's tenants in turn; then all P tenants, the unfiltered query. Tenants under K rows are searched only by the all-tenant query.
+  - Ground truth is the exact top-10 among the query's rows (`topk_among`); recall is V-21's.
+- **Partitioned search and merge** (`Scheme::search`). One heap by (distance, global id) collects every partition's candidates, so ties break as in `topk_among`.
+  - A partition with fewer than `graph_min` rows is scanned, one kernel call per row as in `scan_selvec`.
+  - Otherwise its graph runs at ef, and its ≤ k results are re-scored from the block (k distances on rows just visited) and pushed into the heap: the top-k merge. This runs for a single partition too.
+  - **`part index=flat`** scans every partition. **`part index=hnsw ef=X`** uses the graph of each partition with more than ef rows and scans the rest: a beam of ef holds a smaller partition whole, so its graph would compute every distance plus the walk. Only tenants are affected; categories have 6,250 rows at 100K.
+- **Sweeps.** global-in and part-hnsw run ef = 10, 20, … (part-hnsw up to the largest partition). Each stops at recall ≥ 0.99 or at V-21's dominance limit: min(n, 8m) streamed-row equivalents, where a graph distance counts 8 (`GRAPH_ROW`). Pre and flat are exact, one cell each.
+- **Labels** keep V-21's fields, so `scripts/v21-cheapest.py` picks the cheapest cell per strategy and recall target:
+  - `touched_per_query`, `attempts_per_query` (always 1 here) and `gave_up_per_query`;
+  - added after them: `partitions_per_query`, `graph_dists_per_query`, and `rows_per_query` (flat or pre-filter rows plus re-scored results).
+  - touched = graph distances + rows, so cycles per query = `cycles_per_touched` × touched.
+- **Build, insert and memory.**
+  - Both designs build their graphs on the rows with id < cut = n − n/100 (`once`: `build_s`, `build_cycles`). The partitioned build includes copying the rows.
+  - Then the last 1% of ids are inserted one at a time, timed (`time_inserts`: `cycles_per_insert`). Graphs insert in position order, so each final graph is `Hnsw::build`'s (a test compares ids, hops and distances). Total build = `build_cycles` + count × `cycles_per_insert`.
+  - The inserted ids fall on partitions by size, so the tenant price mixes graph sizes: 47% of rows (and of inserts) sit in tenants under 100 rows at 100K (1 − H_102 / H_10000). A flat block's insert would be an append (V-15 prices it). Here every tenant has a graph, so the tenant insert price is an **upper bound**: tenants of ≤ ef rows are scanned flat at search time anyway.
+  - `adjacency_bytes` is Σ `Hnsw::bytes` (allocated capacity, as V-09); `row_bytes` is the rows copied, equal to the base, which the partitioned design replaces. One scheme is alive at a time beside the global graph. Peak RSS comes from `/usr/bin/time -l`.
+- **Shared with V-21.** `bench::doubling`, `bench::query_index`, `filter::hnsw_in` (now taking k) and `filter::GRAPH_ROW` moved out of `filtered.rs` for this second user, unchanged otherwise. The thread-local visited array, sized by the global graph, is reused by every partition graph; stamps keep counting across graphs.
