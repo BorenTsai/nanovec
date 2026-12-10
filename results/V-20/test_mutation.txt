@@ -1,11 +1,10 @@
-# Mutation check: scan_selvec keyed by position (p) instead of original id (ids[p]); the filter tests must fail.
- src/filter.rs | 2 +-
- 1 file changed, 1 insertion(+), 1 deletion(-)
+# Mutation check: scan_selvec keyed by position (p) instead of original id (ids[p]); the scan test must fail. Source restored after.
+# mutated line in scan_selvec: push_topk(&mut heap, k, Cand(f(q, base.row(p)), p as u32, ()));  (was ids[p])
 test filter::tests::predicates_match_a_plain_filter ... ok
 test filter::tests::every_filtered_scan_equals_brute_force_over_the_matching_rows ... FAILED
-test filter::tests::windows_split_u32_into_equal_ranges ... ok
-thread 'filter::tests::every_filtered_scan_equals_brute_force_over_the_matching_rows' (81703117) panicked at src/filter.rs:187:25:
+test filter::tests::ts_is_a_permutation_and_windows_split_it_exactly ... ok
+thread 'filter::tests::every_filtered_scan_equals_brute_force_over_the_matching_rows' (89772808) panicked at src/filter.rs:215:25:
 assertion `left == right` failed: dim=1 of=2 j=0 contiguous=true
-  left: [12, 39, 76, 78, 119, 239, 317, 354, 362, 710]
- right: [92, 143, 420, 1226, 1232, 1397, 1594, 1931, 1999, 2037]
-test result: FAILED. 2 passed; 1 failed; 0 ignored; 0 measured; 38 filtered out; finished in 0.01s
+  left: [59, 286, 334, 555, 706, 943, 1013, 1023, 1086, 1130]
+ right: [97, 143, 420, 866, 1226, 1232, 1376, 1397, 1713, 1931]
+test result: FAILED. 2 passed; 1 failed; 0 ignored; 0 measured; 38 filtered out; finished in 0.02s

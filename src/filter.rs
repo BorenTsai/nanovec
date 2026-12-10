@@ -1,14 +1,18 @@
 //! V-20: filter primitives: a predicate over one attribute column into a selection vector or a bitmap, and exact
 //! top-k scans of only the matching rows through either. Notes: src/NOTES.md.
-use crate::data::{splitmix64, Vecs};
+use crate::data::{sample_ids, splitmix64, Vecs};
 use crate::exec::volcano::{push_topk, Cand};
 use crate::kernels::Kernel;
 use std::collections::BinaryHeap;
+use std::hint::black_box;
 
-/// `n` seeded timestamps, uniform over u32.
+/// Seeded timestamps, a permutation of 0..n: row `sample_ids(n, n, seed)[t]` gets t, so `ts < m` matches m rows.
 pub fn ts_column(n: usize, seed: u64) -> Vec<u32> {
-    let mut x = seed;
-    (0..n).map(|_| (splitmix64(&mut x) >> 32) as u32).collect()
+    let mut ts = vec![0u32; n];
+    for (t, i) in sample_ids(n, n, seed).into_iter().enumerate() {
+        ts[i] = t as u32;
+    }
+    ts
 }
 
 /// `n` seeded categories, uniform over 0..16.
@@ -17,10 +21,10 @@ pub fn category_column(n: usize, seed: u64) -> Vec<u8> {
     (0..n).map(|_| (splitmix64(&mut x) >> 60) as u8).collect()
 }
 
-/// Predicate "`ts` is in the `j`-th of `of` equal ranges of u32" as one wrapping compare; j = 0 is `ts < 2^32 / of`.
-pub fn window(j: usize, of: usize) -> impl Fn(u32) -> bool + Copy {
-    assert!(of >= 2 && j < of, "need of >= 2 and j < of");
-    let lo = |i: usize| ((i as u64) << 32).div_ceil(of as u64);
+/// Predicate "`ts` is in the `j`-th of `of` equal ranges of 0..n" as one wrapping compare; j = 0 is `ts < ⌈n / of⌉`.
+pub fn window(j: usize, of: usize, n: usize) -> impl Fn(u32) -> bool + Copy {
+    assert!(j < of, "need j < of");
+    let lo = |i: usize| (i * n).div_ceil(of);
     let (start, width) = (lo(j) as u32, (lo(j + 1) - lo(j)) as u32);
     move |t: u32| t.wrapping_sub(start) < width
 }
@@ -73,12 +77,13 @@ pub fn bitmap_branchless<T: Copy>(col: &[T], keep: impl Fn(T) -> bool, bits: &mu
     }
 }
 
-/// `base` copied in `key` order (ties keep id order) with each position's original id, as IVF-Flat copies lists.
-pub fn cluster_by(base: &Vecs<f32>, key: &[u32]) -> (Vecs<f32>, Vec<u32>) {
+/// `base` copied in `key` order (ties keep id order), as IVF-Flat copies lists; returns rows, ids and keys in that order.
+pub fn cluster_by(base: &Vecs<f32>, key: &[u32]) -> (Vecs<f32>, Vec<u32>, Vec<u32>) {
     let mut ids: Vec<u32> = (0..base.n() as u32).collect();
     ids.sort_by_key(|&i| key[i as usize]);
     let data = ids.iter().flat_map(|&i| base.row(i as usize)).copied().collect();
-    (Vecs { dim: base.dim, data }, ids)
+    let sorted = ids.iter().map(|&i| key[i as usize]).collect();
+    (Vecs { dim: base.dim, data }, ids, sorted)
 }
 
 /// Exact top-k ids among the rows at positions `sel` of `base`, by (distance, id); `ids` maps a position to its id.
@@ -86,6 +91,21 @@ pub fn scan_selvec(base: &Vecs<f32>, ids: &[u32], sel: &[u32], q: &[f32], f: Ker
     let mut heap = BinaryHeap::with_capacity(k + 1);
     for &p in sel {
         let p = p as usize;
+        push_topk(&mut heap, k, Cand(f(q, base.row(p)), ids[p], ()));
+    }
+    heap.into_sorted_vec().into_iter().map(|c| c.1).collect()
+}
+
+/// Control for `scan_bitmap`: `scan_selvec` that also loads the first value of every row skipped before a match,
+/// as a mispredicted bit test's wrong path may.
+pub fn scan_selvec_touching(base: &Vecs<f32>, ids: &[u32], sel: &[u32], q: &[f32], f: Kernel, k: usize) -> Vec<u32> {
+    let (mut heap, mut next) = (BinaryHeap::with_capacity(k + 1), 0);
+    for &p in sel {
+        let p = p as usize;
+        for s in next..p {
+            black_box(base.data[s * base.dim]);
+        }
+        next = p + 1;
         push_topk(&mut heap, k, Cand(f(q, base.row(p)), ids[p], ()));
     }
     heap.into_sorted_vec().into_iter().map(|c| c.1).collect()
@@ -108,21 +128,29 @@ mod tests {
     use crate::data::{synthetic, topk_among};
     use crate::kernels::l2sq_neon;
 
-    /// The window holding `t`, by plain arithmetic: floor(t · of / 2^32).
-    fn window_of(t: u32, of: usize) -> usize {
-        ((t as u64 * of as u64) >> 32) as usize
+    /// The window holding `t`, by plain arithmetic: ⌊t · of / n⌋.
+    fn window_of(t: u32, of: usize, n: usize) -> usize {
+        t as usize * of / n
     }
 
     #[test]
-    fn windows_split_u32_into_equal_ranges() {
-        let mut x = 5;
-        for of in [2, 3, 10, 100, 1000] {
-            // Each window's first value and the one before it, the ends of u32, and random values.
-            let edges = (1..of).map(|j| ((j as u64) << 32).div_ceil(of as u64) as u32).flat_map(|b| [b - 1, b]);
-            let random: Vec<u32> = (0..500).map(|_| (splitmix64(&mut x) >> 32) as u32).collect();
-            for t in edges.chain([0, 1, u32::MAX - 1, u32::MAX]).chain(random) {
-                let hits: Vec<usize> = (0..of).filter(|&j| window(j, of)(t)).collect();
-                assert_eq!(hits, vec![window_of(t, of)], "t={t} of={of}");
+    fn ts_is_a_permutation_and_windows_split_it_exactly() {
+        for n in [1037, 3000] {
+            let ts = ts_column(n, 5);
+            let mut sorted = ts.clone();
+            sorted.sort_unstable();
+            assert!(sorted.iter().enumerate().all(|(i, &t)| t as usize == i), "a permutation of 0..n");
+            assert_ne!(ts, sorted, "shuffled");
+            for of in [1, 2, 3, 10, 100, 1000] {
+                let mut size = vec![0usize; of];
+                for &t in &ts {
+                    let hits: Vec<usize> = (0..of).filter(|&j| window(j, of, n)(t)).collect();
+                    assert_eq!(hits, vec![window_of(t, of, n)], "t={t} of={of} n={n}");
+                    size[hits[0]] += 1;
+                }
+                // Equal ranges: n / of rows each when of divides n, else n / of or one more.
+                let exact = n % of == 0;
+                assert!(size.iter().all(|&s| s == n / of || (!exact && s == n / of + 1)), "of={of} n={n}");
             }
         }
     }
@@ -154,7 +182,7 @@ mod tests {
         let ts = ts_column(n, 1);
         for of in [2, 10, 100] {
             for j in [0, of / 2, of - 1] {
-                check(&ts, window(j, of));
+                check(&ts, window(j, of, n));
             }
         }
     }
@@ -167,24 +195,25 @@ mod tests {
         // d = 1: ~23 rows per value, so the k-th distance is almost always tied; d = 16: the usual case.
         for dim in [1, 16] {
             let base = synthetic(n, dim, 3);
-            let (cb, cids) = cluster_by(&base, &ts);
-            let cts: Vec<u32> = cids.iter().map(|&i| ts[i as usize]).collect();
+            let (cb, cids, cts) = cluster_by(&base, &ts);
+            assert!(cids.iter().zip(&cts).all(|(&i, &t)| ts[i as usize] == t) && cts.is_sorted());
             assert!(cids.windows(2).all(|w| (ts[w[0] as usize], w[0]) < (ts[w[1] as usize], w[1])));
             assert!((0..n).all(|p| cb.row(p) == base.row(cids[p] as usize)));
             for of in [2, 10, 100, 1000] {
                 for j in [0, of / 3, of - 1] {
                     let q = synthetic(1, dim, 7 + j as u64).data;
-                    let matching: Vec<u32> = (0..n as u32).filter(|&i| window_of(ts[i as usize], of) == j).collect();
+                    let matching: Vec<u32> = (0..n as u32).filter(|&i| window_of(ts[i as usize], of, n) == j).collect();
                     let want = topk_among(&base, &matching, &q, k);
                     for (contiguous, b, ids, col) in [(true, &cb, &cids, &cts), (false, &base, &id0, &ts)] {
                         let (mut sel, mut bits) = (vec![0u32; n], vec![0u64; n.div_ceil(64)]);
-                        let m = select_branchless(col, window(j, of), &mut sel);
-                        bitmap_branchless(col, window(j, of), &mut bits);
+                        let m = select_branchless(col, window(j, of, n), &mut sel);
+                        bitmap_branchless(col, window(j, of, n), &mut bits);
                         if contiguous {
                             assert!(sel[..m].windows(2).all(|w| w[1] == w[0] + 1), "a window is one block");
                         }
                         let at = format!("dim={dim} of={of} j={j} contiguous={contiguous}");
                         assert_eq!(scan_selvec(b, ids, &sel[..m], &q, l2sq_neon, k), want, "{at}");
+                        assert_eq!(scan_selvec_touching(b, ids, &sel[..m], &q, l2sq_neon, k), want, "{at}");
                         assert_eq!(scan_bitmap(b, ids, &bits, &q, l2sq_neon, k), want, "{at}");
                     }
                 }

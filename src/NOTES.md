@@ -159,8 +159,14 @@
 - **`ivf … edge`** (V-11): the same controls, then nlist 8√n and 16√n with nprobe 1…512 (capped at nlist). At n ≥ 1M only 8√n runs (architect, 2026-12-03): 16√n's k-means (~35–47 min, NOT VERIFIED) waits until 8√n clearly beats 4√n at recall ≥ 0.95. **`hnsw … edge`** adds ef 1280 to the sweep. Default grids and output are unchanged.
 
 ## filter.rs (V-20)
-- **Attributes.** One seeded value per base row: `ts_column` (u32, uniform) and `category_column` (u8, 16 values, uniform). There is no `tenant` column: no V-20 cell needs one, and a u32 equality test prices like `ts`'s compare.
-- **Selectivity.** `window(j, of)` is the predicate "ts is in the j-th of `of` equal ranges of u32", written as one wrapping compare (`ts − start < width`). Window 0 is the ticket's `ts < t`. `of` = 2, 10, 100, 1000 gives 50 / 10 / 1 / 0.1%. A test checks that every value falls in exactly one window, the one plain arithmetic gives (⌊t·of / 2³²⌋). `category == 3` is one 6.25% predicate on a 1-byte column.
+- **Attributes.** One seeded value per base row.
+  - `ts_column` is a permutation of 0..n: row `data::sample_ids(n, n, seed)[t]` gets t, the same generator V-21 uses. So `ts < m` matches exactly m rows.
+  - `category_column` is u8 with 16 values, uniform.
+  - There is no `tenant` column: no V-20 cell needs one, and a u32 equality test prices like `ts`'s compare.
+- **Selectivity.** `window(j, of, n)` is "ts is in the j-th of `of` equal ranges of 0..n", written as one wrapping compare (`ts − start < width`, start = ⌈j·n / of⌉).
+  - Window 0 is the ticket's `ts < t`, with t = ⌈n / of⌉. `of` = 2, 10, 100, 1000 gives 50 / 10 / 1 / 0.1%.
+  - When `of` divides n, every window matches exactly n / of rows. A test checks every ts value against ⌊t·of / n⌋, and checks the window sizes.
+  - `category == 3` is one ~6.25% predicate on a 1-byte column. Predicate lines print the exact `matches`.
 - **Predicates** (cell 1), each writing into a caller's buffer:
   - `select_branchy`: `if keep { out[m] = i; m += 1 }`.
   - `select_branchless`: always writes `out[m] = i`, then `m += keep as usize`.
@@ -173,12 +179,21 @@
     - `bitmap_branchless` is auto-vectorized at 16 rows per iteration (`cmeq.16b` for u8, `sub.4s` + `cmhi.4s` for u32, then per-lane `ushl` and `orr`), and its branches test only counters and chunk lengths. So branchless bitmap vs branchless selection vector also differ in SIMD: the selection vector loop is scalar.
   - The columns fit in the 16 MiB L2 (ts: 0.4 MB at 100K, 4 MB at 1M) and are re-read every pass, so these prices are expected to be compute-side, not DRAM (NOT VERIFIED: no cache counters).
 - **Layouts.**
-  - **contiguous:** `cluster_by` copies the base in ts order (ties in id order) with an id map, as IVF-Flat copies its lists. A window is then one block of positions.
+  - **contiguous:** `cluster_by` copies the base in key order (ties in id order), as IVF-Flat copies its lists. It returns the rows, the id map and the reordered key. A window is then one block of positions.
   - **scattered:** the base as loaded, with the identity id map. A window's rows are uniform random ids, visited in ascending order, because a predicate's selection vector is sorted. V-14's `random` visited a shuffled order instead.
   - Both layouts read `ids[p]` for every scored row (4 B per row), as IVF-Flat does.
 - **Scans** (cells 2–3): exact top-k by (distance, original id) through `push_topk`, so ties break as in `data::topk_among`. Each matching row is one kernel call (no 1024-row distance column; V-14 measured batching at 1.01–1.08×).
   - `scan_selvec` scores the positions in a selection vector.
   - `scan_bitmap` streams positions 0..n, tests one bit per row and scores only set rows. That is n bit tests per query whatever the selectivity, as the ticket specifies; it does not skip zero words.
-- **A timed pass is `of` queries, one per window.** Every row matches exactly once per pass, so a pass reads the whole base, like V-14's cells. Repeating one window would keep 0.1–1% of the rows in cache (51 KB–5 MB at 1M) and price L2 hits, not DRAM. The selection vectors and bitmaps of all windows are built before timing; the bitmaps take of·n/8 bytes (125 MB at 1M and 0.1%).
-- **Units.** Predicate lines are per evaluated row (one column value). Scan lines are per matching row, n per pass. Per query = `cycles_per_row` × `matches_per_query` (= n / of, exact because the windows split the rows). `gb_per_s` on scan lines is matching-row bytes (4d) per second.
-- **One query** for all cells, as in V-14: which rows a pass scores does not depend on it, only the few heap pushes do. The kernel goes through `black_box`, so the scans call it through a pointer as V-14 and IVF do.
+  - **`scan_selvec_touching`**, a control run on the scattered layout at 50% and 10% only, is `scan_selvec` plus a load (through `black_box`) of the first value of every row skipped before each match.
+    - It tests the reviewer's hypothesis (NOT VERIFIED): at 50% the bitmap scan's bit test mispredicts about half the time, and the wrong path's loads touch the skipped rows, which helps the prefetcher.
+    - If touching closes the gap to the bitmap scan, that supports the hypothesis.
+  - **The kernel is called through a pointer**, as in IVF-Flat's search (V-16's asm summary). Each of the three scans, and V-14's `contiguous`, `random` and `dependent`, calls it with `blr` and has no kernel instruction inlined (second part of `results/V-20/asm_summary.txt`; `access.rs` is unchanged since V-14). The binary passes the kernel through `black_box`.
+- **A timed pass is `of` queries, one per window, in a seeded order** (`sample_ids(of, of, 23)`).
+  - Every row matches exactly once per pass, so a pass reads the whole base, like V-14's cells. Repeating one window would keep 0.1–1% of the rows in cache (51 KB–5 MB at 1M) and price L2 hits, not DRAM.
+  - **The order is shuffled** so that in the contiguous layout, consecutive queries start at unrelated blocks. In window order, a pass would be one unbroken sweep, hiding each query's start-up cost.
+  - The selection vectors and bitmaps of all windows are built before timing. The bitmaps take of·n/8 bytes (125 MB at 1M and 0.1%).
+- **Per-query costs besides the rows.** Each query allocates its heap and its result. It also pushes about k(1 + H_m − H_k) candidates into the heap when distances arrive in random order: ~33 of the m = 100 rows at 100K and 0.1%, and ~56 of 1,000 at 1M. So at 0.1% the heap is a contributor (how much is NOT VERIFIED).
+- **Units.** Predicate lines are per evaluated row (one column value). Scan lines are per matching row, n per pass. Per query = `cycles_per_row` × `matches_per_query` (= n / of).
+- **One query** for all cells, as in V-14: which rows a pass scores does not depend on it, only the heap pushes do.
+- **`bench::row_cell`** (`label`, rows per pass, pass) is V-14's cell loop moved from `bin/access.rs`; `filter` is its second user. `access`'s output keeps its labels and field names (`results/V-20/access_format_diff.txt`).

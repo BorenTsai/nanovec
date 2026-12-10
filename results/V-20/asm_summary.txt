@@ -2,3 +2,10 @@ select_branchy     instances=2  instrs=84   cond_branches(b.cc/cbz/cbnz/tbz/tbnz
 select_branchless  instances=2  instrs=80   cond_branches(b.cc/cbz/cbnz/tbz/tbnz)=8   cond_selects(csel/cset/cinc)=2
 bitmap_branchy     instances=2  instrs=126  cond_branches(b.cc/cbz/cbnz/tbz/tbnz)=12  cond_selects(csel/cset/cinc)=2
 bitmap_branchless  instances=2  instrs=454  cond_branches(b.cc/cbz/cbnz/tbz/tbnz)=26  cond_selects(csel/cset/cinc)=8
+# kernel calls: indirect (blr), direct to a kernel, and kernel ops inlined (fmla/fsub.4s), in V-20's scans and V-14's patterns
+<__ZN7nanovec6access10contiguous17h36562188a14d6040E>:       instrs=268  blr=1 direct_kernel_calls=0 inlined_kernel_ops=0
+<__ZN7nanovec6access6random17hc5c498a82b8113eaE>:            instrs=269  blr=1 direct_kernel_calls=0 inlined_kernel_ops=0
+<__ZN7nanovec6access9dependent17hd2633a0a6fac27fcE>:         instrs=93   blr=2 direct_kernel_calls=0 inlined_kernel_ops=0
+<__ZN7nanovec6filter11scan_bitmap17h4934fb7e6cbca491E>:      instrs=251  blr=1 direct_kernel_calls=0 inlined_kernel_ops=0
+<__ZN7nanovec6filter11scan_selvec17h1e20a62d218ebf5eE>:      instrs=233  blr=1 direct_kernel_calls=0 inlined_kernel_ops=0
+<__ZN7nanovec6filter20scan_selvec_touching17hc7db1f1bc85f31f0E>: instrs=255  blr=1 direct_kernel_calls=0 inlined_kernel_ops=0
