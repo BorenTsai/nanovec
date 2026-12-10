@@ -1,0 +1,28 @@
+$ python3 -I -c '<script below>' results/V-10/excl-sustained-{flat,ivf,ivfpq,hnsw}-r1_run1.txt   # per-cell, per-minute QPS and min p_share of the 5 s windows
+# import sys,statistics as s,collections as c
+# for p in sys.argv[1:]:
+#   r=c.defaultdict(list)
+#   for l in open(p):
+#     if l.startswith("t="):
+#       f=dict(t.split("=") for t in l.split()); r[(f["kernel"],int((float(f["t"])-0.01)//60))].append((float(f["qps"]),float(f["p_share"]),float(f["t"])))
+#   print("==",p)
+#   for (k,m),v in sorted(r.items()): q=[x[0] for x in v]; ps=[x[1] for x in v]; print(f"{k} minute={m} windows={len(v)} t_last={v[-1][2]} qps median={s.median(q):.1f} (min {min(q):.1f} max {max(q):.1f}) p_share min={min(ps):.3f}")
+== results/V-10/excl-sustained-flat-r1_run1.txt
+flat/vectorized/neon/batch:1024/threads:4/recall10:1.000000 minute=0 windows=11 t_last=55.2 qps median=198.7 (min 152.9 max 222.0) p_share min=0.988
+flat/vectorized/neon/batch:1024/threads:4/recall10:1.000000 minute=1 windows=12 t_last=115.3 qps median=180.6 (min 158.0 max 193.8) p_share min=0.958
+flat/vectorized/neon/batch:1024/threads:4/recall10:1.000000 minute=2 windows=1 t_last=120.3 qps median=187.2 (min 187.2 max 187.2) p_share min=0.997
+== results/V-10/excl-sustained-ivf-r1_run1.txt
+ivf/neon/nlist:4000/nprobe:128/scanned_per_query:35630.4/threads:4/recall10:0.992000 minute=0 windows=12 t_last=60.0 qps median=3094.9 (min 3036.2 max 3099.1) p_share min=0.991
+ivf/neon/nlist:4000/nprobe:128/scanned_per_query:35630.4/threads:4/recall10:0.992000 minute=1 windows=12 t_last=120.0 qps median=3092.3 (min 3067.4 max 3098.2) p_share min=0.988
+ivf/neon/nlist:4000/nprobe:64/scanned_per_query:18314.4/threads:4/recall10:0.968700 minute=0 windows=12 t_last=60.0 qps median=5999.1 (min 5856.2 max 6016.4) p_share min=0.989
+ivf/neon/nlist:4000/nprobe:64/scanned_per_query:18314.4/threads:4/recall10:0.968700 minute=1 windows=12 t_last=120.0 qps median=5950.8 (min 5641.8 max 6004.9) p_share min=0.981
+== results/V-10/excl-sustained-ivfpq-r1_run1.txt
+ivfpq/neon/nlist:1000/m:16/nprobe:64/rerank:640/scanned_per_query:69704.4/threads:4/recall10:0.995000 minute=0 windows=12 t_last=60.0 qps median=2396.0 (min 2318.8 max 2652.7) p_share min=0.993
+ivfpq/neon/nlist:1000/m:16/nprobe:64/rerank:640/scanned_per_query:69704.4/threads:4/recall10:0.995000 minute=1 windows=12 t_last=120.0 qps median=2208.4 (min 2138.8 max 2292.9) p_share min=0.967
+ivfpq/neon/nlist:1000/m:8/nprobe:64/rerank:640/scanned_per_query:69704.4/threads:4/recall10:0.979800 minute=0 windows=12 t_last=60.0 qps median=3983.9 (min 3872.2 max 4494.5) p_share min=0.994
+ivfpq/neon/nlist:1000/m:8/nprobe:64/rerank:640/scanned_per_query:69704.4/threads:4/recall10:0.979800 minute=1 windows=12 t_last=120.0 qps median=3684.1 (min 3640.3 max 3856.5) p_share min=0.995
+== results/V-10/excl-sustained-hnsw-r1_run1.txt
+hnsw/neon/m:32/ef:40/prefetch:1/hops_per_query:49.1/dists_per_query:1689.5/threads:4/recall10:0.974600 minute=0 windows=12 t_last=60.0 qps median=30375.9 (min 29662.9 max 30481.8) p_share min=0.988
+hnsw/neon/m:32/ef:40/prefetch:1/hops_per_query:49.1/dists_per_query:1689.5/threads:4/recall10:0.974600 minute=1 windows=12 t_last=120.0 qps median=30305.6 (min 29982.5 max 30463.1) p_share min=0.993
+hnsw/neon/m:32/ef:80/prefetch:1/hops_per_query:88.7/dists_per_query:2772.4/threads:4/recall10:0.992900 minute=0 windows=12 t_last=60.0 qps median=17369.9 (min 16975.5 max 17429.9) p_share min=0.987
+hnsw/neon/m:32/ef:80/prefetch:1/hops_per_query:88.7/dists_per_query:2772.4/threads:4/recall10:0.992900 minute=1 windows=12 t_last=120.0 qps median=17216.0 (min 17062.7 max 17331.4) p_share min=0.994

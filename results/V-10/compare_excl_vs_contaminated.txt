@@ -1,0 +1,69 @@
+$ python3 -I -c '<script below>'   # per-cell medians, contaminated (table_1000000_*) -> exclusive (table_excl_1000000_*); delta = exclusive/contaminated - 1
+# import sys,re,statistics as s
+# def rd(p): return {tuple(l.split(" | ")[:2]):float(l.split(" | ")[3].split()[0]) for l in open(p) if " | " in l}
+# def sh(k): return re.sub(r" ?(neon|vectorized|batch=\S+|nlist=\S+|rerank=\S+|scanned_per_query=\S+|hops_per_query=\S+|dists_per_query=\S+|recall10=\S+)","",k)
+# D=[]
+# for ix in ["flat","ivf","ivfpq","hnsw"]:
+#   for x in ["","_t1"]:
+#     c,e=rd(f"results/V-10/table_1000000_{ix}{x}.txt"),rd(f"results/V-10/table_excl_1000000_{ix}{x}.txt")
+#     for k in dict.fromkeys(k for k,m in c):
+#       r=[f"{m} {c[k,m]:.4g} -> {e[k,m]:.4g} ({100*(e[k,m]/c[k,m]-1):+.1f}%)" for m in ["qps","cycles_per_query","p_share"] if (k,m) in c]
+#       print(("T1 filtered | " if x else "unfiltered | ")+sh(k)+" | "+" | ".join(r))
+#       t=re.search(r"threads=(\d)",k)[1]; D+=[(m,ix,x,t,abs(100*(e[k,m]/c[k,m]-1))) for m in ["qps","cycles_per_query"]]
+# G=[("T=1 p_share>=0.99, all indexes",lambda i,x,t:x=="_t1"),("T=2,4 unfiltered, ivf/ivfpq/hnsw",lambda i,x,t:x=="" and t in "24" and i!="flat"),("T=8 unfiltered, ivf/ivfpq/hnsw",lambda i,x,t:x=="" and t=="8" and i!="flat"),("T=2,4,8 unfiltered, flat",lambda i,x,t:x=="" and t!="1" and i=="flat")]
+# for m in ["qps","cycles_per_query"]:
+#   for lab,f in G:
+#     a=[d for mm,i,x,t,d in D if mm==m and f(i,x,t)]; print(f"summary {m} | {lab}: cells={len(a)} median |delta|={s.median(a):.1f}% max |delta|={max(a):.1f}%")
+unfiltered | flat threads=1 | qps 83.21 -> 90.99 (+9.3%) | cycles_per_query 3.581e+07 -> 3.587e+07 (+0.2%) | p_share 0.999 -> 1 (+0.1%)
+unfiltered | flat threads=2 | qps 87.31 -> 123.2 (+41.1%) | cycles_per_query 4.213e+07 -> 4.713e+07 (+11.9%) | p_share 0.998 -> 1 (+0.2%)
+unfiltered | flat threads=4 | qps 80.44 -> 172.8 (+114.9%) | cycles_per_query 8.783e+07 -> 5.238e+07 (-40.4%) | p_share 0.163 -> 0.996 (+511.0%)
+unfiltered | flat threads=8 | qps 79.98 -> 136.6 (+70.8%) | cycles_per_query 9.747e+07 -> 1.215e+08 (+24.7%) | p_share 0.128 -> 0.497 (+288.3%)
+T1 filtered | flat threads=1 | qps 89.25 -> 90.99 (+2.0%) | cycles_per_query 3.578e+07 -> 3.587e+07 (+0.3%) | p_share 1 -> 1 (+0.0%)
+unfiltered | ivf nprobe=64 threads=1 | qps 3364 -> 3364 (+0.0%) | cycles_per_query 1.008e+06 -> 1.012e+06 (+0.4%) | p_share 1 -> 1 (+0.0%)
+unfiltered | ivf nprobe=64 threads=2 | qps 5123 -> 5218 (+1.8%) | cycles_per_query 1.22e+06 -> 1.216e+06 (-0.3%) | p_share 1 -> 1 (+0.0%)
+unfiltered | ivf nprobe=64 threads=4 | qps 5747 -> 6024 (+4.8%) | cycles_per_query 1.806e+06 -> 1.796e+06 (-0.6%) | p_share 0.943 -> 1 (+6.0%)
+unfiltered | ivf nprobe=64 threads=8 | qps 5867 -> 5982 (+2.0%) | cycles_per_query 3.1e+06 -> 3.303e+06 (+6.6%) | p_share 0.571 -> 0.559 (-2.1%)
+unfiltered | ivf nprobe=128 threads=1 | qps 1852 -> 1870 (+1.0%) | cycles_per_query 1.806e+06 -> 1.819e+06 (+0.8%) | p_share 1 -> 1 (+0.0%)
+unfiltered | ivf nprobe=128 threads=2 | qps 2660 -> 2748 (+3.3%) | cycles_per_query 2.29e+06 -> 2.253e+06 (-1.6%) | p_share 1 -> 1 (+0.0%)
+unfiltered | ivf nprobe=128 threads=4 | qps 3084 -> 3097 (+0.4%) | cycles_per_query 3.654e+06 -> 3.589e+06 (-1.8%) | p_share 0.999 -> 1 (+0.1%)
+unfiltered | ivf nprobe=128 threads=8 | qps 3064 -> 3145 (+2.6%) | cycles_per_query 6.289e+06 -> 6.618e+06 (+5.2%) | p_share 0.592 -> 0.575 (-2.9%)
+T1 filtered | ivf nprobe=64 threads=1 | qps 3366 -> 3364 (-0.1%) | cycles_per_query 1.006e+06 -> 1.012e+06 (+0.5%) | p_share 1 -> 1 (+0.0%)
+T1 filtered | ivf nprobe=128 threads=1 | qps 1869 -> 1870 (+0.0%) | cycles_per_query 1.805e+06 -> 1.819e+06 (+0.8%) | p_share 1 -> 1 (+0.0%)
+unfiltered | ivfpq m=8 nprobe=64 threads=1 | qps 1196 -> 1204 (+0.6%) | cycles_per_query 2.836e+06 -> 2.827e+06 (-0.3%) | p_share 1 -> 1 (+0.0%)
+unfiltered | ivfpq m=8 nprobe=64 threads=2 | qps 2322 -> 2266 (-2.4%) | cycles_per_query 2.831e+06 -> 2.822e+06 (-0.3%) | p_share 1 -> 1 (+0.0%)
+unfiltered | ivfpq m=8 nprobe=64 threads=4 | qps 4401 -> 4255 (-3.3%) | cycles_per_query 2.82e+06 -> 2.809e+06 (-0.4%) | p_share 1 -> 1 (+0.0%)
+unfiltered | ivfpq m=8 nprobe=64 threads=8 | qps 5761 -> 5906 (+2.5%) | cycles_per_query 3.438e+06 -> 3.481e+06 (+1.2%) | p_share 0.591 -> 0.561 (-5.1%)
+unfiltered | ivfpq m=16 nprobe=64 threads=1 | qps 711.3 -> 711.4 (+0.0%) | cycles_per_query 4.785e+06 -> 4.784e+06 (-0.0%) | p_share 1 -> 1 (+0.0%)
+unfiltered | ivfpq m=16 nprobe=64 threads=2 | qps 1376 -> 1350 (-1.9%) | cycles_per_query 4.805e+06 -> 4.795e+06 (-0.2%) | p_share 1 -> 1 (+0.0%)
+unfiltered | ivfpq m=16 nprobe=64 threads=4 | qps 2569 -> 2500 (-2.7%) | cycles_per_query 4.776e+06 -> 4.766e+06 (-0.2%) | p_share 0.999 -> 1 (+0.1%)
+unfiltered | ivfpq m=16 nprobe=64 threads=8 | qps 3337 -> 3383 (+1.4%) | cycles_per_query 5.946e+06 -> 5.997e+06 (+0.9%) | p_share 0.591 -> 0.567 (-4.1%)
+T1 filtered | ivfpq m=8 nprobe=64 threads=1 | qps 1198 -> 1204 (+0.5%) | cycles_per_query 2.831e+06 -> 2.827e+06 (-0.1%) | p_share 1 -> 1 (+0.0%)
+T1 filtered | ivfpq m=16 nprobe=64 threads=1 | qps 711.6 -> 711.4 (-0.0%) | cycles_per_query 4.783e+06 -> 4.784e+06 (+0.0%) | p_share 1 -> 1 (+0.0%)
+unfiltered | hnsw m=32 ef=40 prefetch=0 threads=1 | qps 6132 -> 6180 (+0.8%) | cycles_per_query 5.539e+05 -> 5.508e+05 (-0.6%) | p_share 1 -> 1 (+0.0%)
+unfiltered | hnsw m=32 ef=40 prefetch=0 threads=2 | qps 1.132e+04 -> 1.136e+04 (+0.4%) | cycles_per_query 5.866e+05 -> 5.84e+05 (-0.4%) | p_share 1 -> 1 (+0.0%)
+unfiltered | hnsw m=32 ef=40 prefetch=0 threads=4 | qps 1.996e+04 -> 2.019e+04 (+1.1%) | cycles_per_query 6.413e+05 -> 6.334e+05 (-1.2%) | p_share 1 -> 1 (+0.0%)
+unfiltered | hnsw m=32 ef=40 prefetch=0 threads=8 | qps 2.467e+04 -> 2.6e+04 (+5.4%) | cycles_per_query 8.182e+05 -> 8.26e+05 (+0.9%) | p_share 0.628 -> 0.595 (-5.3%)
+unfiltered | hnsw m=32 ef=40 prefetch=1 threads=1 | qps 1.286e+04 -> 1.329e+04 (+3.3%) | cycles_per_query 2.649e+05 -> 2.563e+05 (-3.2%) | p_share 1 -> 1 (+0.0%)
+unfiltered | hnsw m=32 ef=40 prefetch=1 threads=2 | qps 2.129e+04 -> 2.186e+04 (+2.7%) | cycles_per_query 3.103e+05 -> 3.029e+05 (-2.4%) | p_share 1 -> 1 (+0.0%)
+unfiltered | hnsw m=32 ef=40 prefetch=1 threads=4 | qps 2.979e+04 -> 3.029e+04 (+1.7%) | cycles_per_query 4.291e+05 -> 4.214e+05 (-1.8%) | p_share 0.998 -> 1 (+0.2%)
+unfiltered | hnsw m=32 ef=40 prefetch=1 threads=8 | qps 3.177e+04 -> 3.282e+04 (+3.3%) | cycles_per_query 6.362e+05 -> 6.594e+05 (+3.6%) | p_share 0.626 -> 0.59 (-5.8%)
+unfiltered | hnsw m=32 ef=80 prefetch=0 threads=1 | qps 3535 -> 3567 (+0.9%) | cycles_per_query 9.574e+05 -> 9.529e+05 (-0.5%) | p_share 1 -> 1 (+0.0%)
+unfiltered | hnsw m=32 ef=80 prefetch=0 threads=2 | qps 6498 -> 6553 (+0.9%) | cycles_per_query 1.017e+06 -> 1.012e+06 (-0.5%) | p_share 1 -> 1 (+0.0%)
+unfiltered | hnsw m=32 ef=80 prefetch=0 threads=4 | qps 1.162e+04 -> 1.168e+04 (+0.6%) | cycles_per_query 1.099e+06 -> 1.096e+06 (-0.3%) | p_share 1 -> 1 (+0.0%)
+unfiltered | hnsw m=32 ef=80 prefetch=0 threads=8 | qps 1.438e+04 -> 1.506e+04 (+4.7%) | cycles_per_query 1.421e+06 -> 1.437e+06 (+1.1%) | p_share 0.628 -> 0.591 (-5.9%)
+unfiltered | hnsw m=32 ef=80 prefetch=1 threads=1 | qps 7193 -> 7420 (+3.2%) | cycles_per_query 4.719e+05 -> 4.587e+05 (-2.8%) | p_share 1 -> 1 (+0.0%)
+unfiltered | hnsw m=32 ef=80 prefetch=1 threads=2 | qps 1.212e+04 -> 1.238e+04 (+2.2%) | cycles_per_query 5.461e+05 -> 5.358e+05 (-1.9%) | p_share 1 -> 1 (+0.0%)
+unfiltered | hnsw m=32 ef=80 prefetch=1 threads=4 | qps 1.729e+04 -> 1.708e+04 (-1.2%) | cycles_per_query 7.401e+05 -> 7.45e+05 (+0.7%) | p_share 1 -> 1 (+0.0%)
+unfiltered | hnsw m=32 ef=80 prefetch=1 threads=8 | qps 1.8e+04 -> 1.828e+04 (+1.6%) | cycles_per_query 1.127e+06 -> 1.154e+06 (+2.4%) | p_share 0.629 -> 0.6 (-4.6%)
+T1 filtered | hnsw m=32 ef=40 prefetch=0 threads=1 | qps 6132 -> 6184 (+0.8%) | cycles_per_query 5.539e+05 -> 5.501e+05 (-0.7%) | p_share 1 -> 1 (+0.0%)
+T1 filtered | hnsw m=32 ef=40 prefetch=1 threads=1 | qps 1.286e+04 -> 1.329e+04 (+3.4%) | cycles_per_query 2.649e+05 -> 2.561e+05 (-3.3%) | p_share 1 -> 1 (+0.0%)
+T1 filtered | hnsw m=32 ef=80 prefetch=0 threads=1 | qps 3535 -> 3567 (+0.9%) | cycles_per_query 9.574e+05 -> 9.529e+05 (-0.5%) | p_share 1 -> 1 (+0.0%)
+T1 filtered | hnsw m=32 ef=80 prefetch=1 threads=1 | qps 7193 -> 7456 (+3.7%) | cycles_per_query 4.719e+05 -> 4.566e+05 (-3.2%) | p_share 1 -> 1 (+0.0%)
+summary qps | T=1 p_share>=0.99, all indexes: cells=9 median |delta|=0.8% max |delta|=3.7%
+summary qps | T=2,4 unfiltered, ivf/ivfpq/hnsw: cells=16 median |delta|=1.9% max |delta|=4.8%
+summary qps | T=8 unfiltered, ivf/ivfpq/hnsw: cells=8 median |delta|=2.6% max |delta|=5.4%
+summary qps | T=2,4,8 unfiltered, flat: cells=3 median |delta|=70.8% max |delta|=114.9%
+summary cycles_per_query | T=1 p_share>=0.99, all indexes: cells=9 median |delta|=0.5% max |delta|=3.3%
+summary cycles_per_query | T=2,4 unfiltered, ivf/ivfpq/hnsw: cells=16 median |delta|=0.5% max |delta|=2.4%
+summary cycles_per_query | T=8 unfiltered, ivf/ivfpq/hnsw: cells=8 median |delta|=1.8% max |delta|=6.6%
+summary cycles_per_query | T=2,4,8 unfiltered, flat: cells=3 median |delta|=24.7% max |delta|=40.4%

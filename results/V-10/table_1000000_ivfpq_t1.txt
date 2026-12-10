@@ -1,0 +1,18 @@
+$ python3 -I scripts/table.py --min-pshare 0.99 <(grep -E '^marker |threads=1 ' results/V-10/n1000000-ivfpq-r1_run1.txt) <(grep -E '^marker |threads=1 ' results/V-10/n1000000-ivfpq-r2x_run1.txt) <(grep -E '^marker |threads=1 ' results/V-10/n1000000-ivfpq-r3_run1.txt) <(grep -E '^marker |threads=1 ' results/V-10/n1000000-ivfpq-r4_run1.txt) <(grep -E '^marker |threads=1 ' results/V-10/n1000000-ivfpq-r5_run1.txt)   # T = 1 cells only, reps below p_share 0.99 dropped
+/dev/fd/13 markers_ns=[834.6, 892.3] kept
+/dev/fd/14 markers_ns=[842.5, 830.7] kept
+/dev/fd/15 markers_ns=[831.7, 833.2] kept
+/dev/fd/16 markers_ns=[831.3, 830.3] kept
+/dev/fd/17 markers_ns=[830.7, 831.6] kept
+runs=5 kept=5 discarded=0
+min_pshare=0.99 min_ghz=None reps=50 dropped_below_min_pshare=8 dropped_below_min_ghz=0 kept_reps=42
+ivfpq neon nlist=1000 m=8 nprobe=64 rerank=640 scanned_per_query=69704.4 threads=1 recall10=0.979800 | qps | n=22 | 1198.134 (1129.024-1207.182)
+ivfpq neon nlist=1000 m=8 nprobe=64 rerank=640 scanned_per_query=69704.4 threads=1 recall10=0.979800 | gb_per_s | n=22 | 2.008 (1.892-2.023)
+ivfpq neon nlist=1000 m=8 nprobe=64 rerank=640 scanned_per_query=69704.4 threads=1 recall10=0.979800 | ghz_per_thread | n=22 | 3.392 (3.225-3.406)
+ivfpq neon nlist=1000 m=8 nprobe=64 rerank=640 scanned_per_query=69704.4 threads=1 recall10=0.979800 | p_share | n=22 | 1.000 (0.990-1.000)
+ivfpq neon nlist=1000 m=8 nprobe=64 rerank=640 scanned_per_query=69704.4 threads=1 recall10=0.979800 | cycles_per_query | n=22 | 2830684.577 (2816939.897-2889139.419)
+ivfpq neon nlist=1000 m=16 nprobe=64 rerank=640 scanned_per_query=69704.4 threads=1 recall10=0.995000 | qps | n=20 | 711.580 (640.926-712.329)
+ivfpq neon nlist=1000 m=16 nprobe=64 rerank=640 scanned_per_query=69704.4 threads=1 recall10=0.995000 | gb_per_s | n=20 | 1.590 (1.432-1.591)
+ivfpq neon nlist=1000 m=16 nprobe=64 rerank=640 scanned_per_query=69704.4 threads=1 recall10=0.995000 | ghz_per_thread | n=20 | 3.404 (3.088-3.406)
+ivfpq neon nlist=1000 m=16 nprobe=64 rerank=640 scanned_per_query=69704.4 threads=1 recall10=0.995000 | p_share | n=20 | 1.000 (0.993-1.000)
+ivfpq neon nlist=1000 m=16 nprobe=64 rerank=640 scanned_per_query=69704.4 threads=1 recall10=0.995000 | cycles_per_query | n=20 | 4782652.694 (4779439.733-4828158.970)

@@ -1,0 +1,27 @@
+$ python3 -I scripts/v12-stream-minutes.py results/V-10/excl-sustained-{flat,ivf,ivfpq,hnsw}-r1_run1.txt   # exclusive re-run, binary 639b1dc; 4 threads, 120 s rest then 120 s of 5 s windows per cell
+== results/V-10/excl-sustained-flat-r1_run1.txt
+minute 0 flat/vectorized/neon/batch:1024/threads:4/recall10:1.000000 windows=11 ghz median=2.72 (min 2.60 max 3.15) gb_per_s median=101.71
+minute 1 flat/vectorized/neon/batch:1024/threads:4/recall10:1.000000 windows=12 ghz median=2.46 (min 2.39 max 2.70) gb_per_s median=92.47
+minute 2 flat/vectorized/neon/batch:1024/threads:4/recall10:1.000000 windows= 1 ghz median=2.43 (min 2.43 max 2.43) gb_per_s median=95.83
+== results/V-10/excl-sustained-ivf-r1_run1.txt
+minute 0 ivf/neon/nlist:4000/nprobe:128/scanned_per_query:35630.4/threads:4/recall10:0.992000 windows=12 ghz median=3.08 (min 2.92 max 3.20) gb_per_s median=63.24
+minute 0 ivf/neon/nlist:4000/nprobe:64/scanned_per_query:18314.4/threads:4/recall10:0.968700 windows=12 ghz median=3.03 (min 2.88 max 3.20) gb_per_s median=68.98
+minute 1 ivf/neon/nlist:4000/nprobe:128/scanned_per_query:35630.4/threads:4/recall10:0.992000 windows=12 ghz median=2.71 (min 2.67 max 2.91) gb_per_s median=63.18
+minute 1 ivf/neon/nlist:4000/nprobe:64/scanned_per_query:18314.4/threads:4/recall10:0.968700 windows=12 ghz median=2.61 (min 2.47 max 2.87) gb_per_s median=68.42
+== results/V-10/excl-sustained-ivfpq-r1_run1.txt
+minute 0 ivfpq/neon/nlist:1000/m:16/nprobe:64/rerank:640/scanned_per_query:69704.4/threads:4/recall10:0.995000 windows=12 ghz median=2.86 (min 2.76 max 3.18) gb_per_s median=5.36
+minute 0 ivfpq/neon/nlist:1000/m:8/nprobe:64/rerank:640/scanned_per_query:69704.4/threads:4/recall10:0.979800 windows=12 ghz median=2.79 (min 2.71 max 3.18) gb_per_s median=6.68
+minute 1 ivfpq/neon/nlist:1000/m:16/nprobe:64/rerank:640/scanned_per_query:69704.4/threads:4/recall10:0.995000 windows=12 ghz median=2.63 (min 2.59 max 2.74) gb_per_s median=4.93
+minute 1 ivfpq/neon/nlist:1000/m:8/nprobe:64/rerank:640/scanned_per_query:69704.4/threads:4/recall10:0.979800 windows=12 ghz median=2.57 (min 2.54 max 2.70) gb_per_s median=6.17
+== results/V-10/excl-sustained-hnsw-r1_run1.txt
+minute 0 hnsw/neon/m:32/ef:40/prefetch:1/hops_per_query:49.1/dists_per_query:1689.5/threads:4/recall10:0.974600 windows=12 ghz median=3.20 (min 3.16 max 3.20) gb_per_s median=26.27
+minute 0 hnsw/neon/m:32/ef:80/prefetch:1/hops_per_query:88.7/dists_per_query:2772.4/threads:4/recall10:0.992900 windows=12 ghz median=3.20 (min 3.17 max 3.20) gb_per_s median=24.66
+minute 1 hnsw/neon/m:32/ef:40/prefetch:1/hops_per_query:49.1/dists_per_query:1689.5/threads:4/recall10:0.974600 windows=12 ghz median=3.13 (min 2.98 max 3.20) gb_per_s median=26.21
+minute 1 hnsw/neon/m:32/ef:80/prefetch:1/hops_per_query:88.7/dists_per_query:2772.4/threads:4/recall10:0.992900 windows=12 ghz median=3.01 (min 2.91 max 3.16) gb_per_s median=24.44
+
+$ python3 -I scripts/table.py results/V-10/excl-sustained-{flat,ivf,ivfpq,hnsw}-r1_run1.txt   # marker gate only (window lines carry no lists)
+results/V-10/excl-sustained-flat-r1_run1.txt markers_ns=[833.0, 830.8] kept
+results/V-10/excl-sustained-ivf-r1_run1.txt markers_ns=[830.9, 830.9] kept
+results/V-10/excl-sustained-ivfpq-r1_run1.txt markers_ns=[831.1, 830.3] kept
+results/V-10/excl-sustained-hnsw-r1_run1.txt markers_ns=[830.7, 830.0] kept
+runs=4 kept=4 discarded=0

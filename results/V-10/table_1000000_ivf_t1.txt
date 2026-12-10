@@ -1,0 +1,18 @@
+$ python3 -I scripts/table.py --min-pshare 0.99 <(grep -E '^marker |threads=1 ' results/V-10/n1000000-ivf-r1_run1.txt) <(grep -E '^marker |threads=1 ' results/V-10/n1000000-ivf-r2_run1.txt) <(grep -E '^marker |threads=1 ' results/V-10/n1000000-ivf-r3_run1.txt) <(grep -E '^marker |threads=1 ' results/V-10/n1000000-ivf-r4_run1.txt) <(grep -E '^marker |threads=1 ' results/V-10/n1000000-ivf-r5_run1.txt)   # T = 1 cells only, reps below p_share 0.99 dropped
+/dev/fd/13 markers_ns=[880.4, 831.5] kept
+/dev/fd/14 markers_ns=[831.6, 829.4] kept
+/dev/fd/15 markers_ns=[829.6, 837.3] kept
+/dev/fd/16 markers_ns=[841.9, 830.8] kept
+/dev/fd/17 markers_ns=[830.8, 860.5] kept
+runs=5 kept=5 discarded=0
+min_pshare=0.99 min_ghz=None reps=50 dropped_below_min_pshare=7 dropped_below_min_ghz=0 kept_reps=43
+ivf neon nlist=4000 nprobe=64 scanned_per_query=18314.4 threads=1 recall10=0.968700 | qps | n=23 | 3366.267 (2955.090-3399.866)
+ivf neon nlist=4000 nprobe=64 scanned_per_query=18314.4 threads=1 recall10=0.968700 | gb_per_s | n=23 | 38.706 (33.978-39.092)
+ivf neon nlist=4000 nprobe=64 scanned_per_query=18314.4 threads=1 recall10=0.968700 | ghz_per_thread | n=23 | 3.404 (2.953-3.406)
+ivf neon nlist=4000 nprobe=64 scanned_per_query=18314.4 threads=1 recall10=0.968700 | p_share | n=23 | 1.000 (0.995-1.000)
+ivf neon nlist=4000 nprobe=64 scanned_per_query=18314.4 threads=1 recall10=0.968700 | cycles_per_query | n=23 | 1006457.981 (978934.864-1048096.336)
+ivf neon nlist=4000 nprobe=128 scanned_per_query=35630.4 threads=1 recall10=0.992000 | qps | n=20 | 1868.912 (1516.899-1892.776)
+ivf neon nlist=4000 nprobe=128 scanned_per_query=35630.4 threads=1 recall10=0.992000 | gb_per_s | n=20 | 38.188 (30.995-38.676)
+ivf neon nlist=4000 nprobe=128 scanned_per_query=35630.4 threads=1 recall10=0.992000 | ghz_per_thread | n=20 | 3.401 (2.604-3.407)
+ivf neon nlist=4000 nprobe=128 scanned_per_query=35630.4 threads=1 recall10=0.992000 | p_share | n=20 | 1.000 (0.994-1.000)
+ivf neon nlist=4000 nprobe=128 scanned_per_query=35630.4 threads=1 recall10=0.992000 | cycles_per_query | n=20 | 1804874.484 (1709244.444-1908743.719)

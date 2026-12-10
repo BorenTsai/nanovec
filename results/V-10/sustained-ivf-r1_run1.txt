@@ -1,0 +1,71 @@
+[bench-lock] acquired after 0s
+qos_user_interactive_rc=0 set=sift n=1000000 nq=1000 d=128
+marker start ns_per_dist=828.917,829.586,828.897,829.075,829.024
+build ivf nlist=4000 build_s=158.36 index_bytes=518080008
+t=5.0 kernel=ivf/neon/nlist:4000/nprobe:64/scanned_per_query:18314.4/threads:4/recall10:0.968700 queries=28788 qps=5756.9 gb_per_s=66.19 ghz=3.174 p_share=0.996
+t=10.0 kernel=ivf/neon/nlist:4000/nprobe:64/scanned_per_query:18314.4/threads:4/recall10:0.968700 queries=30570 qps=6113.6 gb_per_s=70.30 ghz=3.201 p_share=0.998
+t=15.0 kernel=ivf/neon/nlist:4000/nprobe:64/scanned_per_query:18314.4/threads:4/recall10:0.968700 queries=30184 qps=6036.2 gb_per_s=69.41 ghz=3.194 p_share=0.996
+t=20.0 kernel=ivf/neon/nlist:4000/nprobe:64/scanned_per_query:18314.4/threads:4/recall10:0.968700 queries=30367 qps=6072.8 gb_per_s=69.83 ghz=3.194 p_share=0.995
+t=25.0 kernel=ivf/neon/nlist:4000/nprobe:64/scanned_per_query:18314.4/threads:4/recall10:0.968700 queries=30504 qps=6100.4 gb_per_s=70.14 ghz=3.178 p_share=0.998
+t=30.0 kernel=ivf/neon/nlist:4000/nprobe:64/scanned_per_query:18314.4/threads:4/recall10:0.968700 queries=30441 qps=6087.8 gb_per_s=70.00 ghz=3.116 p_share=0.996
+t=35.0 kernel=ivf/neon/nlist:4000/nprobe:64/scanned_per_query:18314.4/threads:4/recall10:0.968700 queries=30487 qps=6096.8 gb_per_s=70.10 ghz=3.072 p_share=0.997
+t=40.0 kernel=ivf/neon/nlist:4000/nprobe:64/scanned_per_query:18314.4/threads:4/recall10:0.968700 queries=30291 qps=6057.7 gb_per_s=69.65 ghz=3.010 p_share=0.991
+t=45.0 kernel=ivf/neon/nlist:4000/nprobe:64/scanned_per_query:18314.4/threads:4/recall10:0.968700 queries=30437 qps=6086.8 gb_per_s=69.99 ghz=2.995 p_share=0.998
+t=50.0 kernel=ivf/neon/nlist:4000/nprobe:64/scanned_per_query:18314.4/threads:4/recall10:0.968700 queries=30471 qps=6093.6 gb_per_s=70.07 ghz=2.971 p_share=0.998
+t=55.0 kernel=ivf/neon/nlist:4000/nprobe:64/scanned_per_query:18314.4/threads:4/recall10:0.968700 queries=30451 qps=6089.5 gb_per_s=70.02 ghz=2.954 p_share=0.998
+t=60.0 kernel=ivf/neon/nlist:4000/nprobe:64/scanned_per_query:18314.4/threads:4/recall10:0.968700 queries=30535 qps=6106.1 gb_per_s=70.21 ghz=2.938 p_share=0.999
+t=65.0 kernel=ivf/neon/nlist:4000/nprobe:64/scanned_per_query:18314.4/threads:4/recall10:0.968700 queries=30416 qps=6082.7 gb_per_s=69.94 ghz=2.925 p_share=0.996
+t=70.0 kernel=ivf/neon/nlist:4000/nprobe:64/scanned_per_query:18314.4/threads:4/recall10:0.968700 queries=30442 qps=6087.9 gb_per_s=70.00 ghz=2.914 p_share=0.997
+t=75.0 kernel=ivf/neon/nlist:4000/nprobe:64/scanned_per_query:18314.4/threads:4/recall10:0.968700 queries=30479 qps=6095.0 gb_per_s=70.08 ghz=2.898 p_share=0.998
+t=80.0 kernel=ivf/neon/nlist:4000/nprobe:64/scanned_per_query:18314.4/threads:4/recall10:0.968700 queries=30436 qps=6086.6 gb_per_s=69.98 ghz=2.841 p_share=0.999
+t=85.0 kernel=ivf/neon/nlist:4000/nprobe:64/scanned_per_query:18314.4/threads:4/recall10:0.968700 queries=30420 qps=6083.7 gb_per_s=69.95 ghz=2.771 p_share=0.998
+t=90.0 kernel=ivf/neon/nlist:4000/nprobe:64/scanned_per_query:18314.4/threads:4/recall10:0.968700 queries=30246 qps=6048.7 gb_per_s=69.55 ghz=2.732 p_share=0.993
+t=95.0 kernel=ivf/neon/nlist:4000/nprobe:64/scanned_per_query:18314.4/threads:4/recall10:0.968700 queries=30415 qps=6082.3 gb_per_s=69.94 ghz=2.729 p_share=0.996
+t=100.0 kernel=ivf/neon/nlist:4000/nprobe:64/scanned_per_query:18314.4/threads:4/recall10:0.968700 queries=30167 qps=6032.7 gb_per_s=69.37 ghz=2.722 p_share=0.991
+t=105.0 kernel=ivf/neon/nlist:4000/nprobe:64/scanned_per_query:18314.4/threads:4/recall10:0.968700 queries=30367 qps=6072.9 gb_per_s=69.83 ghz=2.750 p_share=0.997
+t=110.0 kernel=ivf/neon/nlist:4000/nprobe:64/scanned_per_query:18314.4/threads:4/recall10:0.968700 queries=30419 qps=6083.4 gb_per_s=69.95 ghz=2.757 p_share=0.998
+t=115.0 kernel=ivf/neon/nlist:4000/nprobe:64/scanned_per_query:18314.4/threads:4/recall10:0.968700 queries=30432 qps=6086.0 gb_per_s=69.98 ghz=2.754 p_share=0.997
+t=120.0 kernel=ivf/neon/nlist:4000/nprobe:64/scanned_per_query:18314.4/threads:4/recall10:0.968700 queries=30115 qps=6022.5 gb_per_s=69.25 ghz=2.734 p_share=0.985
+t=5.0 kernel=ivf/neon/nlist:4000/nprobe:128/scanned_per_query:35630.4/threads:4/recall10:0.992000 queries=15232 qps=3045.9 gb_per_s=62.24 ghz=3.161 p_share=0.991
+t=10.0 kernel=ivf/neon/nlist:4000/nprobe:128/scanned_per_query:35630.4/threads:4/recall10:0.992000 queries=15388 qps=3077.3 gb_per_s=62.88 ghz=3.182 p_share=0.987
+t=15.0 kernel=ivf/neon/nlist:4000/nprobe:128/scanned_per_query:35630.4/threads:4/recall10:0.992000 queries=15470 qps=3093.4 gb_per_s=63.21 ghz=3.183 p_share=0.988
+t=20.0 kernel=ivf/neon/nlist:4000/nprobe:128/scanned_per_query:35630.4/threads:4/recall10:0.992000 queries=15496 qps=3098.8 gb_per_s=63.32 ghz=3.193 p_share=0.993
+t=25.0 kernel=ivf/neon/nlist:4000/nprobe:128/scanned_per_query:35630.4/threads:4/recall10:0.992000 queries=15535 qps=3106.4 gb_per_s=63.47 ghz=3.189 p_share=0.993
+t=30.0 kernel=ivf/neon/nlist:4000/nprobe:128/scanned_per_query:35630.4/threads:4/recall10:0.992000 queries=15610 qps=3121.6 gb_per_s=63.78 ghz=3.163 p_share=0.996
+t=35.0 kernel=ivf/neon/nlist:4000/nprobe:128/scanned_per_query:35630.4/threads:4/recall10:0.992000 queries=15647 qps=3128.7 gb_per_s=63.93 ghz=3.123 p_share=0.999
+t=40.0 kernel=ivf/neon/nlist:4000/nprobe:128/scanned_per_query:35630.4/threads:4/recall10:0.992000 queries=14658 qps=2931.0 gb_per_s=59.89 ghz=2.905 p_share=0.925
+t=45.0 kernel=ivf/neon/nlist:4000/nprobe:128/scanned_per_query:35630.4/threads:4/recall10:0.992000 queries=15393 qps=3078.2 gb_per_s=62.90 ghz=3.035 p_share=0.988
+t=50.0 kernel=ivf/neon/nlist:4000/nprobe:128/scanned_per_query:35630.4/threads:4/recall10:0.992000 queries=15487 qps=3096.8 gb_per_s=63.28 ghz=3.021 p_share=0.993
+t=55.0 kernel=ivf/neon/nlist:4000/nprobe:128/scanned_per_query:35630.4/threads:4/recall10:0.992000 queries=15605 qps=3120.7 gb_per_s=63.77 ghz=2.996 p_share=0.996
+t=60.0 kernel=ivf/neon/nlist:4000/nprobe:128/scanned_per_query:35630.4/threads:4/recall10:0.992000 queries=15654 qps=3130.2 gb_per_s=63.96 ghz=2.983 p_share=0.998
+t=65.0 kernel=ivf/neon/nlist:4000/nprobe:128/scanned_per_query:35630.4/threads:4/recall10:0.992000 queries=15539 qps=3107.3 gb_per_s=63.49 ghz=2.966 p_share=0.998
+t=70.0 kernel=ivf/neon/nlist:4000/nprobe:128/scanned_per_query:35630.4/threads:4/recall10:0.992000 queries=15408 qps=3081.4 gb_per_s=62.96 ghz=2.934 p_share=0.981
+t=75.0 kernel=ivf/neon/nlist:4000/nprobe:128/scanned_per_query:35630.4/threads:4/recall10:0.992000 queries=15303 qps=3060.3 gb_per_s=62.53 ghz=2.919 p_share=0.982
+t=80.0 kernel=ivf/neon/nlist:4000/nprobe:128/scanned_per_query:35630.4/threads:4/recall10:0.992000 queries=15584 qps=3116.1 gb_per_s=63.67 ghz=2.885 p_share=0.994
+t=85.0 kernel=ivf/neon/nlist:4000/nprobe:128/scanned_per_query:35630.4/threads:4/recall10:0.992000 queries=15580 qps=3115.4 gb_per_s=63.66 ghz=2.831 p_share=0.993
+t=90.0 kernel=ivf/neon/nlist:4000/nprobe:128/scanned_per_query:35630.4/threads:4/recall10:0.992000 queries=15597 qps=3119.1 gb_per_s=63.73 ghz=2.784 p_share=0.994
+t=95.0 kernel=ivf/neon/nlist:4000/nprobe:128/scanned_per_query:35630.4/threads:4/recall10:0.992000 queries=15639 qps=3127.2 gb_per_s=63.90 ghz=2.778 p_share=0.997
+t=100.0 kernel=ivf/neon/nlist:4000/nprobe:128/scanned_per_query:35630.4/threads:4/recall10:0.992000 queries=15518 qps=3103.1 gb_per_s=63.41 ghz=2.772 p_share=0.990
+t=105.0 kernel=ivf/neon/nlist:4000/nprobe:128/scanned_per_query:35630.4/threads:4/recall10:0.992000 queries=15500 qps=3099.7 gb_per_s=63.34 ghz=2.786 p_share=0.990
+t=110.0 kernel=ivf/neon/nlist:4000/nprobe:128/scanned_per_query:35630.4/threads:4/recall10:0.992000 queries=15566 qps=3112.8 gb_per_s=63.60 ghz=2.750 p_share=0.990
+t=115.0 kernel=ivf/neon/nlist:4000/nprobe:128/scanned_per_query:35630.4/threads:4/recall10:0.992000 queries=15578 qps=3115.1 gb_per_s=63.65 ghz=2.696 p_share=0.995
+t=120.0 kernel=ivf/neon/nlist:4000/nprobe:128/scanned_per_query:35630.4/threads:4/recall10:0.992000 queries=15605 qps=3120.7 gb_per_s=63.77 ghz=2.610 p_share=0.998
+marker end ns_per_dist=830.992,830.983,831.219,831.001,830.994
+      651.61 real      1117.53 user         1.63 sys
+          1231831040  maximum resident set size
+                   0  average shared memory size
+                   0  average unshared data size
+                   0  average unshared stack size
+              120573  page reclaims
+                   0  page faults
+                   0  swaps
+                   0  block input operations
+                   0  block output operations
+                   0  messages sent
+                   0  messages received
+                   0  signals received
+                  38  voluntary context switches
+               70520  involuntary context switches
+       9030552033561  instructions retired
+       3375055107777  cycles elapsed
+          1243286848  peak memory footprint

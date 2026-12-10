@@ -1,0 +1,26 @@
+[bench-lock] acquired after 0s
+qos_user_interactive_rc=0 set=sift n=1000000 nq=1000 d=128
+marker start ns_per_dist=830.196,830.026,832.275,829.603,829.923
+flat vectorized neon batch=1024 threads=1 recall10=1.000000 passes=1 qps=91.357,91.059,90.175,90.230,90.166 gb_per_s=46.775,46.622,46.170,46.198,46.165 ghz_per_thread=3.312,3.271,3.232,3.231,3.227 p_share=0.998,1.000,1.000,1.000,1.000 cycles_per_query=36251216.431,35925226.899,35836467.368,35805983.614,35787505.122
+flat vectorized neon batch=1024 threads=2 recall10=1.000000 passes=1 qps=123.568,119.943,124.747,124.491,121.884 gb_per_s=63.267,61.411,63.870,63.739,62.405 ghz_per_thread=2.883,2.885,2.971,2.933,2.889 p_share=1.000,1.000,1.000,1.000,1.000 cycles_per_query=46668361.603,48105152.748,47633684.439,47117249.050,47407999.984
+flat vectorized neon batch=1024 threads=4 recall10=1.000000 passes=1 qps=183.663,158.338,189.929,187.075,180.355 gb_per_s=94.036,81.069,97.244,95.782,92.342 ghz_per_thread=2.370,2.575,2.431,2.450,2.366 p_share=0.997,0.970,0.997,0.997,0.997 cycles_per_query=51614412.354,65059507.709,51192809.845,52377797.223,52482030.067
+flat vectorized neon batch=1024 threads=8 recall10=1.000000 passes=1 qps=139.326,139.207,135.681,138.504,139.081 gb_per_s=71.335,71.274,69.468,70.914,71.209 ghz_per_thread=2.506,2.516,2.527,2.527,2.406 p_share=0.573,0.586,0.585,0.578,0.565 cycles_per_query=143893479.315,144570951.155,148969448.626,145938280.805,138374091.682
+marker end ns_per_dist=830.039,829.778,829.439,833.496,832.529
+      214.65 real       632.41 user         1.56 sys
+           517865472  maximum resident set size
+                   0  average shared memory size
+                   0  average unshared data size
+                   0  average unshared stack size
+               32024  page reclaims
+                  26  page faults
+                   0  swaps
+                   0  block input operations
+                   0  block output operations
+                   0  messages sent
+                   0  messages received
+                   0  signals received
+                  16  voluntary context switches
+              102313  involuntary context switches
+       5016440964600  instructions retired
+       1734031052243  cycles elapsed
+           517851136  peak memory footprint

@@ -1,0 +1,46 @@
+[bench-lock] acquired after 0s
+qos_user_interactive_rc=0 set=sift n=1000000 nq=1000 d=128
+marker start ns_per_dist=832.983,830.304,830.873,833.073,839.356
+t=5.0 kernel=flat/vectorized/neon/batch:1024/threads:4/recall10:1.000000 queries=1112 qps=222.0 gb_per_s=113.66 ghz=3.154 p_share=0.993
+t=10.0 kernel=flat/vectorized/neon/batch:1024/threads:4/recall10:1.000000 queries=1061 qps=211.6 gb_per_s=108.35 ghz=3.085 p_share=0.996
+t=15.0 kernel=flat/vectorized/neon/batch:1024/threads:4/recall10:1.000000 queries=1106 qps=220.8 gb_per_s=113.03 ghz=2.864 p_share=0.997
+t=20.0 kernel=flat/vectorized/neon/batch:1024/threads:4/recall10:1.000000 queries=766 qps=152.9 gb_per_s=78.28 ghz=3.062 p_share=0.993
+t=25.1 kernel=flat/vectorized/neon/batch:1024/threads:4/recall10:1.000000 queries=1006 qps=200.7 gb_per_s=102.76 ghz=2.765 p_share=0.991
+t=30.1 kernel=flat/vectorized/neon/batch:1024/threads:4/recall10:1.000000 queries=1001 qps=199.5 gb_per_s=102.12 ghz=2.724 p_share=0.997
+t=35.1 kernel=flat/vectorized/neon/batch:1024/threads:4/recall10:1.000000 queries=995 qps=198.7 gb_per_s=101.71 ghz=2.684 p_share=0.995
+t=40.1 kernel=flat/vectorized/neon/batch:1024/threads:4/recall10:1.000000 queries=969 qps=193.2 gb_per_s=98.90 ghz=2.681 p_share=0.996
+t=45.1 kernel=flat/vectorized/neon/batch:1024/threads:4/recall10:1.000000 queries=959 qps=191.3 gb_per_s=97.95 ghz=2.642 p_share=0.996
+t=50.1 kernel=flat/vectorized/neon/batch:1024/threads:4/recall10:1.000000 queries=965 qps=192.4 gb_per_s=98.53 ghz=2.604 p_share=0.999
+t=55.2 kernel=flat/vectorized/neon/batch:1024/threads:4/recall10:1.000000 queries=880 qps=175.3 gb_per_s=89.75 ghz=2.668 p_share=0.988
+t=60.2 kernel=flat/vectorized/neon/batch:1024/threads:4/recall10:1.000000 queries=972 qps=193.8 gb_per_s=99.21 ghz=2.563 p_share=0.997
+t=65.2 kernel=flat/vectorized/neon/batch:1024/threads:4/recall10:1.000000 queries=950 qps=189.6 gb_per_s=97.09 ghz=2.577 p_share=0.999
+t=70.2 kernel=flat/vectorized/neon/batch:1024/threads:4/recall10:1.000000 queries=824 qps=164.3 gb_per_s=84.12 ghz=2.698 p_share=0.997
+t=75.2 kernel=flat/vectorized/neon/batch:1024/threads:4/recall10:1.000000 queries=924 qps=184.5 gb_per_s=94.46 ghz=2.502 p_share=0.997
+t=80.2 kernel=flat/vectorized/neon/batch:1024/threads:4/recall10:1.000000 queries=792 qps=158.0 gb_per_s=80.89 ghz=2.568 p_share=0.991
+t=85.2 kernel=flat/vectorized/neon/batch:1024/threads:4/recall10:1.000000 queries=851 qps=169.7 gb_per_s=86.89 ghz=2.440 p_share=0.995
+t=90.2 kernel=flat/vectorized/neon/batch:1024/threads:4/recall10:1.000000 queries=901 qps=179.8 gb_per_s=92.07 ghz=2.400 p_share=0.996
+t=95.3 kernel=flat/vectorized/neon/batch:1024/threads:4/recall10:1.000000 queries=899 qps=179.1 gb_per_s=91.68 ghz=2.400 p_share=0.994
+t=100.3 kernel=flat/vectorized/neon/batch:1024/threads:4/recall10:1.000000 queries=794 qps=158.1 gb_per_s=80.96 ghz=2.485 p_share=0.958
+t=105.3 kernel=flat/vectorized/neon/batch:1024/threads:4/recall10:1.000000 queries=908 qps=181.4 gb_per_s=92.88 ghz=2.421 p_share=0.996
+t=110.3 kernel=flat/vectorized/neon/batch:1024/threads:4/recall10:1.000000 queries=910 qps=181.6 gb_per_s=92.98 ghz=2.413 p_share=0.998
+t=115.3 kernel=flat/vectorized/neon/batch:1024/threads:4/recall10:1.000000 queries=938 qps=187.4 gb_per_s=95.93 ghz=2.388 p_share=0.997
+t=120.3 kernel=flat/vectorized/neon/batch:1024/threads:4/recall10:1.000000 queries=936 qps=187.2 gb_per_s=95.83 ghz=2.426 p_share=0.997
+marker end ns_per_dist=829.940,833.856,831.066,830.773,829.623
+      263.30 real       492.12 user         1.19 sys
+           517079040  maximum resident set size
+                   0  average shared memory size
+                   0  average unshared data size
+                   0  average unshared stack size
+              152836  page reclaims
+                   0  page faults
+                   0  swaps
+                   0  block input operations
+                   0  block output operations
+                   0  messages sent
+                   0  messages received
+                   0  signals received
+                  26  voluntary context switches
+               23095  involuntary context switches
+       4699717900938  instructions retired
+       1311172500917  cycles elapsed
+           517703680  peak memory footprint
