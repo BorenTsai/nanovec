@@ -1,0 +1,86 @@
+# cargo build --release; cargo clippy --release --all-targets; cargo test --release (55f5cc3, 2026-12-10)
+    Finished `release` profile [optimized] target(s) in 2.65s
+    Finished `release` profile [optimized] target(s) in 0.03s
+     Running unittests src/lib.rs (target/release/deps/nanovec-4aaf6252e1e35a8a)
+test bench::tests::doubling_ends_at_the_cap_and_query_index_finds_rows ... ok
+test bench::tests::recall_counts_exact_ties_only_and_ids_once ... ok
+test bench::tests::recall_counts_overlap_ignoring_order ... ok
+test data::tests::empty_base_or_zero_k_gives_empty_results ... ok
+test access::tests::dependent_walk_matches_a_plain_reference_loop ... ok
+test data::tests::normalized_rows_rank_by_angle_under_the_negated_dot ... ok
+test data::tests::topk_on_hand_made_points ... ok
+test data::tests::synthetic_is_deterministic_and_ground_truth_is_exact ... ok
+test exec::push::tests::wrong_query_length_panics - should panic ... ok
+test exec::vectorized::tests::wrong_query_length_panics - should panic ... ok
+test data::tests::ivecs_roundtrip_and_rejects_truncation ... ok
+test bench::tests::counters_are_monotonic_and_p_share_is_a_fraction ... ok
+test exec::volcano::tests::flat_matches_brute_force ... ok
+test access::tests::contiguous_and_random_sum_exactly_the_same ... ok
+test filter::tests::predicates_match_a_plain_filter ... ok
+test exec::vectorized::tests::flat_matches_brute_force_at_any_batch_size ... ok
+test filter::tests::every_filtered_scan_equals_brute_force_over_the_matching_rows ... ok
+test exec::push::tests::flat_matches_brute_force_at_any_chunk_size ... ok
+test filter::tests::ts_is_a_permutation_and_windows_split_it_exactly ... ok
+test ivf::tests::all_lists_probed_equals_brute_force ... ok
+test ivf::tests::inserts_and_tombstones_match_brute_force_over_the_live_set ... ok
+test ivf::tests::kmeans_recovers_hand_made_clusters ... ok
+test hnsw::tests::inserts_after_build_and_tombstones_match_brute_force_over_the_live_set ... ok
+test kernels::tests::exact_on_small_integers ... ok
+test kernels::tests::all_versions_agree ... ok
+test hnsw::tests::ef_at_least_n_equals_brute_force ... ok
+test pq::tests::inserted_codes_are_found_and_tombstones_never_returned ... ok
+test pq::tests::one_dim_subspaces_on_small_integers_are_exact ... ok
+test hnsw::tests::a_distance_budget_cuts_within_one_expansion_and_a_larger_one_changes_nothing ... ok
+test pq::tests::adc_search_matches_an_independent_per_list_reference ... ok
+test pq::tests::adc_equals_exact_distance_to_the_decoded_vector ... ok
+test pq::tests::per_query_terms_reproduce_the_per_probe_adc ... ok
+test sq::tests::ivf_sq8_returns_the_ivf_flat_ids ... ok
+test sq::tests::l2sq_u8_equals_the_f32_distance_exactly_on_sift_rows ... ok
+test sq::tests::l2sq_u8_matches_an_integer_reference_at_any_length ... ok
+test sq::tests::only_integers_0_to_255_convert ... ok
+test pq::tests::rerank_with_every_candidate_equals_brute_force ... ok
+test pq::tests::per_query_table_search_returns_the_per_probe_ids ... ok
+test sq::tests::hnsw_sq8_walks_the_same_graph_to_the_same_ids ... ok
+test bench::tests::parallel_runs_each_query_once_with_the_single_thread_results ... ok
+test hnsw::tests::prefetch_changes_neither_results_nor_work ... ok
+test exec::morsel::tests::parallel_matches_brute_force_with_ties ... ok
+test hnsw::tests::degrees_are_capped_and_layer0_is_connected ... ok
+test result: ok. 43 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.13s
+     Running unittests src/bin/access.rs (target/release/deps/access-21b2eb47a7793682)
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+     Running unittests src/bin/buffered.rs (target/release/deps/buffered-c2032201d8478ab6)
+test tests::buffered_search_with_full_ef_equals_brute_force_over_the_live_set ... ok
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+     Running unittests src/bin/clock.rs (target/release/deps/clock-a8c811c2d183f0c3)
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+     Running unittests src/bin/engines.rs (target/release/deps/engines-8dfab7908136e279)
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+     Running unittests src/bin/filter.rs (target/release/deps/filter-5315b1c2753bc835)
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+     Running unittests src/bin/filtered.rs (target/release/deps/filtered-c0af4982bc8febc3)
+test tests::post_filters_retry_until_k_ids_match_and_graph_searches_give_up_at_the_budget ... ok
+test tests::every_strategy_at_exhaustive_settings_equals_brute_force_over_the_matching_rows ... ok
+test result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.26s
+     Running unittests src/bin/fresh.rs (target/release/deps/fresh-cfc647929ed5a857)
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+     Running unittests src/bin/gt.rs (target/release/deps/gt-74443dc216aa8d8a)
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+     Running unittests src/bin/hnsw.rs (target/release/deps/hnsw-78b2ce7c9050429a)
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+     Running unittests src/bin/ivf.rs (target/release/deps/ivf-4a68960be034fa68)
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+     Running unittests src/bin/kernels.rs (target/release/deps/kernels-b043242a7533d6ba)
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+     Running unittests src/bin/partitioned.rs (target/release/deps/partitioned-0da07a43c3d1dcc3)
+test tests::zipf_sizes_follow_one_over_rank_and_mixes_cover_their_partitions ... ok
+test tests::partitioned_search_at_exhaustive_settings_equals_brute_force_over_the_partitions_rows ... ok
+test result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.56s
+     Running unittests src/bin/pq.rs (target/release/deps/pq-3983bcdce2eabd34)
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+     Running unittests src/bin/sq.rs (target/release/deps/sq-b408ea2c23386cd4)
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+     Running unittests src/bin/stream.rs (target/release/deps/stream-d10680a8dd1b5915)
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+     Running unittests src/bin/throughput.rs (target/release/deps/throughput-13ddf25e29964fc4)
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s

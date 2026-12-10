@@ -277,6 +277,19 @@ pub fn pick(opts: &[usize], rec: impl Fn(usize) -> f64) -> (usize, &'static str)
     opts.iter().find(|&&o| rec(o) >= 0.95).map_or((*opts.last().unwrap(), "_target_missed"), |&o| (o, ""))
 }
 
+/// `start`, then doubling, capped at and ending with `cap`: the sweep and retry schedule (V-21, V-23).
+pub fn doubling(start: usize, cap: usize) -> impl Iterator<Item = usize> {
+    std::iter::successors(Some(start.clamp(1, cap)), move |&x| (x < cap).then_some((2 * x).min(cap)))
+}
+
+/// Which query `q` is: `measure` passes every query as `qs.row(i)`, so the slice's offset in `qs` gives i (V-21).
+pub fn query_index(qs: &Vecs<f32>, q: &[f32]) -> usize {
+    let (bytes, row) = ((q.as_ptr() as usize).wrapping_sub(qs.data.as_ptr() as usize), std::mem::size_of_val(q));
+    let i = bytes / row;
+    assert!(q.len() == qs.dim && i < qs.n() && i * row == bytes, "query is not a row of the query set");
+    i
+}
+
 /// Runs `f` once (a one-shot cost, e.g. a rebuild); returns its result, wall seconds and CPU counters.
 pub fn once<T>(f: impl FnOnce() -> T) -> (T, f64, Counters) {
     let (c0, t) = (Counters::now(), Instant::now());
@@ -363,6 +376,14 @@ mod tests {
         assert_eq!(recall_at_k(&b, &[0.0, 0.0], &[0, 1, 2, 5], &[0, 1, 2, 4], 4, l2sq_neon), 0.75);
         // found=[1, 1] against truth=[1, 2]
         assert_eq!(recall_at_k(&b, &[0.0, 0.0], &[1, 1], &[1, 2], 2, l2sq_neon), 0.5);
+    }
+
+    #[test]
+    fn doubling_ends_at_the_cap_and_query_index_finds_rows() {
+        assert_eq!(doubling(1, 20).collect::<Vec<_>>(), [1, 2, 4, 8, 16, 20]);
+        assert_eq!(doubling(40, 20).collect::<Vec<_>>(), [20]);
+        let qs = synthetic(5, 4, 1);
+        assert_eq!((0..5).map(|i| query_index(&qs, qs.row(i))).collect::<Vec<_>>(), [0, 1, 2, 3, 4]);
     }
 
     #[test]

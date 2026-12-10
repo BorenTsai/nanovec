@@ -1,10 +1,25 @@
-//! V-20: filter primitives: a predicate over one attribute column into a selection vector or a bitmap, and exact
-//! top-k scans of only the matching rows through either. V-22: attribute indexes. Notes: src/NOTES.md.
+//! Filter primitives (V-20: predicates into selection vectors or bitmaps; exact top-k over the matches), V-21's
+//! capped in-filter HNSW search and V-22's attribute indexes. Notes: src/NOTES.md.
 use crate::data::{sample_ids, splitmix64, Vecs};
 use crate::exec::volcano::{push_topk, Cand};
+use crate::hnsw::Hnsw;
 use crate::kernels::Kernel;
 use std::collections::BinaryHeap;
 use std::hint::black_box;
+
+/// A graph distance costs ~8 streamed rows (V-09 ~300 cycles, V-14 36), so n/8 HNSW distances ≈ one flat scan (V-21).
+pub const GRAPH_ROW: usize = 8;
+
+/// HNSW in-filter (V-21): V-15's `keep` search, cut at `budget` distances; a cut query gives up and returns no ids (a
+/// miss). Returns the ids and the distances.
+#[allow(clippy::too_many_arguments)]
+pub fn hnsw_in(
+    g: &Hnsw, base: &Vecs<f32>, q: &[f32], kernel: Kernel, k: usize, ef: usize, budget: usize,
+    keep: impl Fn(u32) -> bool,
+) -> (Vec<u32>, usize) {
+    let (ids, st) = g.search_rows(base, q, kernel, k, ef, budget, keep);
+    (if st.dists >= budget { Vec::new() } else { ids }, st.dists)
+}
 
 /// Seeded timestamps, a permutation of 0..n: row `sample_ids(n, n, seed)[t]` gets t, so `ts < m` matches m rows.
 pub fn ts_column(n: usize, seed: u64) -> Vec<u32> {

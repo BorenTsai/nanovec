@@ -1,0 +1,8 @@
+22:48:12
+{ 10.40 9.57 7.03 }
+22:54:23
+      371.79 real       298.32 user         5.78 sys
+           180502528  maximum resident set size
+                   0  average shared memory size
+
+[exited with code 0]

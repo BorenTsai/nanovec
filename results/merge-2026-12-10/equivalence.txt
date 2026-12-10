@@ -1,0 +1,11 @@
+# Merge of V-21, V-22, V-23 onto main (architect, 2026-12-10). Untimed 10K, labels compared (recall, rows, distances; timing fields excluded).
+build/clippy --all-targets: clean; cargo test --release: 50 pass
+- ivf sift 10000 1000 vs results/V-07/table_10000.txt: 22/22 identical
+- hnsw sift 10000 1000 vs results/V-09/table_10000.txt: 25/25 identical
+- pq sift 10000 1000 vs results/V-08/table_10000.txt: 0 of 62 V-08 labels missing
+- sq sift 10000 1000 vs results/V-16/smoke_10000.txt: 0 of 13 labels differ
+- filtered (main) vs its branch build at 10K: 195/195 labels identical
+- partitioned (main) vs its branch build at 10K: 99/99 labels identical
+- filter (main) vs its branch build at 10K: 38/38 labels identical
+- attrindex (main) vs its branch build at 10K: 44/44 labels identical
+Conflicts resolved: NOTES (both sections kept), filter.rs doc line, filtered.rs usage + imports (V-21's crossover usage, V-23's library imports).
