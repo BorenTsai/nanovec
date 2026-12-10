@@ -124,3 +124,4 @@
 - 2026-12-04 M3 started: V-20 (filter primitives price list) and V-21 (filtered ANN strategies) filed with predictions. Blog updated to v13 (findings 8–9, §6, §7 map rows, B.5 cards V-11/15/16/17/18, status).
 - 2026-12-04 12:05 Queue 8 (V-10 re-run) held so V-20/V-21 can build, test and smoke-test on an idle machine after queue 7 (V-19) ends; resumes after that window.
 - 2026-12-09 V-19 done: unseen regions cost IVF-Flat work (B queries 2.23x rows, all queries 1.18x cycles), not recall (+0.018 for B); HNSW unaffected; IVF-PQ B queries -0.087 (cause NOT VERIFIED; codebook-only retrain filed as follow-up). 1M skipped by architect exception. Review FAIL -> 7 fixes applied. Repo public since the user's 2026-12-06 scrub; a local git clean filter keeps new outputs scrubbed.
+- 2026-12-09 Queue 8 (V-10 exclusive re-run, never started) killed: the macOS /tmp cleaner deleted its script during the pause. Its runs move to a new combined queue (V-20, V-21, then V-10).
