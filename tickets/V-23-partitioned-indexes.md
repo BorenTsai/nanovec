@@ -1,5 +1,5 @@
 # V-23: one index per partition vs one global index with filters (M3, Track D4)
-Status: in-progress | Milestone: M3 | Depends on: V-21, V-22
+Status: review | Milestone: M3 | Depends on: V-21, V-22
 
 ## Question
 If most queries filter on a tenant or category, should the database keep one small index per partition instead of one global index searched with a filter? Where is the crossover in the number and size of partitions?
@@ -17,9 +17,9 @@ If most queries filter on a tenant or category, should the database keep one sma
 - Small tenants: below a few thousand rows, a contiguous flat block beats a per-tenant HNSW at recall 0.99 (V-09 at 10K is only 6.8× Flat). So a Zipf-sized tenant set needs both kinds (NOT VERIFIED: where the line falls).
 
 ## Acceptance criteria
-- [ ] Tests: partitioned search with exhaustive settings equals brute force over the partition's rows
-- [ ] Gated tables in `results/V-23/`
-- [ ] Answer: when to partition, by query mix (partitions per query) and partition size
+- [x] Tests: partitioned search with exhaustive settings equals brute force over the partition's rows
+- [x] Gated tables in `results/V-23/` (100K; 1M tenants-only pending a decision)
+- [x] Answer: when to partition, by query mix (partitions per query) and partition size (draft, for review)
 
 ## Work log
 - 2026-12-09 (implementer; code at ef12961, before the rebase onto V-21's eb3e32f, where it is a02f057; built, clippy clean, tests pass; untimed smokes only, all cycles **NOT REPRESENTATIVE**). **The smokes below ran the pre-review binary**, superseded by the 2026-12-10 entry:
@@ -174,3 +174,96 @@ If most queries filter on a tenant or category, should the database keep one sma
       - Cells ~10–15 min.
     - **Cache residency at 1M with nq 500** (arithmetic): the decades read ~6.6 / 65 / 119 / 101 MB per pass (10–99, 100–999, 1K–9,999, 10K–99,999). The 100K+ decade has one tenant and is dropped.
       - So the 10–99 decade stays cache-resident at nq 500. Each pass hits 500 of its 8,974 tenants, and covering them needs nq ≈ 9,000.
+- 2026-12-10 (implementer; architect ran the gated 100K, binary 55f5cc3; tabulation is text only while V-21's 1M queue runs):
+  - **Gated run** (`scripts/gated.sh results/V-23 n100000- target/release/partitioned sift 100000 500`, AC, `lowpowermode 0`, load 3.1–4.1 per `power_n100000-1.txt`): 8/8 kept, markers 828.9–831.4 ns. 21 of 4,480 reps dropped below p_share 0.99; 11 of 111 cells keep 37–39 of 40 reps.
+  - **Tables**, each file starting with its command line:
+    - `table_100000_cycles.txt` (`table.py --min-pshare 0.99`);
+    - `cheapest_100000.txt` (`v21-cheapest.py`);
+    - `cells_100000.txt` (new `scripts/v23-cells.py`: every cell's recall, work and cycles per query with its min–max over reps);
+    - `build_100000.txt` (new `scripts/v23-build.py`: medians of the build and insert lines, which `table.py` skips);
+    - `build_insert_100000.txt` (the raw lines).
+
+## Answer (draft, 2026-12-10; for review)
+Evidence: `results/V-23/{table_100000_cycles,cheapest_100000,cells_100000,build_100000}.txt`.
+- Gated 100K: 8/8 runs kept, 4,459 of 4,480 reps kept (p_share ≥ 0.99). Cycles per query are medians; ranges are min–max over the kept reps.
+- Partitions follow `ts`, not the vectors. The correlated case (a partition is a compact cluster) is **not measured**.
+- Post-filter is not among the global strategies (see NOTES, "Partitioned indexes"), so the global baseline may be pessimistic near 10% selectivity (**NOT VERIFIED**).
+- 1M is not run.
+
+**1. One partition of 16 (6.25%): the partition's own index wins at every recall target.** Cycles per query:
+
+| recall | partition HNSW | flat block | best global | ratio (global / partition) |
+|---|---|---|---|---|
+| ≥ 0.90 | 0.085M (ef 10) | 0.235M | IVF in, nprobe 64: 0.351M | 4.1× |
+| ≥ 0.95 | 0.085M (ef 10) | 0.235M | IVF in, nprobe 128: 0.639M | 7.5× |
+| ≥ 0.99 | 0.133M (ef 20) | 0.235M | HNSW in, ef 10: 0.820M | 6.2× |
+
+- In work: 576 graph distances in the partition against 3,382 for global HNSW in-filter at recall 0.99 (5.9×).
+- Even the exact flat block (one contiguous partition) beats every global strategy: 1.5× the best at 0.90, 3.5× at 0.99.
+- Global pre-filter over scattered rows costs 1.647M (264 cycles/row against the block's 37.5).
+- **Prediction** "3–5× cheaper than global in-filter": met or exceeded, at 4.1–7.5× against the best global strategy including IVF in-filter.
+- **Not tested:** "about an unfiltered HNSW at the partition's size" (no same-size unfiltered control in this run).
+
+**2. k of 16 partitions per query: the crossover is between 2 and 4 at every target.** Cycles per query, best partitioned (HNSW, merged) / best global:
+
+| k | ≥ 0.90 | ≥ 0.95 | ≥ 0.99 |
+|---|---|---|---|
+| 1 | 0.085M / 0.351M | 0.085M / 0.639M | 0.133M / 0.820M |
+| 2 | 0.174M / 0.365M | 0.174M / 0.365M | 0.267M / 0.498M |
+| 4 | 0.346M / **0.225M** | 0.346M / **0.295M** | 0.526M / **0.492M** |
+| 8 | 0.683M / **0.180M** | 0.683M / **0.302M** | 0.683M / **0.302M** |
+| 16 | 1.355M / **0.183M** | 1.355M / **0.183M** | 1.355M / **0.305M** |
+
+- **k = 4 at recall 0.99 is close:** 0.526M (0.516–0.535) against 0.492M (0.481–0.507), 7% apart. Every rep was gated at p_share ≥ 0.99 and the ranges do not overlap, so global wins narrowly. At 0.90–0.95 global wins by 1.2–1.5×.
+- The best global strategy at k = 4 is HNSW in-filter at 0.95–0.99 and IVF in-filter at 0.90.
+- **Prediction** "partitioning loses once queries span more than ~3–5 partitions": confirmed at the low end, since it loses from 4.
+
+**3. Unfiltered over all 16 partitions:**
+- Partitioned 1.355M (6,668 graph distances + 160 merged rows, ef 10 per partition) against global HNSW ef 40 at 0.305M (1,367 distances): **4.4×** at recall 0.99, and 7.4× at 0.90–0.95.
+- At k ≥ 8 the cheapest partitioned cell is ef 10, the sweep's first setting: recall 0.995 at k = 8 and 0.996 at k = 16. So the 0.90–0.95 ratios are upper bounds, because no lower ef was tried.
+- Why ef 10 per partition gives 0.996 merged is **NOT VERIFIED**.
+- **Prediction** "~10–16× the global index's": **not met**. Measured 4.4× at 0.99, and partitioned work grew 1.355 / 0.133 = 10× from k = 1 to 16, not 16×.
+
+**4. The flat/graph switch (`graph_min`), all 10,000 tenants, unfiltered (provisional: a whole-base pass, at 100K only).**
+- Recall ≥ 0.99, cycles per query:
+  - graph only on tenants ≥ 1,000 rows: 4.935M;
+  - all flat: 5.407M;
+  - ≥ 100 rows: 6.363M;
+  - `ef+1` (graphs on every tenant over 10 rows): 10.169M.
+- Every partitioned variant is worse than global pre-filter scanning the whole base (3.827M) and far worse than global HNSW (0.305M): **16×** at the best switch.
+- Flat over 10,000 blocks costs 54.1 cycles per row against 38.3 for one scan of the base. The 1.58M difference would be ~158 cycles per partition of loop and heap overhead (**NOT VERIFIED**: not measured separately).
+- Categories (6,250 rows each) never reach a `graph_min` of 100 or 1,000, so the switch is a tenant question.
+
+**5. Tenants by size decade: cache-resident observations, not conclusions.** Each decade's pass reads 12,163 / 23,276 / 19,708 rows (6.2 / 11.9 / 10.1 MB), under the 16 MiB L2. Recall ≥ 0.99, cycles per query:
+
+| tenant rows | flat block | tenant HNSW | global pre (scattered) | global HNSW in | global IVF in |
+|---|---|---|---|---|---|
+| 10–99 | **2.6K** | 5.3K | 2.9K | gives up on 100% | recall 0.003 at nprobe 1, then dominated |
+| 100–999 | **14.1K** | 14.7K | 21.1K | gives up on 92% | ≤ 0.23 until dominated |
+| 1,000–9,999 | 84.7K | **26.3K** | 129.7K | 0.934 at ef 10, 7% give up | 1,170K (nprobe 256) |
+
+- So here a flat block wins below ~1,000 rows, with 100–999 within 4%, and a tenant HNSW wins above. That is below the predicted "a few thousand".
+- The tenant HNSW's 79 cycles per touched vector at 1,000–9,999 rows (against 198–227 for the category graphs) fits cache residency (**NOT VERIFIED**: no cache counters). So the line can move at 1M.
+- A global index is no answer for small tenants: HNSW in-filter gives up under V-21's cap, IVF in-filter is dominated, and pre-filter over scattered rows costs 1.1–1.5× the flat block.
+
+**6. Build, memory and insert** (medians of 8; `build_100000.txt`). Cycles to build on 99,000 rows, plus 1,000 timed inserts:
+
+| design | build | insert per row | total | adjacency |
+|---|---|---|---|---|
+| global HNSW | 83.6G (24.6 s) | 1.29M | 84.9G | 27.8 MB |
+| 16 categories | 43.0G (12.6 s) | 0.79M | 43.8G (0.52×) | 27.5 MB |
+| 10,000 tenants | 17.2G (5.1 s) | 0.25M | 17.4G (0.21×) | 27.1 MB |
+
+- The tenant insert price is an **upper bound**: every tenant has a graph, where small ones could take appends.
+- The partitioned rows (51.2 MB) replace the base, so memory is equal to within the adjacency. The global IVF adds 52.3 MB (built in 44.6G cycles).
+- Peak RSS for the whole process: 288 MB (untimed smoke, `smoke_100000_r2_time.txt`).
+- **Prediction** "build total is no larger": confirmed, at about half (categories) and a fifth (tenants). Smaller graphs build and insert cheaper.
+
+**In one line (100K):** partition when queries touch one or two of 16 equal partitions, which is 1.9–7.5× cheaper than the best global filtered index. Keep one global index once queries span four or more, and for unfiltered queries (4.4× at 16 partitions; 16× over 10,000 tenants, provisional). Within a partitioned design, small tenants want flat blocks; the size line (~1,000 rows here) is cache-resident and waits for 1M.
+
+**Recommendation on 1M (architect to decide):**
+- **Is it earned? Yes, for the tenant line only.** Categories gave a clear answer at 100K, and the all-tenant result is a 16× loss that 1M will not reverse. But the flat/graph size line and the small-tenant global failure were measured on cache-resident rows. At 1M with nq 500, the 100–999, 1K–9,999 and 10K–99,999 decades read ~65 / 119 / 101 MB per pass (arithmetic), so they would be honest.
+- **Plan:** first an untimed tenants-only smoke (`partitioned sift 1000000 500 tenants`, ~25–35 min) to check RSS (estimated 2.5–3 GB) and wall time. Then 5 processes via `scripts/bench.sh results/V-23 n1000000-tenants-1 5 target/release/partitioned sift 1000000 500 tenants` (~2–3 h), as V-09 did at 1M, rather than gated batches of 8 (~3.5–4.5 h). All times are **NOT VERIFIED** estimates.
+- **The 10–99-row decade stays cache-resident at nq 500** (500 of 8,974 tenants, ~6.6 MB per pass). Covering it needs nq ≈ 9,000 (~18× the cells).
+  - I recommend accepting it as cache-resident and labelling it so. At 10–99 rows a flat block reads ≤ 50 KB and computes every distance once, while a tenant graph computes nearly as many plus its walk. Flat should win cold too (**NOT VERIFIED**).
+  - A cold-cache control (evicting between queries) would answer it directly, but it is new code; not proposed unless asked.

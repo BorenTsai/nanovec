@@ -1,0 +1,57 @@
+$ grep -H "^build\|^insert" results/V-23/n100000-[0-9]*_run*.txt
+results/V-23/n100000-1_run1.txt:insert design=global index=hnsw count=1000 ns_per_insert=379477.7 cycles_per_insert=1290403.6 p_share=1.000
+results/V-23/n100000-1_run1.txt:build design=global index=hnsw rows_built=99000 build_s=24.57 build_cycles=83474029950 p_share=1.000 adjacency_bytes=27820420 row_bytes=51200000
+results/V-23/n100000-1_run1.txt:build design=global index=ivf nlist=1265 build_s=13.12 build_cycles=44633009881 p_share=1.000 bytes=52257808
+results/V-23/n100000-1_run1.txt:insert design=partitioned scheme=categories count=1000 ns_per_insert=228933.0 cycles_per_insert=779252.6 p_share=1.000
+results/V-23/n100000-1_run1.txt:build design=partitioned scheme=categories partitions=16 rows_min_median_max=6250/6250/6250 rows_built=99000 build_s=12.65 build_cycles=43007846691 p_share=1.000 adjacency_bytes=27496720 row_bytes=51200000
+results/V-23/n100000-1_run1.txt:insert design=partitioned scheme=tenants count=1000 ns_per_insert=72957.5 cycles_per_insert=248399.2 p_share=1.000
+results/V-23/n100000-1_run1.txt:build design=partitioned scheme=tenants partitions=10000 rows_min_median_max=1/2/10217 rows_built=99000 build_s=5.08 build_cycles=17268033284 p_share=1.000 adjacency_bytes=27102828 row_bytes=51200000
+results/V-23/n100000-1_run2.txt:insert design=global index=hnsw count=1000 ns_per_insert=376380.0 cycles_per_insert=1281571.3 p_share=1.000
+results/V-23/n100000-1_run2.txt:build design=global index=hnsw rows_built=99000 build_s=24.56 build_cycles=83544910608 p_share=1.000 adjacency_bytes=27820420 row_bytes=51200000
+results/V-23/n100000-1_run2.txt:build design=global index=ivf nlist=1265 build_s=13.12 build_cycles=44624297485 p_share=1.000 bytes=52257808
+results/V-23/n100000-1_run2.txt:insert design=partitioned scheme=categories count=1000 ns_per_insert=230828.8 cycles_per_insert=785083.5 p_share=1.000
+results/V-23/n100000-1_run2.txt:build design=partitioned scheme=categories partitions=16 rows_min_median_max=6250/6250/6250 rows_built=99000 build_s=12.61 build_cycles=42930842631 p_share=1.000 adjacency_bytes=27496720 row_bytes=51200000
+results/V-23/n100000-1_run2.txt:insert design=partitioned scheme=tenants count=1000 ns_per_insert=73113.9 cycles_per_insert=249054.4 p_share=1.000
+results/V-23/n100000-1_run2.txt:build design=partitioned scheme=tenants partitions=10000 rows_min_median_max=1/2/10217 rows_built=99000 build_s=5.06 build_cycles=17195682563 p_share=1.000 adjacency_bytes=27102828 row_bytes=51200000
+results/V-23/n100000-1_run3.txt:insert design=global index=hnsw count=1000 ns_per_insert=379024.1 cycles_per_insert=1290412.2 p_share=1.000
+results/V-23/n100000-1_run3.txt:build design=global index=hnsw rows_built=99000 build_s=24.80 build_cycles=83927233475 p_share=1.000 adjacency_bytes=27820420 row_bytes=51200000
+results/V-23/n100000-1_run3.txt:build design=global index=ivf nlist=1265 build_s=13.19 build_cycles=44638693948 p_share=1.000 bytes=52257808
+results/V-23/n100000-1_run3.txt:insert design=partitioned scheme=categories count=1000 ns_per_insert=231008.2 cycles_per_insert=786477.0 p_share=1.000
+results/V-23/n100000-1_run3.txt:build design=partitioned scheme=categories partitions=16 rows_min_median_max=6250/6250/6250 rows_built=99000 build_s=12.64 build_cycles=42940517211 p_share=1.000 adjacency_bytes=27496720 row_bytes=51200000
+results/V-23/n100000-1_run3.txt:insert design=partitioned scheme=tenants count=1000 ns_per_insert=74756.8 cycles_per_insert=254536.9 p_share=1.000
+results/V-23/n100000-1_run3.txt:build design=partitioned scheme=tenants partitions=10000 rows_min_median_max=1/2/10217 rows_built=99000 build_s=5.04 build_cycles=17157393089 p_share=1.000 adjacency_bytes=27102828 row_bytes=51200000
+results/V-23/n100000-1_run4.txt:insert design=global index=hnsw count=1000 ns_per_insert=381533.6 cycles_per_insert=1297920.8 p_share=1.000
+results/V-23/n100000-1_run4.txt:build design=global index=hnsw rows_built=99000 build_s=24.56 build_cycles=83505504490 p_share=1.000 adjacency_bytes=27820420 row_bytes=51200000
+results/V-23/n100000-1_run4.txt:build design=global index=ivf nlist=1265 build_s=13.12 build_cycles=44624433472 p_share=1.000 bytes=52257808
+results/V-23/n100000-1_run4.txt:insert design=partitioned scheme=categories count=1000 ns_per_insert=231956.2 cycles_per_insert=789009.4 p_share=1.000
+results/V-23/n100000-1_run4.txt:build design=partitioned scheme=categories partitions=16 rows_min_median_max=6250/6250/6250 rows_built=99000 build_s=12.79 build_cycles=43099154107 p_share=0.997 adjacency_bytes=27496720 row_bytes=51200000
+results/V-23/n100000-1_run4.txt:insert design=partitioned scheme=tenants count=1000 ns_per_insert=74560.2 cycles_per_insert=253976.2 p_share=1.000
+results/V-23/n100000-1_run4.txt:build design=partitioned scheme=tenants partitions=10000 rows_min_median_max=1/2/10217 rows_built=99000 build_s=5.05 build_cycles=17189225646 p_share=1.000 adjacency_bytes=27102828 row_bytes=51200000
+results/V-23/n100000-1_run5.txt:insert design=global index=hnsw count=1000 ns_per_insert=379891.3 cycles_per_insert=1293384.5 p_share=1.000
+results/V-23/n100000-1_run5.txt:build design=global index=hnsw rows_built=99000 build_s=24.70 build_cycles=83863784334 p_share=1.000 adjacency_bytes=27820420 row_bytes=51200000
+results/V-23/n100000-1_run5.txt:build design=global index=ivf nlist=1265 build_s=13.17 build_cycles=44674886100 p_share=0.999 bytes=52257808
+results/V-23/n100000-1_run5.txt:insert design=partitioned scheme=categories count=1000 ns_per_insert=231774.0 cycles_per_insert=788994.7 p_share=1.000
+results/V-23/n100000-1_run5.txt:build design=partitioned scheme=categories partitions=16 rows_min_median_max=6250/6250/6250 rows_built=99000 build_s=12.67 build_cycles=43000489717 p_share=0.999 adjacency_bytes=27496720 row_bytes=51200000
+results/V-23/n100000-1_run5.txt:insert design=partitioned scheme=tenants count=1000 ns_per_insert=74638.6 cycles_per_insert=254035.8 p_share=1.000
+results/V-23/n100000-1_run5.txt:build design=partitioned scheme=tenants partitions=10000 rows_min_median_max=1/2/10217 rows_built=99000 build_s=5.05 build_cycles=17165295814 p_share=1.000 adjacency_bytes=27102828 row_bytes=51200000
+results/V-23/n100000-1_run6.txt:insert design=global index=hnsw count=1000 ns_per_insert=377859.5 cycles_per_insert=1286498.8 p_share=1.000
+results/V-23/n100000-1_run6.txt:build design=global index=hnsw rows_built=99000 build_s=24.59 build_cycles=83653642150 p_share=1.000 adjacency_bytes=27820420 row_bytes=51200000
+results/V-23/n100000-1_run6.txt:build design=global index=ivf nlist=1265 build_s=13.12 build_cycles=44628372681 p_share=1.000 bytes=52257808
+results/V-23/n100000-1_run6.txt:insert design=partitioned scheme=categories count=1000 ns_per_insert=233916.4 cycles_per_insert=793089.2 p_share=1.000
+results/V-23/n100000-1_run6.txt:build design=partitioned scheme=categories partitions=16 rows_min_median_max=6250/6250/6250 rows_built=99000 build_s=12.63 build_cycles=42993638263 p_share=1.000 adjacency_bytes=27496720 row_bytes=51200000
+results/V-23/n100000-1_run6.txt:insert design=partitioned scheme=tenants count=1000 ns_per_insert=75318.2 cycles_per_insert=256415.1 p_share=1.000
+results/V-23/n100000-1_run6.txt:build design=partitioned scheme=tenants partitions=10000 rows_min_median_max=1/2/10217 rows_built=99000 build_s=5.06 build_cycles=17189738012 p_share=1.000 adjacency_bytes=27102828 row_bytes=51200000
+results/V-23/n100000-1_run7.txt:insert design=global index=hnsw count=1000 ns_per_insert=379965.3 cycles_per_insert=1293452.5 p_share=1.000
+results/V-23/n100000-1_run7.txt:build design=global index=hnsw rows_built=99000 build_s=24.59 build_cycles=83620622193 p_share=1.000 adjacency_bytes=27820420 row_bytes=51200000
+results/V-23/n100000-1_run7.txt:build design=global index=ivf nlist=1265 build_s=13.16 build_cycles=44788308773 p_share=1.000 bytes=52257808
+results/V-23/n100000-1_run7.txt:insert design=partitioned scheme=categories count=1000 ns_per_insert=231312.2 cycles_per_insert=787624.1 p_share=1.000
+results/V-23/n100000-1_run7.txt:build design=partitioned scheme=categories partitions=16 rows_min_median_max=6250/6250/6250 rows_built=99000 build_s=12.61 build_cycles=42898969061 p_share=1.000 adjacency_bytes=27496720 row_bytes=51200000
+results/V-23/n100000-1_run7.txt:insert design=partitioned scheme=tenants count=1000 ns_per_insert=84751.9 cycles_per_insert=281850.9 p_share=1.000
+results/V-23/n100000-1_run7.txt:build design=partitioned scheme=tenants partitions=10000 rows_min_median_max=1/2/10217 rows_built=99000 build_s=5.35 build_cycles=17347001358 p_share=0.996 adjacency_bytes=27102828 row_bytes=51200000
+results/V-23/n100000-1_run8.txt:insert design=global index=hnsw count=1000 ns_per_insert=376429.9 cycles_per_insert=1279795.7 p_share=1.000
+results/V-23/n100000-1_run8.txt:build design=global index=hnsw rows_built=99000 build_s=24.37 build_cycles=82909426830 p_share=1.000 adjacency_bytes=27820420 row_bytes=51200000
+results/V-23/n100000-1_run8.txt:build design=global index=ivf nlist=1265 build_s=13.13 build_cycles=44645843260 p_share=1.000 bytes=52257808
+results/V-23/n100000-1_run8.txt:insert design=partitioned scheme=categories count=1000 ns_per_insert=231841.6 cycles_per_insert=787990.6 p_share=1.000
+results/V-23/n100000-1_run8.txt:build design=partitioned scheme=categories partitions=16 rows_min_median_max=6250/6250/6250 rows_built=99000 build_s=12.61 build_cycles=42934159307 p_share=1.000 adjacency_bytes=27496720 row_bytes=51200000
+results/V-23/n100000-1_run8.txt:insert design=partitioned scheme=tenants count=1000 ns_per_insert=74677.0 cycles_per_insert=254086.2 p_share=1.000
+results/V-23/n100000-1_run8.txt:build design=partitioned scheme=tenants partitions=10000 rows_min_median_max=1/2/10217 rows_built=99000 build_s=5.05 build_cycles=17185022613 p_share=1.000 adjacency_bytes=27102828 row_bytes=51200000
