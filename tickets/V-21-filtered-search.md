@@ -39,35 +39,47 @@ Given a filter of selectivity s, which strategy wins at each recall target, and 
 
   It means "not reachable below that bound", not "unreachable".
 
-**Winner at recall ≥ 0.99, M cycles per query** (runner-up in brackets):
+**Winner at recall ≥ 0.99, M cycles per query** (in brackets: the runner-up first, then other strategies):
 
 | s | uncorrelated | near (filter holds the query's neighbourhood) | far (filter excludes it) |
 |---|---|---|---|
 | 50% | HNSW in ef 40 **0.494** (post ef 80 0.496; pre contiguous 1.933) | HNSW post ef 40 **0.294** (in 0.300) | pre contiguous **1.918** (IVF nprobe 1024: 4.148) |
-| 10% | pre contiguous **0.408** (HNSW in ef 10: 0.573; IVF in nprobe 256: 1.147) | HNSW post ef 40 **0.310** (pre contiguous 0.395) | pre contiguous **0.384** (IVF, all 1,265 lists: 5.426) |
-| 1% | pre contiguous **0.047** (scattered 0.055; HNSW none) | pre contiguous **0.044** (IVF in 0.598; HNSW in 0.684) | pre contiguous **0.044** |
+| 10% | pre contiguous **0.408** (HNSW in ef 10: 0.573; IVF in nprobe 256: 1.147) | HNSW post ef 40 **0.310** (pre contiguous 0.395) | pre contiguous **0.384** (scattered 0.730; IVF, all 1,265 lists: 5.426) |
+| 1% | pre contiguous **0.047** (scattered 0.055†; HNSW none) | pre contiguous **0.044** (scattered 0.055†; IVF in 0.598; HNSW in 0.684) | pre contiguous **0.044** |
 | 0.1% | pre contiguous **0.008** | pre contiguous **0.007** | pre contiguous **0.007** |
 | 0.01% | pre, both layouts **0.001** | pre contiguous **0.001** | pre contiguous **0.001** |
+
+† **Cache-resident.** The 1% scattered price, 54.7 cycles per row, comes from rows that stay in cache; V-20 measured 277.4 at 100K.
+- At that price scattered costs 0.277M, or 0.413M with the find term.
+- It still beats every index cell (IVF in 0.590M at 0.95; none reaches 0.99), so the winner holds.
 
 At lower recall targets the index strategies reach further down:
 - Uncorrelated 10% at 0.90 and 0.95: IVF in nprobe 64, 0.338M, beats pre contiguous at 0.408M.
 - Near 10%: HNSW in ef 10 at 0.153M (0.90); post ef 20 at 0.229M (0.95).
 
 **Prediction 1, crossovers (PLAN arithmetic for 1M: contiguous pre beats HNSW at 0.99 below ~2.7%, scattered below ~0.3%).** **Not tested at 1M.** At 100K:
-- **Contiguous pre-filter** wins at ≤ 10% and loses at 50%, so the crossover lies between 10% and 50%.
-- **Scattered pre-filter** loses to HNSW in at 10% (1.907M vs 0.573M). At ≤ 1% it beats every index strategy (0.055M at 1%), so its crossover lies between 1% and 10%.
+- **Contiguous pre-filter (uncorrelated)** wins at ≤ 10% and loses at 50%, so the crossover lies between 10% and 50%. At near 10% it loses: contiguous pre costs 0.395M against HNSW post's 0.310M.
+- **Scattered pre-filter (uncorrelated)** loses to HNSW in at 10% (1.907M vs 0.573M). At ≤ 1% it beats every index strategy, so its crossover lies between 1% and 10%.
+  - At 1% it costs 0.055M, but that price is cache-resident (†). At V-20's 277.4 cycles per row it would cost 0.277M, or 0.413M with the find term, and still beat every index cell.
 - **Arithmetic check (not a measurement):** s\* = HNSW cost / (cycles per matching row × n).
   - Contiguous rows cost 38.7 cycles at 50% and 40.8 at 10%. Against HNSW in at 0.494–0.573M, s\* = 12.8–14.0%.
-  - Scattered rows cost 104.0 cycles at 50% and 190.7 at 10% (table, uncorrelated). That gives s\* = 3.0–4.8%.
-  - Both fall inside the measured brackets.
+  - Scattered rows cost 104.0 cycles at 50% and 190.7 at 10% here. V-20's same `scan_selvec` costs 253.3 (10%) and 277.4 (1%) at 100K, and V-14's random rows cost 290.6.
+    - Against HNSW in at 0.573M, s\* = 3.0% with V-21's 10% price, or 2.1–2.3% with V-20's.
+    - The 4.8% from my first draft paired two 50% cells, outside the 1–10% bracket.
+  - The contiguous s\* and the scattered s\* (with either price) fall inside the measured brackets.
 - **The find term is excluded.** V-20's cheapest selection vector at 100K costs 1.24–1.68 cycles per table row, which is 0.12–0.17M per query (`results/V-20/table_100000_cycles.txt` on main: `ts` 10% branchless 1.677, 1% branchy 1.354, 0.1% branchy 1.236).
-  - Added at 10%, contiguous pre costs 0.408 + 0.168 = 0.576M against HNSW in's 0.573M, which is a **tie**.
-  - At 1% pre still wins: 0.047 + 0.135 = 0.182M, and no graph cell reaches 0.99.
+  - Added at 10%, contiguous pre costs 0.408 + 0.168 = 0.576M against HNSW in's 0.573M, which is a **tie**. This is a loose upper bound: the contiguous layout finds its ≤ 16 runs by binary search, not by a column scan.
+  - At 1% pre still wins: 0.047 + 0.135 = 0.182M, and no graph cell reaches 0.99. Scattered pre at V-20's price also wins (0.413M, †).
   - The find term is an upper bound: an attribute index (V-22) would remove most of it.
 - **What 100K implies for 1M (NOT VERIFIED, arithmetic):**
   - The filter itself raises HNSW's cost. At 100K, in-filter at 0.99 costs 1.7–2.0× the unfiltered 0.289M (`results/V-09/speedup.txt`).
-  - With the same ratio at 1M (unfiltered 0.952M), filtered HNSW would cost ~1.6–1.9M.
-  - The thresholds would then sit near 4–5% contiguous (V-20 1M: ~38 cycles per row) and 0.5–0.6% scattered (V-20 1M: 294–328): about 2× PLAN's, before adding the find term. At 1M V-20 prices the column-scan find at 1.2–1.6M, which pulls the thresholds back down.
+    - That ratio comes from s ≥ 10% only; at 100K the in-filter is already capped at 1%.
+  - With the same ratio at 1M (unfiltered 0.952M), filtered HNSW would cost H ≈ 1.63–1.89M.
+  - **Without the find term,** the thresholds would sit near 4.2–4.9% contiguous (V-20 1M: 38.4–39.1 cycles per row) and 0.50–0.64% scattered (V-20 1M: 293–328), 1.6–2.1× PLAN's.
+  - **With it:** V-20's selection-vector find costs 1.2–1.7M at 1M (1.225–1.652 cycles per row, `results/V-20/table_1000000_cycles.txt`), and s\* = (H − find)/(c·n).
+    - Contiguous: ≈ 0–1.7%. The low end is negative, so ≈ 0; the high end is (1.89 − 1.225)M / 38.4M.
+    - Scattered, with the ≤ 1% branchy find of 1.225–1.353M: ≈ 0.1–0.2%.
+    - Both are below PLAN's 2.7% and 0.3%.
 
 **Prediction 2a, HNSW in-filter keeps recall at 10%:** **held.** Uncorrelated 10% at ef 10 reaches recall 0.9928 with 2,481 distances, 0.573M.
 
@@ -76,7 +88,7 @@ At lower recall targets the index strategies reach further down:
 - Above 1% its work at ef 10 grows sublinearly in 1/s: 2.8× for 5× lower s (896 → 2,481 distances, 50 → 10%), then 4.1× for 10× (10,147 at 1%, already capped).
 
 **Prediction 2c, filters that exclude the neighbourhood are the worst case for both graph strategies:** **held.**
-- **Far:** no HNSW cell reaches 0.90 at any selectivity.
+- **Far:** every HNSW sweep stopped at its first cell, ef 10 (≥ 50% give-ups), with recall ≤ 0.063. Higher ef was not run; under the n/8 cap it can only add work (NOT VERIFIED).
   - At 50% and ef 10, in-filter gives up on 93.6% of queries and post-filter on 99.8%. At ≤ 10% every query gives up.
   - IVF reaches 0.99 only near-exhaustively, above flat's 3.594M: nprobe 1024 of 1,265 at 50% (4.148M), all lists at 10% (5.426M).
   - Pre-filter wins every far cell.
@@ -94,6 +106,7 @@ At lower recall targets the index strategies reach further down:
 - **Cycles per matching row at ≥ 10%,** scattered against contiguous: uncorrelated 104 / 191 vs 38.7 / 40.8; near 84 / 170; far 83 / 73.
 - **At ≤ 1% the two layouts converge** (44–125 cycles per row in both). Per-query fixed costs dominate small m, and the 16 query groups touch at most 16·m rows, which fit in cache at 100K. Small-m per-row prices are therefore optimistic (src/NOTES.md).
 - **NOT VERIFIED:** whole-category "scattered" filters may hold id runs, because SIFT stores neighbouring descriptors at nearby ids.
+- **NOT VERIFIED:** far 10% scattered (73 cycles per row) is cheaper than far 50% (83), possibly because far filters overlap across query groups and their rows stay cached.
 
 ## Work log
 - 2026-12-04 (implementer, code only, **not yet built or tested**: a timed queue was running, so no cargo):
@@ -212,7 +225,7 @@ At lower recall targets the index strategies reach further down:
 - 2026-12-10 (implementer; text only: no cargo, no binaries):
   - The exact commands are now header lines of `table_100000_cycles.txt` and `cheapest_100000.txt`.
   - **Answer (100K)** drafted above. Every number comes from those two files, `results/V-09/speedup.txt` or V-20's `results/V-20/table_100000_cycles.txt` (on main); inferences are marked.
-    - Where my reading differs from the architect's: the scattered arithmetic uses the measured 100K scattered price (104–191 cycles per row), not V-14's 1M ~300. That puts s\* at 3.0–4.8% rather than ~1.6%; both fit the measured bracket of 1–10%.
+    - Where my reading differs from the architect's: the scattered arithmetic uses the measured 100K scattered price (104–191 cycles per row). V-14's random price is ~300 at 100K too (290.6, `results/V-14/table_n100000_cycles.txt`), and V-21's 10% price is 0.75× V-20's at the same scale (NOT VERIFIED why). That puts s\* at 3.0–4.8% rather than ~1.6%; both fit the measured bracket of 1–10%.
   - **1M proposal** (nothing run; every time and RSS below is arithmetic, NOT VERIFIED):
     - **Scope.** Ask only the open 1M question, the uncorrelated crossover at recall 0.99:
       - filter `uncorrelated` only. The far and near outcomes at 100K are not crossovers PLAN predicted;
@@ -254,3 +267,12 @@ At lower recall targets the index strategies reach further down:
     python3 -I scripts/v21-cheapest.py 1000000 results/V-21/table_1000000_cycles.txt > results/V-21/cheapest_1000000.txt
     ```
     That is ≈ 14 min per process, ≈ 1.9 h per batch of 8.
+- **Review of the 100K Answer, 2026-12-10: FAIL, 6 text fixes, all applied (text only).**
+  - The scattered s\* now cites V-20 and V-14 prices.
+  - The 1% scattered price is marked cache-resident (†) and the winner rechecked at V-20's price.
+  - The bracket labels are fixed (near 1%, far 10%).
+  - The far HNSW sweeps are described as stopping at ef 10.
+  - Prediction 1 is scoped to the uncorrelated filter, with the near-10% loss stated.
+  - The 1M arithmetic now gives 1.6–2.1×, a find term of 1.2–1.7M and an explicit (H − find)/(c·n) derivation.
+  - Suggestions applied: the 10% tie is a loose upper bound, the far 10% < 50% caveat, and "293–328".
+- **1M batch queued** (architect): queue 12 after queue 11, binary a123b0a, with the gated command above (`n1000000-`, nq 250, `crossover`). The untimed 1M smoke (816 s, 1.37 GB) is recorded in the 2026-12-10 entry.
