@@ -1,5 +1,5 @@
 # V-21: filtered ANN: post-filter, pre-filter, in-filter (M3, Track D1–D2)
-Status: in-progress | Milestone: M3 | Depends on: V-20, V-07, V-09, V-15
+Status: review | Milestone: M3 | Depends on: V-20, V-07, V-09, V-15
 
 ## Question
 Given a filter of selectivity s, which strategy wins at each recall target, and where does each break: post-filter (search, then drop), pre-filter (select matching rows, then scan them exactly), or in-filter (search the index but return only matching rows)? Does it matter whether the filter is correlated with the query's neighbourhood?
@@ -18,9 +18,82 @@ Given a filter of selectivity s, which strategy wins at each recall target, and 
 - Post-filter wastes work roughly in proportion to 1/s.
 
 ## Acceptance criteria
-- [ ] Tests: each strategy with exhaustive settings equals brute force over the matching rows
-- [ ] Gated tables in `results/V-21/`
+- [x] Tests: each strategy with exhaustive settings equals brute force over the matching rows (`results/V-21/tests.txt`)
+- [ ] Gated tables in `results/V-21/` (100K done; 1M pending, proposal in the Work log)
 - [ ] Answer: the winning strategy per (selectivity, correlation, recall), and the crossover selectivities against the predictions
+
+
+## Answer (100K; 1M pending)
+**Evidence.**
+- **Run.** `scripts/gated.sh results/V-21 n100000- target/release/filtered sift 100000 500`: batch 1 (2026-12-09, binary eb3e32f), k = 10, nq = 500.
+  - 7 of 8 processes were kept. run5 was discarded: its end marker read 946.3 ns.
+  - 526 of 8,925 reps were dropped below p_share 0.99.
+  - 175 of 254 cells have fewer than the full 35 reps (26–34).
+- **Tables.**
+  - `results/V-21/table_100000_cycles.txt` (`table.py --min-pshare 0.99`).
+  - `results/V-21/cheapest_100000.txt` (`v21-cheapest.py`): cycles per query = median `cycles_per_touched` × `touched_per_query`. Flat is 3.594M.
+- **"None"** means a strategy's sweep stopped before reaching that recall, for one of three reasons (src/NOTES.md, "Sweeps"):
+  - at the n/8 graph cap, where queries give up and score 0;
+  - at ≥ 50% give-ups;
+  - once its first attempt cost as much as scattered pre-filter or flat.
+
+  It means "not reachable below that bound", not "unreachable".
+
+**Winner at recall ≥ 0.99, M cycles per query** (runner-up in brackets):
+
+| s | uncorrelated | near (filter holds the query's neighbourhood) | far (filter excludes it) |
+|---|---|---|---|
+| 50% | HNSW in ef 40 **0.494** (post ef 80 0.496; pre contiguous 1.933) | HNSW post ef 40 **0.294** (in 0.300) | pre contiguous **1.918** (IVF nprobe 1024: 4.148) |
+| 10% | pre contiguous **0.408** (HNSW in ef 10: 0.573; IVF in nprobe 256: 1.147) | HNSW post ef 40 **0.310** (pre contiguous 0.395) | pre contiguous **0.384** (IVF, all 1,265 lists: 5.426) |
+| 1% | pre contiguous **0.047** (scattered 0.055; HNSW none) | pre contiguous **0.044** (IVF in 0.598; HNSW in 0.684) | pre contiguous **0.044** |
+| 0.1% | pre contiguous **0.008** | pre contiguous **0.007** | pre contiguous **0.007** |
+| 0.01% | pre, both layouts **0.001** | pre contiguous **0.001** | pre contiguous **0.001** |
+
+At lower recall targets the index strategies reach further down:
+- Uncorrelated 10% at 0.90 and 0.95: IVF in nprobe 64, 0.338M, beats pre contiguous at 0.408M.
+- Near 10%: HNSW in ef 10 at 0.153M (0.90); post ef 20 at 0.229M (0.95).
+
+**Prediction 1, crossovers (PLAN arithmetic for 1M: contiguous pre beats HNSW at 0.99 below ~2.7%, scattered below ~0.3%).** **Not tested at 1M.** At 100K:
+- **Contiguous pre-filter** wins at ≤ 10% and loses at 50%, so the crossover lies between 10% and 50%.
+- **Scattered pre-filter** loses to HNSW in at 10% (1.907M vs 0.573M). At ≤ 1% it beats every index strategy (0.055M at 1%), so its crossover lies between 1% and 10%.
+- **Arithmetic check (not a measurement):** s\* = HNSW cost / (cycles per matching row × n).
+  - Contiguous rows cost 38.7 cycles at 50% and 40.8 at 10%. Against HNSW in at 0.494–0.573M, s\* = 12.8–14.0%.
+  - Scattered rows cost 104.0 cycles at 50% and 190.7 at 10% (table, uncorrelated). That gives s\* = 3.0–4.8%.
+  - Both fall inside the measured brackets.
+- **The find term is excluded.** V-20's cheapest selection vector at 100K costs 1.24–1.68 cycles per table row, which is 0.12–0.17M per query (`results/V-20/table_100000_cycles.txt` on main: `ts` 10% branchless 1.677, 1% branchy 1.354, 0.1% branchy 1.236).
+  - Added at 10%, contiguous pre costs 0.408 + 0.168 = 0.576M against HNSW in's 0.573M, which is a **tie**.
+  - At 1% pre still wins: 0.047 + 0.135 = 0.182M, and no graph cell reaches 0.99.
+  - The find term is an upper bound: an attribute index (V-22) would remove most of it.
+- **What 100K implies for 1M (NOT VERIFIED, arithmetic):**
+  - The filter itself raises HNSW's cost. At 100K, in-filter at 0.99 costs 1.7–2.0× the unfiltered 0.289M (`results/V-09/speedup.txt`).
+  - With the same ratio at 1M (unfiltered 0.952M), filtered HNSW would cost ~1.6–1.9M.
+  - The thresholds would then sit near 4–5% contiguous (V-20 1M: ~38 cycles per row) and 0.5–0.6% scattered (V-20 1M: 294–328): about 2× PLAN's, before adding the find term. At 1M V-20 prices the column-scan find at 1.2–1.6M, which pulls the thresholds back down.
+
+**Prediction 2a, HNSW in-filter keeps recall at 10%:** **held.** Uncorrelated 10% at ef 10 reaches recall 0.9928 with 2,481 distances, 0.573M.
+
+**Prediction 2b, ef rising ~1/s below 1%:** **not tested.**
+- At 100K the in-filter hits the n/8 cap already at 1%: at ef 10, 26% of queries give up and recall is 0.740. At ≤ 0.1% every query gives up.
+- Above 1% its work at ef 10 grows sublinearly in 1/s: 2.8× for 5× lower s (896 → 2,481 distances, 50 → 10%), then 4.1× for 10× (10,147 at 1%, already capped).
+
+**Prediction 2c, filters that exclude the neighbourhood are the worst case for both graph strategies:** **held.**
+- **Far:** no HNSW cell reaches 0.90 at any selectivity.
+  - At 50% and ef 10, in-filter gives up on 93.6% of queries and post-filter on 99.8%. At ≤ 10% every query gives up.
+  - IVF reaches 0.99 only near-exhaustively, above flat's 3.594M: nprobe 1024 of 1,265 at 50% (4.148M), all lists at 10% (5.426M).
+  - Pre-filter wins every far cell.
+- **Near is the best case:** at 10% the graph wins at 0.310M, against 0.573M for HNSW on the uncorrelated filter.
+
+**Prediction 3, post-filter wastes work roughly in proportion to 1/s:** **partly held.** The waste grows as s falls, sublinearly over the measured range, and then the cap stops it.
+- **HNSW post from ef 10:**
+  - 50%: 2.4 attempts and 2,095 distances.
+  - 10%: 4.8 attempts and 7,604 distances, 3.6× for 5×.
+  - 1%: 99.8% of queries give up.
+  - At the cheapest 0.99 cells, post costs 1.00× in-filter at 50% (0.496M vs 0.494M) and 1.56× at 10% (0.894M vs 0.573M).
+- **IVF post equals IVF in by construction:** the same rows are scored (0.716M vs 0.717M at 50%). Its only extra cost is retries. From nprobe 1 at 0.01% it takes 11.9 attempts over 2.65n rows: 13.118M cycles, 3.65× flat.
+
+**Layouts and caveats.**
+- **Cycles per matching row at ≥ 10%,** scattered against contiguous: uncorrelated 104 / 191 vs 38.7 / 40.8; near 84 / 170; far 83 / 73.
+- **At ≤ 1% the two layouts converge** (44–125 cycles per row in both). Per-query fixed costs dominate small m, and the 16 query groups touch at most 16·m rows, which fit in cache at 100K. Small-m per-row prices are therefore optimistic (src/NOTES.md).
+- **NOT VERIFIED:** whole-category "scattered" filters may hold id runs, because SIFT stores neighbouring descriptors at nearby ids.
 
 ## Work log
 - 2026-12-04 (implementer, code only, **not yet built or tested**: a timed queue was running, so no cargo):
@@ -135,3 +208,30 @@ Given a filter of selectivity s, which strategy wins at each recall target, and 
     - 50%: uncorrelated 110, near 70, far 72.
     - So the uncorrelated filter is no longer the cheapest; the same-rows artefact is gone.
     - HNSW cycles per distance in this run (344–575) are well above V-09's 180–300, so this process was disturbed. Only the gated runs count.
+- **Architect, 2026-12-09/10: gated 100K batch done.** 7 of 8 processes kept (run5 failed the marker gate); 526 reps dropped below p_share 0.99. The architect wrote `table_100000_cycles.txt` and `cheapest_100000.txt`.
+- 2026-12-10 (implementer; text only: no cargo, no binaries):
+  - The exact commands are now header lines of `table_100000_cycles.txt` and `cheapest_100000.txt`.
+  - **Answer (100K)** drafted above. Every number comes from those two files, `results/V-09/speedup.txt` or V-20's `results/V-20/table_100000_cycles.txt` (on main); inferences are marked.
+    - Where my reading differs from the architect's: the scattered arithmetic uses the measured 100K scattered price (104–191 cycles per row), not V-14's 1M ~300. That puts s\* at 3.0–4.8% rather than ~1.6%; both fit the measured bracket of 1–10%.
+  - **1M proposal** (nothing run; every time and RSS below is arithmetic, NOT VERIFIED):
+    - **Scope.** Ask only the open 1M question, the uncorrelated crossover at recall 0.99:
+      - filter `uncorrelated` only. The far and near outcomes at 100K are not crossovers PLAN predicted;
+      - selectivities 10 / 3 / 1 / 0.3 / 0.1%, which bracket PLAN's 2.7% and 0.3% and the 100K-implied ~4–5% and ~0.5–0.6%;
+      - pre contiguous, pre scattered, HNSW in and HNSW post. IVF goes: at 100K it won at 0.99 in no uncorrelated cell, and dropping it saves its 178 s 1M build (`results/V-07/build_1000000.txt`) and ~518 MB.
+      - nq 250.
+    - **Code:** a `crossover` argument (like V-11's `edge` and V-17's `pairs`) selecting that subset. About 10 lines; not written yet.
+    - **Fixed cost per process ≈ 10.5 min.**
+      - HNSW M 32 build: 593 s (`results/V-09`, 1M build line).
+      - Flat control: 35.06M cycles per query (`results/V-09/speedup.txt`) × 250 queries × ~8 passes ≈ 20 s.
+      - Coarse k-means and the layout copy: ~20 s (guess).
+      - End rest: 10 s.
+    - **Cells ≈ 6–7 min** (~8 passes of 250 queries each, at least ~0.7 s):
+      - pre contiguous ~4 s (38.4 cycles per row at 1M, V-20);
+      - pre scattered ~26 s (~300 cycles per row at 1M, V-20; 17 s at 10%);
+      - HNSW in ~3 min and HNSW post ~2.5 min. A capped cell is 125K distances × ~400 cycles ≈ 14 ms per query ≈ 29 s, at most about one per sweep (give-up stop); uncapped cells take 1–3 s.
+    - **Total ≈ 17–18 min per process.**
+      - A `gated.sh` batch of 8 takes ≈ 2.4 h.
+      - Under 2 h would need nq 200 (≈ 2.1 h), or 5 runs through `bench.sh` plus a top-up (≈ 1.5 h).
+      - Peak RSS ≈ 1.35 GB: base 512 MB + layout 512 MB + HNSW 282 MB + filters.
+    - **Before timing,** an untimed 1M smoke (~18 min) checks time and RSS.
+    - Near at 1M is optional, as a second batch: it would add ~6 min per process.
