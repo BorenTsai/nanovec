@@ -200,6 +200,7 @@
 
 ## Filtered search (V-21)
 - **`src/bin/filtered.rs`**, run as `filtered sift <n> <nq>` (gated at 100K with nq = 500, below). k = 10. It reuses V-07's IVF-Flat (nlist 4√n, seed 7) and V-09's HNSW (M 32, efC 200, seed 7), so the unfiltered indexes are those runs' builds. A same-process flat control (`control vectorized neon batch=1024`) comes first.
+  - **`filtered sift 1000000 250 crossover`** (1M, architect 2026-12-10): only the uncorrelated filter, at 10 / 3 / 1 / 0.3 / 0.1% (around PLAN's 2.7% and 0.3% crossovers), with no IVF build or sweeps; pre and HNSW cells are unchanged, labels included.
 - **Attributes** (synthetic, seeded; one value per row):
   - `ts` is V-20's `filter::ts_column(n, 31)`: a seeded permutation of 0..n, so it is uncorrelated with the vectors and any ts range of width m matches exactly m rows.
   - The **category** is the row's list in `Ivf::build(base, 16, 1024-row sample, 10 rounds, seed 23)`: a coarse k-means cluster, so it is correlated with the vectors. V-20's `category` also has 16 values but is random. Only the centroids and lists are kept (`data` is freed). V-20's `category_column` stays random, so V-21 keeps its own correlated category.

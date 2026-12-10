@@ -1,5 +1,5 @@
 //! V-21: filtered top-k by pre-, in- and post-filter over IVF-Flat and HNSW, for uncorrelated and correlated filters
-//! at five selectivities (src/NOTES.md, "Filtered search"). Usage: filtered sift <n_base> <n_queries>
+//! at five selectivities (src/NOTES.md, "Filtered search"). Usage: filtered sift <n_base> <n_queries> [crossover]
 use nanovec::bench::{end, run_config, run_config_approx, start, Rung};
 use nanovec::data::{topk_among, Vecs};
 use nanovec::exec::vectorized;
@@ -18,6 +18,8 @@ const EFC: usize = 200;
 const GRAPH_ROW: usize = 8;
 const KINDS: [&str; 3] = ["uncorrelated", "near", "far"];
 const SELECTIVITIES: [f64; 5] = [0.5, 0.1, 0.01, 0.001, 0.0001];
+/// `crossover` (1M, architect 2026-12-10): the uncorrelated filter around PLAN's crossovers, without IVF.
+const CROSSOVER: [f64; 5] = [0.1, 0.03, 0.01, 0.003, 0.001];
 
 /// Synthetic attributes: V-20's `ts` (a seeded permutation of 0..n, uncorrelated with the vectors) and the category,
 /// the row's coarse k-means cluster (correlated). `coarse` keeps centroids and lists; its row copy is dropped.
@@ -93,12 +95,12 @@ impl Attrs {
 }
 
 /// What the strategies read: the contiguous layout and its ids, the identity id map of the base (scattered layout),
-/// IVF-Flat as V-07 builds it and HNSW as V-09 builds it.
+/// IVF-Flat as V-07 builds it (None under `crossover`) and HNSW as V-09 builds it.
 struct Indexes {
     layout: Vecs<f32>,
     layout_ids: Vec<u32>,
     identity: Vec<u32>,
-    ivf: Ivf,
+    ivf: Option<Ivf>,
     hnsw: Hnsw,
 }
 
@@ -168,7 +170,7 @@ type Run = (Vec<u32>, f64, f64, usize, bool);
 
 /// Every strategy's sweep for one filter kind and selectivity; `fs[g]` is the filter of query group g.
 fn sweep(tag: &str, r: &Rung, ix: &Indexes, fs: &[Filter], group: &[usize], m: usize) {
-    let (n, nq, kernel, nlist) = (r.base.n(), r.queries.n(), r.kernel, ix.ivf.centroids.n());
+    let (n, nq, kernel) = (r.base.n(), r.queries.n(), r.kernel);
     let fq = |q: &[f32]| &fs[group[query_index(&r.queries, q)]];
     let (cap, limit) = (n / GRAPH_ROW, n.min(GRAPH_ROW * m));
     // Untimed first: every id must pass its query's filter; per-query work, attempts and give-ups go in the label.
@@ -192,30 +194,33 @@ fn sweep(tag: &str, r: &Rung, ix: &Indexes, fs: &[Filter], group: &[usize], m: u
     let scattered = |q: &[f32]| scan_selvec(&r.base, &ix.identity, &fq(q).sel, q, kernel, K);
     cell("strategy=pre layout=scattered".into(), &|q| (scattered(q), mf, mf, 1, false), &scattered);
 
-    let scanned = |q: &[f32], p: usize, tries: usize| {
-        doubling(p, nlist).take(tries).map(|x| ix.ivf.scanned(q, kernel, x) + nlist).sum::<usize>() as f64
-    };
-    for p in doubling(1, nlist) {
-        let search = |q: &[f32]| {
-            let f = fq(q);
-            ix.ivf.search_with(q, kernel, K, p, |id| f.bits[id as usize])
+    if let Some(ivf) = &ix.ivf {
+        let nlist = ivf.centroids.n();
+        let scanned = |q: &[f32], p: usize, tries: usize| {
+            doubling(p, nlist).take(tries).map(|x| ivf.scanned(q, kernel, x) + nlist).sum::<usize>() as f64
         };
-        let untimed = |q: &[f32]| (search(q), scanned(q, p, 1), scanned(q, p, 1), 1, false);
-        if done(cell(format!("strategy=in index=ivf nprobe={p}"), &untimed, &search), 1, limit) {
-            break;
+        for p in doubling(1, nlist) {
+            let search = |q: &[f32]| {
+                let f = fq(q);
+                ivf.search_with(q, kernel, K, p, |id| f.bits[id as usize])
+            };
+            let untimed = |q: &[f32]| (search(q), scanned(q, p, 1), scanned(q, p, 1), 1, false);
+            if done(cell(format!("strategy=in index=ivf nprobe={p}"), &untimed, &search), 1, limit) {
+                break;
+            }
         }
-    }
-    for p in doubling(1, nlist) {
-        let post = |q: &[f32]| {
-            let f = fq(q);
-            ivf_post(&ix.ivf, q, kernel, p, |id| f.bits[id as usize])
-        };
-        let untimed = |q: &[f32]| {
-            let (ids, tries) = post(q);
-            (ids, scanned(q, p, tries), scanned(q, p, 1), tries, false)
-        };
-        if done(cell(format!("strategy=post index=ivf nprobe={p}"), &untimed, &|q| post(q).0), 1, limit) {
-            break;
+        for p in doubling(1, nlist) {
+            let post = |q: &[f32]| {
+                let f = fq(q);
+                ivf_post(ivf, q, kernel, p, |id| f.bits[id as usize])
+            };
+            let untimed = |q: &[f32]| {
+                let (ids, tries) = post(q);
+                (ids, scanned(q, p, tries), scanned(q, p, 1), tries, false)
+            };
+            if done(cell(format!("strategy=post index=ivf nprobe={p}"), &untimed, &|q| post(q).0), 1, limit) {
+                break;
+            }
         }
     }
 
@@ -251,6 +256,8 @@ fn sweep(tag: &str, r: &Rung, ix: &Indexes, fs: &[Filter], group: &[usize], m: u
 
 fn main() -> std::io::Result<()> {
     let args: Vec<String> = std::env::args().skip(1).collect();
+    let crossover = args.get(3).is_some_and(|a| a == "crossover");
+    let (kinds, sels): (&[&str], &[f64]) = if crossover { (&["uncorrelated"], &CROSSOVER) } else { (&KINDS, &SELECTIVITIES) };
     let mut r = start(&args, K)?;
     let (n, nq, kernel) = (r.base.n(), r.queries.n(), r.kernel);
     run_config("control vectorized neon batch=1024", &r, K, |q| vectorized::search(&r.base, q, kernel, K, 1024));
@@ -263,16 +270,16 @@ fn main() -> std::io::Result<()> {
         layout,
         layout_ids,
         identity: (0..n as u32).collect(),
-        ivf: Ivf::build(&r.base, nlist, (64 * nlist).min(n), 10, 7, kernel),
+        ivf: (!crossover).then(|| Ivf::build(&r.base, nlist, (64 * nlist).min(n), 10, 7, kernel)),
         hnsw: Hnsw::build(&r.base, M, EFC, 7, kernel),
     };
     println!(
-        "build categories={CATS} category_rows_min_median_max={} nlist={nlist} hnsw_m={M} ef_construction={EFC} build_s={:.2}",
-        a.coarse.skew(), t.elapsed().as_secs_f64()
+        "build categories={CATS} category_rows_min_median_max={} nlist={} hnsw_m={M} ef_construction={EFC} build_s={:.2}",
+        a.coarse.skew(), ix.ivf.as_ref().map_or(0, |i| i.centroids.n()), t.elapsed().as_secs_f64()
     );
     let group: Vec<usize> = (0..nq).map(|q| a.group(r.queries.row(q), kernel)).collect();
-    for kind in KINDS {
-        for s in SELECTIVITIES {
+    for &kind in kinds {
+        for &s in sels {
             let m = (s * n as f64).round() as usize;
             let tag = format!("filter={kind} selectivity={s} matches={m}");
             if m < K {

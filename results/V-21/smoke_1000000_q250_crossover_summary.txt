@@ -1,0 +1,46 @@
+filter selectivity strategy setting recall10 touched first_touched attempts gave_up cycles_per_touched cycles_per_query_M
+# build categories=16 category_rows_min_median_max=17063/68754/115843 nlist=0 hnsw_m=32 ef_construction=200 build_s=564.27
+# filter=uncorrelated selectivity=0.1 matches=100000 unfiltered_top10_in_filter=0.1080
+uncorrelated 0.1 pre/layout=contiguous - 1.000000 100000.0 100000.0 1.000 0.000 38.9 3.8861
+uncorrelated 0.1 pre/layout=scattered - 1.000000 100000.0 100000.0 1.000 0.000 294.6 29.4577
+uncorrelated 0.1 in/index=hnsw ef=10 0.977600 3215.4 3215.4 1.000 0.000 348.0 1.1189
+uncorrelated 0.1 in/index=hnsw ef=20 0.995200 5298.1 5298.1 1.000 0.000 359.0 1.9018
+uncorrelated 0.1 post/index=hnsw ef=10 0.986000 9847.1 751.9 4.784 0.000 211.8 2.0860
+uncorrelated 0.1 post/index=hnsw ef=20 0.986000 9095.2 1076.0 3.784 0.000 224.5 2.0418
+uncorrelated 0.1 post/index=hnsw ef=40 0.986000 8019.1 1661.6 2.784 0.000 243.0 1.9486
+uncorrelated 0.1 post/index=hnsw ef=80 0.986000 6357.5 2725.7 1.784 0.000 280.8 1.7853
+uncorrelated 0.1 post/index=hnsw ef=160 0.990000 4793.6 4554.9 1.036 0.000 357.6 1.7141
+uncorrelated 0.1 post/index=hnsw ef=320 0.998800 7627.2 7627.2 1.000 0.000 376.7 2.8735
+# filter=uncorrelated selectivity=0.03 matches=30000 unfiltered_top10_in_filter=0.0316
+uncorrelated 0.03 pre/layout=contiguous - 1.000000 30000.0 30000.0 1.000 0.000 39.8 1.1946
+uncorrelated 0.03 pre/layout=scattered - 1.000000 30000.0 30000.0 1.000 0.000 299.5 8.9863
+uncorrelated 0.03 in/index=hnsw ef=10 0.996000 7608.4 7608.4 1.000 0.000 369.4 2.8102
+uncorrelated 0.03 post/index=hnsw ef=10 0.999200 24866.8 751.9 6.496 0.000 234.2 5.8227
+uncorrelated 0.03 post/index=hnsw ef=20 0.999200 24114.9 1076.0 5.496 0.000 241.0 5.8120
+uncorrelated 0.03 post/index=hnsw ef=40 0.999200 23038.9 1661.6 4.496 0.000 247.9 5.7104
+uncorrelated 0.03 post/index=hnsw ef=80 0.999200 21377.2 2725.7 3.496 0.000 260.7 5.5738
+uncorrelated 0.03 post/index=hnsw ef=160 0.999200 18651.5 4554.9 2.496 0.000 286.2 5.3379
+uncorrelated 0.03 post/index=hnsw ef=320 0.999200 14139.7 7627.2 1.500 0.000 338.8 4.7899
+uncorrelated 0.03 post/index=hnsw ef=640 0.999600 12754.0 12673.7 1.004 0.000 393.9 5.0243
+uncorrelated 0.03 post/index=hnsw ef=1280 1.000000 20783.9 20783.9 1.000 0.000 413.4 8.5912
+# filter=uncorrelated selectivity=0.01 matches=10000 unfiltered_top10_in_filter=0.0080
+uncorrelated 0.01 pre/layout=contiguous - 1.000000 10000.0 10000.0 1.000 0.000 41.8 0.4184
+uncorrelated 0.01 pre/layout=scattered - 1.000000 10000.0 10000.0 1.000 0.000 263.7 2.6365
+uncorrelated 0.01 in/index=hnsw ef=10 0.998000 17842.7 17842.7 1.000 0.000 389.7 6.9541
+uncorrelated 0.01 post/index=hnsw ef=10 0.999200 57202.7 751.9 8.108 0.000 273.9 15.6672
+uncorrelated 0.01 post/index=hnsw ef=20 0.999200 56450.8 1076.0 7.108 0.000 276.8 15.6269
+uncorrelated 0.01 post/index=hnsw ef=40 0.999200 55374.7 1661.6 6.108 0.000 280.6 15.5379
+uncorrelated 0.01 post/index=hnsw ef=80 0.999200 53713.1 2725.7 5.108 0.000 287.8 15.4575
+uncorrelated 0.01 post/index=hnsw ef=160 0.999200 50987.4 4554.9 4.108 0.000 303.1 15.4531
+uncorrelated 0.01 post/index=hnsw ef=320 0.999200 46432.4 7627.2 3.108 0.000 325.4 15.1095
+uncorrelated 0.01 post/index=hnsw ef=640 0.999200 38805.2 12673.7 2.108 0.000 360.9 14.0042
+# filter=uncorrelated selectivity=0.003 matches=3000 unfiltered_top10_in_filter=0.0032
+uncorrelated 0.003 pre/layout=contiguous - 1.000000 3000.0 3000.0 1.000 0.000 42.7 0.1280
+uncorrelated 0.003 pre/layout=scattered - 1.000000 3000.0 3000.0 1.000 0.000 135.6 0.4068
+uncorrelated 0.003 in/index=hnsw ef=10 0.999600 40047.6 40047.6 1.000 0.000 421.8 16.8914
+uncorrelated 0.003 post/index=hnsw ef=10 0.468000 108342.5 751.9 9.776 0.532 317.4 34.3895
+# filter=uncorrelated selectivity=0.001 matches=1000 unfiltered_top10_in_filter=0.0012
+uncorrelated 0.001 pre/layout=contiguous - 1.000000 1000.0 1000.0 1.000 0.000 47.5 0.0475
+uncorrelated 0.001 pre/layout=scattered - 1.000000 1000.0 1000.0 1.000 0.000 68.7 0.0687
+uncorrelated 0.001 in/index=hnsw ef=10 0.956000 79692.6 79692.6 1.000 0.044 466.5 37.1773
+uncorrelated 0.001 post/index=hnsw ef=10 0.032000 124017.1 751.9 10.360 0.968 337.5 41.8527

@@ -235,3 +235,22 @@ At lower recall targets the index strategies reach further down:
       - Peak RSS ≈ 1.35 GB: base 512 MB + layout 512 MB + HNSW 282 MB + filters.
     - **Before timing,** an untimed 1M smoke (~18 min) checks time and RSS.
     - Near at 1M is optional, as a second batch: it would add ~6 min per process.
+- **Architect, 2026-12-10:** 1M proposal approved: uncorrelated only at 10 / 3 / 1 / 0.3 / 0.1%, pre (both layouts), HNSW in and post, nq 250; a 2.4 h batch is fine.
+- 2026-12-10 (implementer; untimed, during a build window, timing **NOT REPRESENTATIVE**):
+  - **`crossover` argument** (`filtered sift <n> <nq> crossover`): only the uncorrelated filter at those five selectivities, and `Indexes.ivf` is None, so there is no IVF build or sweep. Cell labels keep their format; the build line prints `nlist=0`.
+  - **Tests** (`results/V-21/tests.txt`): no warnings, 45 pass.
+  - **Equivalence** (`equivalence_10000.txt`): V-09 25/25 and V-16 13/13 labels identical.
+  - **1M smoke** (`results/V-21/smoke_1000000_q250_crossover*.txt`, `smoke_1000000_q250_mem.txt`): **816 s wall, peak RSS 1.37 GB.**
+    - `/usr/bin/time` reports 0 page faults and 0 swaps for the process.
+    - System swap went 4,821 → 4,911 MB over the run; it was already high from other work, and V-23 was building alongside.
+    - The HNSW build took 564 s. The markers sit within 1.2% of the reference.
+  - **Untimed readings, to be confirmed by the gated batch:**
+    - Contiguous pre loses to HNSW in at 10% (3.89M vs 1.90M at recall 0.995) and wins at 3% (1.19M vs 2.81M).
+    - Scattered pre loses at 3% (8.99M) and wins at 1% (2.64M vs HNSW in 6.95M).
+  - **Gated command:**
+    ```
+    scripts/gated.sh results/V-21 n1000000- target/release/filtered sift 1000000 250 crossover
+    python3 -I scripts/table.py --min-pshare 0.99 results/V-21/n1000000-[0-9]*_run*.txt > results/V-21/table_1000000_cycles.txt
+    python3 -I scripts/v21-cheapest.py 1000000 results/V-21/table_1000000_cycles.txt > results/V-21/cheapest_1000000.txt
+    ```
+    That is ≈ 14 min per process, ≈ 1.9 h per batch of 8.
