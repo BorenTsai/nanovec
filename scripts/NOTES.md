@@ -28,3 +28,6 @@
 
 ## v21-cheapest.py (V-21)
 - Reads a `table.py` output of `filtered` runs. For each (filter, selectivity), recall target 0.90/0.95/0.99 and strategy (`pre layout=…`, `in|post index=ivf|hnsw`), it prints the cheapest cell reaching the target in cycles per query (median `cycles_per_touched` × `touched_per_query`), ranked cheapest first, with its setting, recall, attempts, gave-up share and speedup over the same-process flat control.
+
+## v22-perquery.py (V-22)
+- Reads a `table.py` output of `attrindex` runs. For each (column, selectivity), it prints every `find` and `prefilter` cell in cycles per query (median, min and max `cycles_per_row` × `matches_per_query`), find cells first, each group cheapest first. `index_build` and `insert` lines pass through per row.

@@ -164,6 +164,7 @@
   - `category_column` is u8 with 16 values, uniform.
   - There is no `tenant` column: no V-20 cell needs one, and a u32 equality test prices like `ts`'s compare.
 - **Selectivity.** `window(j, of, n)` is "ts is in the j-th of `of` equal ranges of 0..n", written as one wrapping compare (`ts − start < width`, start = ⌈j·n / of⌉).
+  - V-22 split out `window_range(j, of, n)`, the same (start, end), for the sorted index's binary searches. The predicate instances' asm is unchanged (`results/V-22/asm_check.txt`).
   - Window 0 is the ticket's `ts < t`, with t = ⌈n / of⌉. `of` = 2, 10, 100, 1000 gives 50 / 10 / 1 / 0.1%.
   - When `of` divides n, every window matches exactly n / of rows. A test checks every ts value against ⌊t·of / n⌋, and checks the window sizes.
   - `category == 3` is one ~6.25% predicate on a 1-byte column. Predicate lines print the exact `matches`.
@@ -180,6 +181,7 @@
   - The columns fit in the 16 MiB L2 (ts: 0.4 MB at 100K, 4 MB at 1M) and are re-read every pass, so these prices are expected to be compute-side, not DRAM (NOT VERIFIED: no cache counters).
 - **Layouts.**
   - **contiguous:** `cluster_by` copies the base in key order (ties in id order), as IVF-Flat copies its lists. It returns the rows, the id map and the reordered key. A window is then one block of positions.
+    - Since V-22, `cluster_by` is V-22's `Sorted::build` on the key plus the row copy.
   - **scattered:** the base as loaded, with the identity id map. A window's rows are uniform random ids, visited in ascending order, because a predicate's selection vector is sorted. V-14's `random` visited a shuffled order instead.
   - Both layouts read `ids[p]` for every scored row (4 B per row), as IVF-Flat does.
 - **Scans** (cells 2–3): exact top-k by (distance, original id) through `push_topk`, so ties break as in `data::topk_among`. Each matching row is one kernel call (no 1024-row distance column; V-14 measured batching at 1.01–1.08×).
@@ -251,3 +253,30 @@
 - **`Hnsw::search_rows` takes `budget`** (V-21). Every other caller (`search_with`, `insert`, V-16's `hnsw_search`) passes `usize::MAX`, so their walks are unchanged; one test in `hnsw.rs` checks this.
   - The only addition to the loop is one compare per expansion.
   - **Checked** (`results/V-21/equivalence_10000.txt`): `hnsw sift 10000 1000` matches `results/V-09/table_10000.txt` on 25/25 labels, and `sq` matches V-16's smoke on 13/13. Labels and recall are compared, not ids.
+
+## Attribute indexes (V-22)
+- **`src/bin/attrindex.rs`**, run as `attrindex sift <n>` (one query, single thread, k = 10). It uses V-20's attributes (`ts_column(n, 21)`, `category_column(n, 22)`), V-20's `scan_selvec` and V-20's scattered layout (the base as loaded, identity ids).
+- **Indexes** (`filter.rs`):
+  - `posting_lists(col, 16)`: per category value, the ascending ids of its rows. It is the selection vector itself, so finding costs nothing per query; there is no find cell for it.
+  - `value_bitmaps(col, 16)`: one n-bit bitmap per value, laid out as V-20's bitmaps. `select_bits` turns one into a selection vector: n/64 word tests, then a `trailing_zeros` per set bit.
+  - `Sorted`: the row ids in key order (ties in id order) and their keys, 8 B per row. `run(lo, hi)` is the ids with lo ≤ key < hi, found by two `partition_point`s, in key order. `select` copies the run and sorts it by id, the order a predicate writes and V-20/V-21's pre-filter scans.
+- **Selectivities.** `category = v` (6.25%, the only one a 16-value column offers), and `ts` in a window at V-21's 50 / 10 / 1 / 0.1 / 0.01%. A cell with fewer than k matches per query is skipped, as in V-21 (0.01% at 10K).
+- **A pass is one query per value or per window, in a seeded order**, as in V-20: every row matches once per pass, so the units are V-20's scan units.
+  - Lines are per matching row, n per pass. Per query = `cycles_per_row` × `matches_per_query`; `scripts/v22-perquery.py` does this on a `table.py` output.
+  - The column-scan cells at 0.01% read the column `of` = 10,000 times per pass: ~4–5 s per pass at 1M, about 25 s per cell (arithmetic).
+- **Cells.**
+  - `find via=…`: the selection vector alone: column scan (V-20's `select_branchy` / `select_branchless`), `bitmap` (`select_bits`), `sorted` (`Sorted::select`).
+  - `prefilter via=…`: the same finder, then `scan_selvec` over the scattered rows, per query.
+    - `posting` scans the list as it is.
+    - `sorted_run` scans `Sorted::run` as it is: no copy and no sort, but rows in random id order. The heap orders by (distance, id), so the top-k does not depend on the visiting order (tested).
+  - `index_build`: building from the column. A posting-list build is n appends in id order, and a bitmap build is n bit sets into words allocated first. `Sorted::build` is a stable sort.
+  - `insert`:
+    - **Posting lists:** rows n..2n with seeded categories (`category_column(n, 24)`) appended, then truncated back each pass. After the warm-up, capacity is already there, so this is an append without reallocation; the build includes the growth.
+    - **Bitmaps:** the same rows' bits set in bitmaps grown to 2n bits beforehand. Repeated passes set the same bits again.
+    - **Sorted:** 1,000 seeded ts values in 0..n, each a `Vec::insert` into both arrays (a shift of about half of 8 B × n). Each pass works on a fresh clone of the index, which has exact capacity.
+      - So the first insert also reallocates both arrays, and the clone is freed at the end of the pass.
+      - Per 1,000 inserts that adds one 8n-byte copy, up to one more on growth, and one free. Random keys make this the worst case.
+  - `memory` lines (untimed): allocated bytes from capacities. Posting lists built by `push` carry Vec's growth slack.
+- **Not measured:** the contiguous layout. Clustered by the attribute, a range is a block of positions found by two binary searches, and V-20/V-21 price its scan. Appending to a sorted index whose keys arrive in order (timestamps of new rows) is a push, like a posting-list append (NOT VERIFIED: not measured).
+- **Untested:** the posting-append and bit-set insert loops are inline in the binary; only `Sorted::insert` has a test.
+- **Find cells are L2-resident.** The column or index they read (ts 0.4 MB, sorted 0.8 MB at 100K; 4 / 8 MB at 1M) fits the 16 MiB L2; only prefilter cells read the base from DRAM.
