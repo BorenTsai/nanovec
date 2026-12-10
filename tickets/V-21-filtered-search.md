@@ -70,21 +70,23 @@ Given a filter of selectivity s, which strategy wins at each recall target, and 
     - `ts` is `ts_column(n, 31)`, the same construction as before, so the filters are unchanged.
     - The contiguous layout is `cluster_by` on category·n + ts. A test checks that its ids are the categories' ts-ordered lists end to end.
     - `bits: Vec<bool>` stays the `keep`.
-  - **Pre-adoption smoke** (`results/V-21/smoke_100000_pre_adoption*.txt`, nq 1,000): 1,825 s wall, peak RSS 215 MB. Most of the time was in dominated cells (`…_summary.txt`):
-    - IVF post-filter from nprobe 1 rescans up to 2.7n rows per query at 30–48 s per cell.
+  - **Pre-adoption smoke** (`results/V-21/smoke_100000_pre_adoption*.txt`, nq 1,000): 1,825 s wall, peak RSS 215 MB. Most cells were dominated (`…_summary.txt`, from `scripts/v21-cells.py`):
+    - IVF post-filter from nprobe 1 rescans up to 2.7n rows per query.
     - IVF in-filter sweeps run to nlist.
     - HNSW sweeps continue while 87–99% of queries give up.
-  - **Sweep stop rule tightened.** A sweep now stops at the first cell that costs as much as exact pre-filter over scattered rows or a flat scan: touched ≥ min(n, 8m) streamed-row equivalents (an IVF row = 1, an HNSW distance = 8). The recall-0.99 rule stays. Replaying the pre-adoption cells under the new rule cuts cell time 1,711 → 1,011 s at nq 1,000, or ~530 s at nq 500.
+  - **Sweep stop rule tightened.** A sweep now stops at the first cell that costs as much as exact pre-filter over scattered rows or a flat scan: touched ≥ min(n, 8m) streamed-row equivalents (an IVF row = 1, an HNSW distance = 8). The recall-0.99 rule stays. Replaying the pre-adoption cells under the new rule gives an estimated 1,711 → 1,011 s of cells at nq 1,000, or ~530 s at nq 500. **NOT VERIFIED:** arithmetic over the saved cells; the replay was not saved.
   - **Chosen nq = 500.** Post-adoption smoke (`results/V-21/smoke_100000_q500*.txt`): **630 s wall, peak RSS 254 MB.** Its markers are within 1.5% of the reference (an untimed run). `bench::reps` keeps ≥ 100 ms × 5 reps per cell at any nq.
-  - **What the untimed run already shows (100K, cycles NOT REPRESENTATIVE; `…_q500_cheapest.txt`):**
+  - **What the untimed run already shows (100K, cycles NOT REPRESENTATIVE; `…_q500_cheapest.txt`).** Every uncorrelated number here is **superseded**: the filter was the same rows for every query (review FAIL, see the review-fix entry below).
     - **Correlation check** (`unfiltered_top10_in_filter`): uncorrelated ≈ s (0.51, 0.11, 0.012); near 1.00 / 0.73 / 0.11 at 50 / 10 / 1%; far ≤ 0.001 at every s.
       - Below one category (~6%), near is a random subset of the query's own category, so it carries less correlation.
     - **Uncorrelated, recall 0.99:**
       - HNSW in-filter wins at 50% (0.50M cycles vs pre contiguous 1.93M).
-      - Pre-filter contiguous wins from 10% down (0.39M vs HNSW in 0.91M and IVF in nprobe 128 ~0.69M).
-      - So at 100K the crossover lies between 10% and 50%. The prediction's ~2.7% is 1M arithmetic, where flat costs 10× more per query and HNSW only ~3×. Test it at 1M.
-    - **Scattered vs contiguous pre-filter at 100K:** 2.4× apart at 50% (4.67M vs 1.93M), ~1.0–1.3× at ≤ 1%. The 100K base (51 MB) is partly cache-resident.
-    - **HNSW in-filter work grows ~1/s.**
+      - Pre-filter contiguous wins from 10% down (0.39M vs HNSW in 0.91M and IVF in nprobe 128 0.61M = 49.18 × 12,373.9).
+      - So at 100K the crossover lies between 10% and 50%. The prediction's ~2.7% is 1M arithmetic. From 100K to 1M, flat costs 9.7× more per query (3.60M → 35.06M) and HNSW at recall 0.99 only 3.3× more (0.289M → 0.952M) (`results/V-09/speedup.txt`). Test it at 1M.
+    - **Scattered vs contiguous pre-filter at 100K:** 2.4× apart at 50% (4.67M vs 1.93M). At 10% the ratios are near 4.1×, far 2.2×, uncorrelated 1.26× (cycles per row: 161.6 / 39.5, 102.3 / 46.5, 48.6 / 38.7).
+      - The narrow uncorrelated gap at ≤ 10% comes from the same-rows filter (every query re-read one cached set), not from the 51 MB base.
+      - **NOT VERIFIED:** SIFT stores neighbouring descriptors of an image at nearby ids, so a whole-category "scattered" filter may hold id runs. Near 50% scattered costs 60 cycles/row against 93 for uncorrelated.
+    - **HNSW in-filter work grows more slowly than 1/s:** 2.8× for 5× lower s (50 → 10%), 3.9× for 10× (10 → 1%), and the 1% figure is already cut by the cap.
       - At ef 10: 891 → 2,465 → 9,540 distances at 50 / 10 / 1%.
       - At 1%, 18% of queries hit the n/8 cap (recall 0.82). At ≤ 0.1%, every query gives up.
       - So at 100K the graph breaks at ~1% under the cap, before any ef growth below 1% can be seen.
@@ -102,3 +104,34 @@ Given a filter of selectivity s, which strategy wins at each recall target, and 
     python3 -I scripts/v21-cheapest.py 100000 results/V-21/table_100000_cycles.txt > results/V-21/cheapest_100000.txt
     ```
     That is ~10.5 min per process, so ~85 min per batch of 8.
+- **Reviews (2026-12-09): correctness FAIL, simplicity FAIL.** The architect aborted the timed batch after 4 runs; they are set aside in `results/V-21/aborted-2026-12-09-same-rows/` and never cited. The fixes:
+  1. **Uncorrelated filter: same rows for every query.** Small-m cells priced cache hits.
+  2. **Post sweeps stopped on total cost.** That cost falls as the start rises.
+  3. **Graph sweeps ran on after most queries gave up.**
+  4. **Notes, log and evidence.** The NOTES equivalence pointer, several Work log numbers and the unsaved summary generator needed fixing.
+  5. **Simplicity items.**
+- 2026-12-09 (implementer, review fixes; untimed runs while no timed run was active, timing **NOT REPRESENTATIVE**):
+  - **Uncorrelated filter.** Group g takes the ts window j·m ≤ ts < (j+1)·m with j = g mod n/m (two `partition_point`s per category list), so `Filter` now holds one ts range per category. The test checks the window for every group.
+    - 16 groups touch at most 16·m distinct rows, which still fit in cache at 100K for small m.
+  - **Stop rules.**
+    - Post sweeps stop on the **first attempt's** cost: `first_touched_per_query`, new on every label.
+    - Every sweep stops once ≥ half its queries give up.
+    - NOTES, "Sweeps", explains why.
+  - **Simplicity.**
+    - `layout` is `lists.concat()` plus a gather; the `cluster_by` key is gone.
+    - `Ivf::skew` moved from `fresh.rs` into `ivf.rs`, and the category line uses it.
+    - 1024 is inlined, the unreachable `|| e == base.n()` is removed, and m is computed once and passed to `sweep`.
+    - `v21-cheapest.py` warns when `table.py` dropped reps.
+  - **Evidence.**
+    - `scripts/v21-cells.py` generates every `results/V-21/*_summary.txt`.
+    - The `*_stamped.txt` duplicates are dropped, and with them the per-cell-seconds claims.
+    - NOTES now points to `results/V-21/equivalence_10000.txt`.
+  - **Build and tests** (`results/V-21/tests.txt`): no warnings; 45 pass.
+  - **Equivalence** (`equivalence_10000.txt`): V-09 25/25 and V-16 13/13 labels identical, after the fixes.
+  - **Smoke** (`results/V-21/smoke_100000_q500_windows*.txt`, nq 500): **837 s wall, peak RSS 210 MB**, longer than the 630 s target run. Post-filter IVF sweeps grow 60 → 86 cells, because the first-attempt rule lets them run to larger starts.
+  - **Uncorrelated check:** `unfiltered_top10_in_filter` = 0.498 / 0.098 / 0.0098 / 0.0012 at 50 / 10 / 1 / 0.1%, now ≈ s exactly.
+  - **Scattered pre-filter per matching row** (`…_windows_summary.txt`, median of 5 reps, one untimed process):
+    - 10%: uncorrelated **217**, near 187, far 76 cycles. Contiguous: 42 / 40 / 38.
+    - 50%: uncorrelated 110, near 70, far 72.
+    - So the uncorrelated filter is no longer the cheapest; the same-rows artefact is gone.
+    - HNSW cycles per distance in this run (344–575) are well above V-09's 180–300, so this process was disturbed. Only the gated runs count.

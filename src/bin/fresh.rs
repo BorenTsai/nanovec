@@ -65,20 +65,13 @@ fn means(b: &[bool], x: impl Fn(usize) -> f64) -> [f64; 3] {
     [sum[0] / cnt[0], sum[1] / cnt[1], sum[2] / cnt[2]]
 }
 
-/// "min/median/max" rows per list: the skew fixed centroids pick up under inserts.
-fn skew(ivf: &Ivf) -> String {
-    let mut lens: Vec<usize> = (0..ivf.centroids.n()).map(|l| ivf.list_len(l)).collect();
-    lens.sort_unstable();
-    format!("{}/{}/{}", lens[0], lens[lens.len() / 2], lens[lens.len() - 1])
-}
-
 /// Bytes, list skew and one recall/cost line per index; first, untimed, asserts no result is a tombstone
 /// and splits recall and work into B queries and the rest.
 fn cells(tag: &str, at: &str, r: &Rung, dead: &[bool], s: &Settings, ix: &Indexes, v: &View) {
     let (hb, hu) = (ix.hnsw.bytes(), ix.hnsw.bytes_used(v.ins));
     let flat_b = ix.flat.as_ref().map_or("-".to_string(), |f| f.bytes().to_string());
     println!("{tag} bytes {at} flat={flat_b} ivf={} ivfpq={} hnsw={hb} hnsw_bytes_used={hu}", ix.ivf.bytes(), ix.pq.bytes());
-    println!("{tag} lists {at} ivf_min_median_max={} ivfpq_min_median_max={}", skew(&ix.ivf), skew(&ix.pq.ivf));
+    println!("{tag} lists {at} ivf_min_median_max={} ivfpq_min_median_max={}", ix.ivf.skew(), ix.pq.ivf.skew());
     let qr = |q: usize| r.queries.row(q);
     let cell = |label: String, touched: f64, f: &dyn Fn(&[f32]) -> Vec<u32>| {
         let [_, rb, rr] = means(&s.b, |q| {

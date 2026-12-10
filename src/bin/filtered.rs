@@ -3,14 +3,13 @@
 use nanovec::bench::{end, run_config, run_config_approx, start, Rung};
 use nanovec::data::{topk_among, Vecs};
 use nanovec::exec::vectorized;
-use nanovec::filter::{cluster_by, scan_selvec, ts_column};
+use nanovec::filter::{scan_selvec, ts_column};
 use nanovec::hnsw::Hnsw;
 use nanovec::ivf::Ivf;
 use nanovec::kernels::Kernel;
 use std::time::Instant;
 
 const K: usize = 10;
-const BATCH: usize = 1024;
 /// Categories are coarse k-means clusters (V-20's random `category` also has 16 values).
 const CATS: usize = 16;
 const M: usize = 32;
@@ -52,16 +51,11 @@ impl Attrs {
         Attrs { ts, coarse, lists }
     }
 
-    /// The contiguous layout: V-20's `cluster_by` on the key category·n + ts, so every filter is at most CATS runs and
-    /// category c starts at `coarse.offsets[c]`. Returns the rows and their ids.
+    /// The contiguous layout: the rows of the categories' ts-ordered lists end to end (category c from
+    /// `coarse.offsets[c]`), so every filter is at most CATS runs. Returns the rows and their ids.
     fn layout(&self, base: &Vecs<f32>) -> (Vecs<f32>, Vec<u32>) {
-        let n = self.ts.len();
-        let mut key = vec![0u32; n];
-        for (c, l) in self.lists.iter().enumerate() {
-            l.iter().for_each(|&i| key[i as usize] = (c * n) as u32 + self.ts[i as usize]);
-        }
-        let (rows, ids, _) = cluster_by(base, &key);
-        (rows, ids)
+        let ids = self.lists.concat();
+        (Vecs { dim: base.dim, data: ids.iter().flat_map(|&i| base.row(i as usize)).copied().collect() }, ids)
     }
 
     /// A query's group: its category (nearest coarse centroid). Near and far filters are defined per group.
@@ -69,26 +63,28 @@ impl Attrs {
         self.coarse.probes(q, kernel, 1)[0]
     }
 
-    /// Filter `kind` for group `g`: m rows from the fronts of the categories' ts-ordered lists. Uncorrelated is
-    /// `ts < m`; near / far fill whole categories by centroid distance from g's, nearest / farthest first.
+    /// Filter `kind` for group `g`: m rows, one ts range per category list. Uncorrelated is the ts window j·m..(j+1)·m,
+    /// j = g mod n/m; near / far fill whole categories by centroid distance from g's, nearest / farthest first.
     fn filter(&self, kind: &str, m: usize, g: usize, kernel: Kernel) -> Filter {
-        let take: Vec<usize> = if kind == "uncorrelated" {
-            self.lists.iter().map(|l| l.partition_point(|&i| (self.ts[i as usize] as usize) < m)).collect()
+        let span: Vec<(usize, usize)> = if kind == "uncorrelated" {
+            let j = g % (self.ts.len() / m);
+            let at = |l: &[u32], t: usize| l.partition_point(|&i| (self.ts[i as usize] as usize) < t);
+            self.lists.iter().map(|l| (at(l, j * m), at(l, (j + 1) * m))).collect()
         } else {
             let mut order = self.coarse.probes(self.coarse.centroids.row(g), kernel, CATS);
             if kind == "far" {
                 order.reverse();
             }
-            let (mut take, mut left) = (vec![0; CATS], m);
+            let (mut span, mut left) = (vec![(0, 0); CATS], m);
             for c in order {
-                take[c] = left.min(self.lists[c].len());
-                left -= take[c];
+                span[c].1 = left.min(self.lists[c].len());
+                left -= span[c].1;
             }
-            take
+            span
         };
         let off = &self.coarse.offsets;
-        let pos = (0..CATS).flat_map(|c| (off[c]..off[c] + take[c]).map(|p| p as u32)).collect();
-        let mut sel: Vec<u32> = (0..CATS).flat_map(|c| self.lists[c][..take[c]].iter().copied()).collect();
+        let pos = (0..CATS).flat_map(|c| (off[c] + span[c].0..off[c] + span[c].1).map(|p| p as u32)).collect();
+        let mut sel: Vec<u32> = (0..CATS).flat_map(|c| self.lists[c][span[c].0..span[c].1].iter().copied()).collect();
         sel.sort_unstable();
         let mut bits = vec![false; self.ts.len()];
         sel.iter().for_each(|&i| bits[i as usize] = true);
@@ -146,7 +142,7 @@ fn hnsw_post(
             break;
         }
         let ids: Vec<u32> = beam.into_iter().filter(|&id| keep(id)).take(K).collect();
-        if ids.len() == K || e == base.n() {
+        if ids.len() == K {
             return (ids, dists, tries);
         }
     }
@@ -161,36 +157,40 @@ fn query_index(qs: &Vecs<f32>, q: &[f32]) -> usize {
     i
 }
 
-/// A sweep ends at a cell reaching recall 0.99 in one attempt per query (larger settings only cost more), or costing
-/// `limit` streamed rows (`weight` per touched vector): exact pre-filter over scattered rows or a flat scan's worth.
-fn done((recall, touched, attempts): (f64, f64, f64), weight: usize, limit: usize) -> bool {
-    (recall >= 0.99 && attempts <= 1.0) || touched * weight as f64 >= limit as f64
+/// A sweep ends at recall 0.99 in one attempt per query, at half its queries giving up, or once the first attempt
+/// alone costs `limit` streamed rows (`weight` per touched vector); src/NOTES.md, "Sweeps".
+fn done((recall, first, attempts, gave_up): (f64, f64, f64, f64), weight: usize, limit: usize) -> bool {
+    (recall >= 0.99 && attempts <= 1.0) || gave_up >= 0.5 || first * weight as f64 >= limit as f64
 }
 
-/// One query's untimed run of a strategy: ids, vectors touched, attempts, and whether it gave up at the cap.
-type Run = (Vec<u32>, f64, usize, bool);
+/// One query's untimed run of a strategy: ids, vectors touched in all and in the first attempt, attempts, gave up.
+type Run = (Vec<u32>, f64, f64, usize, bool);
 
 /// Every strategy's sweep for one filter kind and selectivity; `fs[g]` is the filter of query group g.
-fn sweep(tag: &str, r: &Rung, ix: &Indexes, fs: &[Filter], group: &[usize]) {
-    let (n, nq, kernel, nlist, m) = (r.base.n(), r.queries.n(), r.kernel, ix.ivf.centroids.n(), fs[0].sel.len() as f64);
+fn sweep(tag: &str, r: &Rung, ix: &Indexes, fs: &[Filter], group: &[usize], m: usize) {
+    let (n, nq, kernel, nlist) = (r.base.n(), r.queries.n(), r.kernel, ix.ivf.centroids.n());
     let fq = |q: &[f32]| &fs[group[query_index(&r.queries, q)]];
-    let (cap, limit) = (n / GRAPH_ROW, n.min(GRAPH_ROW * fs[0].sel.len()));
-    // Untimed first: every id must pass its query's filter; per-query touched, attempts and give-ups go in the label.
+    let (cap, limit) = (n / GRAPH_ROW, n.min(GRAPH_ROW * m));
+    // Untimed first: every id must pass its query's filter; per-query work, attempts and give-ups go in the label.
     let cell = |label: String, untimed: &dyn Fn(&[f32]) -> Run, search: &dyn Fn(&[f32]) -> Vec<u32>| {
-        let (mut touched, mut tries, mut gave_up) = (0.0, 0, 0);
+        let (mut touched, mut first, mut tries, mut gave_up) = (0.0, 0.0, 0, 0);
         for q in (0..nq).map(|q| r.queries.row(q)) {
-            let (ids, t, a, g) = untimed(q);
+            let (ids, t, f, a, g) = untimed(q);
             assert!(ids.iter().all(|&id| fq(q).bits[id as usize]), "{tag} {label}: an id fails the filter");
-            (touched, tries, gave_up) = (touched + t, tries + a, gave_up + g as usize);
+            (touched, first, tries, gave_up) = (touched + t, first + f, tries + a, gave_up + g as usize);
         }
-        let (t, a, g) = (touched / nq as f64, tries as f64 / nq as f64, gave_up as f64 / nq as f64);
-        let label = format!("{tag} {label} touched_per_query={t:.1} attempts_per_query={a:.3} gave_up_per_query={g:.3}");
-        (run_config_approx(&label, r, K, t, search), t, a)
+        let per = |x: f64| x / nq as f64;
+        let (t, f, a, g) = (per(touched), per(first), per(tries as f64), per(gave_up as f64));
+        let label = format!(
+            "{tag} {label} touched_per_query={t:.1} attempts_per_query={a:.3} gave_up_per_query={g:.3} first_touched_per_query={f:.1}"
+        );
+        (run_config_approx(&label, r, K, t, search), f, a, g)
     };
+    let mf = m as f64;
     let contiguous = |q: &[f32]| scan_selvec(&ix.layout, &ix.layout_ids, &fq(q).pos, q, kernel, K);
-    cell("strategy=pre layout=contiguous".into(), &|q| (contiguous(q), m, 1, false), &contiguous);
+    cell("strategy=pre layout=contiguous".into(), &|q| (contiguous(q), mf, mf, 1, false), &contiguous);
     let scattered = |q: &[f32]| scan_selvec(&r.base, &ix.identity, &fq(q).sel, q, kernel, K);
-    cell("strategy=pre layout=scattered".into(), &|q| (scattered(q), m, 1, false), &scattered);
+    cell("strategy=pre layout=scattered".into(), &|q| (scattered(q), mf, mf, 1, false), &scattered);
 
     let scanned = |q: &[f32], p: usize, tries: usize| {
         doubling(p, nlist).take(tries).map(|x| ix.ivf.scanned(q, kernel, x) + nlist).sum::<usize>() as f64
@@ -200,7 +200,7 @@ fn sweep(tag: &str, r: &Rung, ix: &Indexes, fs: &[Filter], group: &[usize]) {
             let f = fq(q);
             ix.ivf.search_with(q, kernel, K, p, |id| f.bits[id as usize])
         };
-        let untimed = |q: &[f32]| (search(q), scanned(q, p, 1), 1, false);
+        let untimed = |q: &[f32]| (search(q), scanned(q, p, 1), scanned(q, p, 1), 1, false);
         if done(cell(format!("strategy=in index=ivf nprobe={p}"), &untimed, &search), 1, limit) {
             break;
         }
@@ -212,7 +212,7 @@ fn sweep(tag: &str, r: &Rung, ix: &Indexes, fs: &[Filter], group: &[usize]) {
         };
         let untimed = |q: &[f32]| {
             let (ids, tries) = post(q);
-            (ids, scanned(q, p, tries), tries, false)
+            (ids, scanned(q, p, tries), scanned(q, p, 1), tries, false)
         };
         if done(cell(format!("strategy=post index=ivf nprobe={p}"), &untimed, &|q| post(q).0), 1, limit) {
             break;
@@ -226,7 +226,7 @@ fn sweep(tag: &str, r: &Rung, ix: &Indexes, fs: &[Filter], group: &[usize]) {
         };
         let untimed = |q: &[f32]| {
             let (ids, dists) = search(q);
-            (ids, dists as f64, 1, dists >= cap)
+            (ids, dists as f64, dists as f64, 1, dists >= cap)
         };
         if done(cell(format!("strategy=in index=hnsw ef={ef}"), &untimed, &|q| search(q).0), GRAPH_ROW, limit) {
             break;
@@ -238,8 +238,10 @@ fn sweep(tag: &str, r: &Rung, ix: &Indexes, fs: &[Filter], group: &[usize]) {
             hnsw_post(&ix.hnsw, &r.base, q, kernel, ef, cap, |id| f.bits[id as usize])
         };
         let untimed = |q: &[f32]| {
+            // The first attempt is one unfiltered search at the starting ef, cut at the cap.
+            let first = ix.hnsw.search_rows(&r.base, q, kernel, ef, ef, cap, |_| true).1.dists;
             let (ids, dists, tries) = post(q);
-            (ids, dists as f64, tries, dists >= cap)
+            (ids, dists as f64, first as f64, tries, dists >= cap)
         };
         if done(cell(format!("strategy=post index=hnsw ef={ef}"), &untimed, &|q| post(q).0), GRAPH_ROW, limit) {
             break;
@@ -251,7 +253,7 @@ fn main() -> std::io::Result<()> {
     let args: Vec<String> = std::env::args().skip(1).collect();
     let mut r = start(&args, K)?;
     let (n, nq, kernel) = (r.base.n(), r.queries.n(), r.kernel);
-    run_config("control vectorized neon batch=1024", &r, K, |q| vectorized::search(&r.base, q, kernel, K, BATCH));
+    run_config("control vectorized neon batch=1024", &r, K, |q| vectorized::search(&r.base, q, kernel, K, 1024));
     let top = Vecs { dim: r.gt.dim, data: r.gt.data.clone() };
     let t = Instant::now();
     let a = Attrs::new(&r.base, kernel);
@@ -264,11 +266,9 @@ fn main() -> std::io::Result<()> {
         ivf: Ivf::build(&r.base, nlist, (64 * nlist).min(n), 10, 7, kernel),
         hnsw: Hnsw::build(&r.base, M, EFC, 7, kernel),
     };
-    let mut sizes: Vec<usize> = a.lists.iter().map(Vec::len).collect();
-    sizes.sort_unstable();
     println!(
-        "build categories={CATS} category_rows_min_median_max={}/{}/{} nlist={nlist} hnsw_m={M} ef_construction={EFC} build_s={:.2}",
-        sizes[0], sizes[CATS / 2], sizes[CATS - 1], t.elapsed().as_secs_f64()
+        "build categories={CATS} category_rows_min_median_max={} nlist={nlist} hnsw_m={M} ef_construction={EFC} build_s={:.2}",
+        a.coarse.skew(), t.elapsed().as_secs_f64()
     );
     let group: Vec<usize> = (0..nq).map(|q| a.group(r.queries.row(q), kernel)).collect();
     for kind in KINDS {
@@ -284,7 +284,7 @@ fn main() -> std::io::Result<()> {
             let kept: usize = (0..nq).map(|q| top.row(q)[..K].iter().filter(|&&id| fs[group[q]].bits[id as usize]).count()).sum();
             println!("{tag} unfiltered_top{K}_in_filter={:.4}", kept as f64 / (nq * K) as f64);
             r.gt = Vecs { dim: K, data: (0..nq).flat_map(|q| topk_among(&r.base, &fs[group[q]].sel, r.queries.row(q), K)).collect() };
-            sweep(&tag, &r, &ix, &fs, &group);
+            sweep(&tag, &r, &ix, &fs, &group, m);
         }
     }
     end(&r);
@@ -322,10 +322,13 @@ mod tests {
                     let mut ids: Vec<u32> = f.pos.iter().map(|&p| layout_ids[p as usize]).collect();
                     ids.sort_unstable();
                     assert_eq!(ids, f.sel, "{label}");
-                    // Near takes the group's own category first, far last; uncorrelated is exactly ts < m.
+                    // Near takes the group's own category first, far last; uncorrelated is ts window j = grp mod n/m.
                     let (own, size) = (f.sel.iter().filter(|&&i| cat[i as usize] == grp).count(), a.lists[grp].len());
                     match kind {
-                        "uncorrelated" => assert!(f.sel.iter().all(|&i| (a.ts[i as usize] as usize) < m), "{label}"),
+                        "uncorrelated" => {
+                            let j = grp % (n / m);
+                            assert!(f.sel.iter().all(|&i| (a.ts[i as usize] as usize) / m == j), "{label}")
+                        }
                         "near" => assert_eq!(own, m.min(size), "{label}"),
                         _ => assert_eq!(own, m.saturating_sub(n - size), "{label}"),
                     }
@@ -353,7 +356,7 @@ mod tests {
         let a = Attrs::new(&base, kern);
         let ivf = Ivf::build(&base, 20, n, 5, 7, kern);
         let g = Hnsw::build(&base, 8, 64, 11, kern);
-        let f = a.filter("uncorrelated", 20, 0, kern);
+        let f = a.filter("uncorrelated", 20, 3, kern);
         let keep = |id: u32| f.bits[id as usize];
         let q = synthetic(1, 16, 100).data;
         let (ids, tries) = ivf_post(&ivf, &q, kern, 1, keep);

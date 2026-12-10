@@ -201,21 +201,23 @@
 ## Filtered search (V-21)
 - **`src/bin/filtered.rs`**, run as `filtered sift <n> <nq>` (gated at 100K with nq = 500, below). k = 10. It reuses V-07's IVF-Flat (nlist 4√n, seed 7) and V-09's HNSW (M 32, efC 200, seed 7), so the unfiltered indexes are those runs' builds. A same-process flat control (`control vectorized neon batch=1024`) comes first.
 - **Attributes** (synthetic, seeded; one value per row):
-  - `ts` is V-20's `filter::ts_column(n, 31)`: a seeded permutation of 0..n, so it is uncorrelated with the vectors and `ts < m` matches exactly m rows.
+  - `ts` is V-20's `filter::ts_column(n, 31)`: a seeded permutation of 0..n, so it is uncorrelated with the vectors and any ts range of width m matches exactly m rows.
   - The **category** is the row's list in `Ivf::build(base, 16, 1024-row sample, 10 rounds, seed 23)`: a coarse k-means cluster, so it is correlated with the vectors. V-20's `category` also has 16 values but is random. Only the centroids and lists are kept (`data` is freed). V-20's `category_column` stays random, so V-21 keeps its own correlated category.
-- **Query groups.** A query's group is its own category (nearest coarse centroid). Near and far filters are defined per group, and the uncorrelated filter is the same for every group.
-- **Filters.** Each has exactly m = round(s·n) rows, taken from the front of each category's ts-ordered list:
-  - **uncorrelated:** `ts < m`.
+- **Query groups.** A query's group is its own category (nearest coarse centroid). Every filter is defined per group.
+- **Filters.** Each has exactly m = round(s·n) rows, one ts range from each category's ts-ordered list:
+  - **uncorrelated:** the ts window j·m ≤ ts < (j+1)·m with j = g mod n/m (two `partition_point`s per list), so groups get different rows.
+    - The first version used `ts < m` for every query (review FAIL, 2026-12-09): small-m cells then re-read the same rows and priced cache hits. Scattered pre-filter at m = 10,000 showed 48.6 cycles/row uncorrelated against 161.6 near and 102.3 far (`results/V-21/smoke_100000_q500_summary.txt`).
+    - **Still cached at small m.** 16 groups touch at most 16·m distinct rows, which fit in cache at 100K for small m, so small-m per-row prices stay optimistic there.
   - **near:** whole categories in order of centroid distance from the group's centroid (its own category first), the last one cut at a ts threshold. As a predicate: `category ∈ C or (category = c' and ts < t)`. Below one category's size (~6% here), it is a random subset of the query's own category.
   - **far:** the same, starting from the farthest category, so the query's own category is never included at s ≤ 50%.
   - **Check.** Each `(filter, selectivity)` prints `unfiltered_top10_in_filter`: the share of each query's unfiltered top-10 that its filter keeps. Expect ~s for uncorrelated, well above s for near, ~0 for far.
   - Selectivities with m < k are skipped (only 0.01% at 10K).
 - **Each filter is held three ways** (`Filter`), built untimed:
   - `sel`: matching ids, ascending (the scattered layout's selection vector).
-  - `pos`: positions in a copy of the base clustered by (category, ts), built by V-20's `filter::cluster_by` on the key category·n + ts (`Attrs::layout`; its id list maps a position to a row id). Category c starts at `coarse.offsets[c]`, so every filter is at most 16 runs there (one prefix per category block): the contiguous layout. It costs one extra base copy.
+  - `pos`: positions in a copy of the base laid out as the categories' ts-ordered lists end to end (`Attrs::layout`: `lists.concat()` and a gather; its id list maps a position to a row id). Category c starts at `coarse.offsets[c]`, so every filter is at most 16 runs there: the contiguous layout. It costs one extra base copy.
   - `bits`: a `Vec<bool>` by id, the `keep` of in- and post-filter (as V-15's tombstones).
 - **Strategies.**
-  - **pre** (exact): V-20's `filter::scan_selvec`, one row at a time through a selection vector: `pos` with the clustered copy's ids (contiguous), or `sel` with the identity id map (scattered). Contiguous and scattered differ only in the addresses, so these cells run the code V-20 prices.
+  - **pre** (exact): V-20's `filter::scan_selvec`, one row at a time through a selection vector: `pos` with the layout's ids (contiguous), or `sel` with the identity id map (scattered). Contiguous and scattered differ only in the addresses, so these cells run the code V-20 prices.
     - The selection is given, as if from an attribute index: finding the matching rows is not in the timed cost.
     - **For the Answer** (architect, 2026-12-04): add V-20's measured predicate cost per row × n to pre-filter's cycles as an upper bound. A secondary index could bring it near zero, so the true cost lies between the two.
   - **in, IVF:** V-15's `search_with(keep)`. `ivf::scan` scores every probed row and applies `keep` after the kernel, so the filter saves heap pushes, not distances.
@@ -228,16 +230,23 @@
 - **Graph cap** (architect, 2026-12-04). Both HNSW strategies stop once a query has computed n/8 distances (`GRAPH_ROW`). A graph distance costs ~8 streamed rows (V-09 ~300 cycles at 100K–1M against V-14's 36), so past n/8 a graph query costs about a flat scan, which pre-filter or flat beats by construction.
   - **Where it cuts.** `search_layer` checks before each layer-0 expansion. A cut search overshoots by at most one expansion (≤ 2M distances), and post-filter passes each attempt only the budget left.
   - **Giving up.** A query that reaches the cap returns no ids, so it counts as a miss in recall. Its cell's label prints `gave_up_per_query`.
-- **Sweeps.** IVF nprobe 1, 2, 4, … nlist; HNSW ef 10, 20, … n (for post-filter, the starting value). A sweep stops after the first cell that either reaches recall 0.99 with one attempt per query (a larger setting only costs more), or costs as much as exact pre-filter over scattered rows or a flat scan: touched ≥ min(n, 8m) in streamed-row equivalents, where an IVF row counts 1 and an HNSW distance 8 (`GRAPH_ROW`, as for scattered rows). Such a cell is dominated by an exact strategy, so the sweep does not go further.
-  - The first rule was "a flat scan's worth" (n). It let 30 min of cells run per 100K process at 1,000 queries, most of them dominated (`results/V-21/smoke_100000_pre_adoption_summary.txt`): IVF post-filter rescanning up to 2.7n rows per query, and graph sweeps where most queries gave up.
+- **Sweeps.** IVF nprobe 1, 2, 4, … nlist; HNSW ef 10, 20, … n (for post-filter, the starting value). A sweep stops after the first cell that:
+  - reaches recall 0.99 with one attempt per query (a larger setting only costs more);
+  - gives up on half or more of its queries (review, 2026-12-09). Recall is then ≤ 0.5, and larger settings only give up more. Only graph cells can give up.
+  - costs, **in its first attempt alone**, as much as exact pre-filter over scattered rows or a flat scan: first attempt's touched ≥ min(n, 8m) streamed-row equivalents. An IVF row counts 1; an HNSW distance counts 8 (`GRAPH_ROW`, as for scattered rows).
+    - Such a cell is dominated by an exact strategy whatever its retries. Larger starting settings have larger first attempts.
+    - First attempt, not total (review, 2026-12-09): post-filter's total falls as the starting setting rises, because there are fewer retries. In the q500 smoke, far 50% IVF post went 65,156 → 41,746 rows, and uncorrelated 10% HNSW post 7,598 → 3,557 distances. A total-cost stop could end a post sweep before its cheapest start.
+    - For pre and in-filter, the first attempt is the whole cost.
+  - `first_touched_per_query` in every label records the value the rule used.
+  - The first rule was "a flat scan's worth" (n). It let 30 min of cells run per 100K process at 1,000 queries, most of them dominated: IVF post-filter from nprobe 1 touched up to 2.7n rows per query, and graph sweeps continued while most queries gave up (`results/V-21/smoke_100000_pre_adoption_summary.txt`, made by `scripts/v21-cells.py`).
 - **Labels.**
   - `touched_per_query` is the vectors scored: m for pre; scanned rows + nlist, summed over attempts, for IVF; distances over all attempts for HNSW.
   - `attempts_per_query` is 1 except for post-filter.
   - `gave_up_per_query` is the share of queries that hit the graph cap; it is 0 for pre and IVF.
   - Every cell first asserts, untimed, that every returned id passes its query's filter.
-  - Cycles per query = `cycles_per_touched` × `touched_per_query` (`scripts/v21-cheapest.py`).
+  - Cycles per query = `cycles_per_touched` × `touched_per_query` (`scripts/v21-cheapest.py`). `scripts/v21-cells.py` lists every cell of one run (recall, work, give-ups, median cycles).
 - **Finding a query's filter.** `bench` passes each query as `r.queries.row(i)`, so `query_index` recovers i from the slice's offset (a subtraction and a division), and the group's filter is looked up in the timed closure. No `bench` signature changed.
   - It asserts that the slice is a whole row inside the query set, so a slice from anywhere else panics instead of reading another query's filter.
 - **`Hnsw::search_rows` takes `budget`** (V-21). Every other caller (`search_with`, `insert`, V-16's `hnsw_search`) passes `usize::MAX`, so their walks are unchanged; one test in `hnsw.rs` checks this.
   - The only addition to the loop is one compare per expansion.
-  - An equivalence run before merge (V-09's 10K labels and ids identical, as in `results/merge-2026-12-03/`) would confirm it.
+  - **Checked** (`results/V-21/equivalence_10000.txt`): `hnsw sift 10000 1000` matches `results/V-09/table_10000.txt` on 25/25 labels, and `sq` matches V-16's smoke on 13/13. Labels and recall are compared, not ids.
