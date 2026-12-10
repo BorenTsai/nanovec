@@ -1,0 +1,4 @@
+# V-20 item 8: access (bench::row_cell) line labels and field names, values stripped (sed 's/=[^ ]*/=/g').
+# reference: results/V-14/n100000-1_run1.txt (gated V-14 build); new: target/release/access sift 10000 from b0a8629 + working tree, untimed.
+# lines: reference       15, new       15; diff below (empty = same format):
+# diff exit status: 0
