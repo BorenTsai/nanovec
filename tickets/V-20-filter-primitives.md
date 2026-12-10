@@ -47,3 +47,15 @@ Before building any filtered index: what does a filter cost per row to evaluate,
   - (c) One kernel call per matching row.
   - (d) No zero-word skipping in `scan_bitmap`, as specified.
   - Build, test and run wait for the architect's go-ahead once the queue is idle.
+- 2026-12-09 (build, tests, asm, untimed smoke; queue 8 paused by the architect, V-21 building alongside):
+  - **Build and tests** (`results/V-20/build_test.txt`): release build and clippy (all targets) are clean, and 41/41 tests pass, including the three filter tests.
+    - **Mutation check** (`test_mutation.txt`): keying `scan_selvec`'s heap by position instead of `ids[p]` fails the scan test (d = 1, contiguous). Source restored, rebuilt, and the asm summary is unchanged.
+  - **Asm** (`asm_summary.txt`, `asm/*.s`; read in `src/NOTES.md`): every primitive is what its label says. Both branchy kinds branch on the compare, and neither branchless kind does. `bitmap_branchless` is NEON-vectorized (16 rows per iteration) while `select_branchless` is scalar.
+  - **Smoke** (`smoke_n100000.txt`, `filter sift 100000`, untimed, **NOT REPRESENTATIVE**). It ran at load 11.6 with another build running. Markers were 856–918 ns at the start and 1,196–1,674 ns at the end (the gate would discard the run), with 1.6–3.3 GHz and p_share as low as 0.50.
+    - **Cost:** wall 49 s; peak RSS 126 MB (estimate ~0.12 GB). 1M is expected at ~1.2 GB (×10 scaling; NOT VERIFIED).
+    - **Prices (median cycles per row; provisional, against V-14's gated 100K prices of 38.4 contiguous and 291 random, one-at-a-time):**
+      - Predicates: branchless bitmap ~1.0, branchless selection vector ~1.7. Branchy costs 11 at 50%, 3.2 at 10% and 1.2–1.4 at ≤ 1%, so it beats branchless below a few %. `category` (branchy / branchless, selection vector then bitmap): 2.5 / 1.5 / 2.5 / 1.0.
+      - Contiguous selection-vector scan: 38.3 / 38.8 / 45 / 83 at 50 / 10 / 1 / 0.1%. The 50% price equals V-14's contiguous price, and the rise at 0.1% (100 rows per query) suggests a fixed cost per query.
+      - Scattered selection-vector scan: 87 / 225 / 264 / 239. It is already at 0.8–0.9× V-14's random price at 10%, and 2.3× the streamed price at 50%.
+      - Bitmap scan: 37 / 52 / 191 / 1,726 (contiguous) and 64 / 256 / 535 / 1,966 (scattered). At ≤ 1% the n bit tests per query dominate. Subtracting the selection-vector row price leaves ~1.5–1.7 cycles per bit tested (contiguous at 1% and 0.1%, scattered at 0.1%) and ~2.7 for scattered at 1%.
+      - Unexplained, so check it in the gated runs: the scattered bitmap scan (64) beats the scattered selection-vector scan (87) at 50%, although both score the same rows in the same order.

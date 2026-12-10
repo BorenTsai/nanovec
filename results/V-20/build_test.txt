@@ -1,0 +1,64 @@
+# V-20 build/clippy/test, commit 71815a2, 2026-12-04 12:28:13; rustc 1.91.0
+$ cargo build --release
+    Finished `release` profile [optimized] target(s) in 0.01s
+$ cargo clippy --all-targets
+    Finished `dev` profile [unoptimized + debuginfo] target(s) in 0.04s
+$ cargo test --release
+test bench::tests::recall_counts_exact_ties_only_and_ids_once ... ok
+test bench::tests::recall_counts_overlap_ignoring_order ... ok
+test data::tests::empty_base_or_zero_k_gives_empty_results ... ok
+test access::tests::dependent_walk_matches_a_plain_reference_loop ... ok
+test data::tests::normalized_rows_rank_by_angle_under_the_negated_dot ... ok
+test data::tests::topk_on_hand_made_points ... ok
+test data::tests::synthetic_is_deterministic_and_ground_truth_is_exact ... ok
+test data::tests::ivecs_roundtrip_and_rejects_truncation ... ok
+test exec::push::tests::wrong_query_length_panics - should panic ... ok
+test exec::vectorized::tests::wrong_query_length_panics - should panic ... ok
+test exec::volcano::tests::flat_matches_brute_force ... ok
+test filter::tests::predicates_match_a_plain_filter ... ok
+test bench::tests::counters_are_monotonic_and_p_share_is_a_fraction ... ok
+test access::tests::contiguous_and_random_sum_exactly_the_same ... ok
+test exec::push::tests::flat_matches_brute_force_at_any_chunk_size ... ok
+test filter::tests::every_filtered_scan_equals_brute_force_over_the_matching_rows ... ok
+test exec::vectorized::tests::flat_matches_brute_force_at_any_batch_size ... ok
+test ivf::tests::all_lists_probed_equals_brute_force ... ok
+test ivf::tests::inserts_and_tombstones_match_brute_force_over_the_live_set ... ok
+test ivf::tests::kmeans_recovers_hand_made_clusters ... ok
+test kernels::tests::all_versions_agree ... ok
+test kernels::tests::exact_on_small_integers ... ok
+test filter::tests::windows_split_u32_into_equal_ranges ... ok
+test hnsw::tests::ef_at_least_n_equals_brute_force ... ok
+test hnsw::tests::inserts_after_build_and_tombstones_match_brute_force_over_the_live_set ... ok
+test pq::tests::inserted_codes_are_found_and_tombstones_never_returned ... ok
+test pq::tests::one_dim_subspaces_on_small_integers_are_exact ... ok
+test pq::tests::per_query_terms_reproduce_the_per_probe_adc ... ok
+test pq::tests::adc_search_matches_an_independent_per_list_reference ... ok
+test pq::tests::adc_equals_exact_distance_to_the_decoded_vector ... ok
+test pq::tests::rerank_with_every_candidate_equals_brute_force ... ok
+test sq::tests::ivf_sq8_returns_the_ivf_flat_ids ... ok
+test sq::tests::l2sq_u8_matches_an_integer_reference_at_any_length ... ok
+test sq::tests::only_integers_0_to_255_convert ... ok
+test sq::tests::l2sq_u8_equals_the_f32_distance_exactly_on_sift_rows ... ok
+test pq::tests::per_query_table_search_returns_the_per_probe_ids ... ok
+test sq::tests::hnsw_sq8_walks_the_same_graph_to_the_same_ids ... ok
+test bench::tests::parallel_runs_each_query_once_with_the_single_thread_results ... ok
+test hnsw::tests::prefetch_changes_neither_results_nor_work ... ok
+test exec::morsel::tests::parallel_matches_brute_force_with_ties ... ok
+test hnsw::tests::degrees_are_capped_and_layer0_is_connected ... ok
+test result: ok. 41 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.15s
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+test tests::buffered_search_with_full_ef_equals_brute_force_over_the_live_set ... ok
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s

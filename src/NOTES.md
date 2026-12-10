@@ -167,6 +167,10 @@
   - `bitmap_branchy`: clears the words, then `if keep { word |= bit }` in memory.
   - `bitmap_branchless`: builds each 64-row word from compares in a register, then stores it.
   - All four are `#[inline(never)]`, so `scripts/v20-asm.sh` can show each instance's loop. That costs one call per column pass. The asm decides whether "branchy" really branches: LLVM may turn a branch into a select.
+  - **Asm** (`results/V-20/asm/*.s`, both instances of each), as labelled:
+    - `select_branchy` and `bitmap_branchy` branch on the compare (`b.ne` for u8, `b.hs` for u32); the bitmap version then does `ldr`/`orr`/`str`.
+    - `select_branchless` always does the `str`, then `cinc`; its only branches are the loop and an `out[m]` bounds check that is never taken.
+    - `bitmap_branchless` is auto-vectorized at 16 rows per iteration (`cmeq.16b` for u8, `sub.4s` + `cmhi.4s` for u32, then per-lane `ushl` and `orr`), and its branches test only counters and chunk lengths. So branchless bitmap vs branchless selection vector also differ in SIMD: the selection vector loop is scalar.
   - The columns fit in the 16 MiB L2 (ts: 0.4 MB at 100K, 4 MB at 1M) and are re-read every pass, so these prices are expected to be compute-side, not DRAM (NOT VERIFIED: no cache counters).
 - **Layouts.**
   - **contiguous:** `cluster_by` copies the base in ts order (ties in id order) with an id map, as IVF-Flat copies its lists. A window is then one block of positions.

@@ -1,0 +1,4 @@
+select_branchy     instances=2  instrs=84   cond_branches(b.cc/cbz/cbnz/tbz/tbnz)=10  cond_selects(csel/cset/cinc)=0
+select_branchless  instances=2  instrs=80   cond_branches(b.cc/cbz/cbnz/tbz/tbnz)=8   cond_selects(csel/cset/cinc)=2
+bitmap_branchy     instances=2  instrs=126  cond_branches(b.cc/cbz/cbnz/tbz/tbnz)=12  cond_selects(csel/cset/cinc)=2
+bitmap_branchless  instances=2  instrs=454  cond_branches(b.cc/cbz/cbnz/tbz/tbnz)=26  cond_selects(csel/cset/cinc)=8
