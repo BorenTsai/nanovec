@@ -1,0 +1,11 @@
+Thu Dec  3 15:53:48 EST 2026
+Now drawing from 'AC Power'
+ -InternalBattery-0 (id=REDACTED)	100%; charged; 0:00 remaining present: true
+ lowpowermode         0
+15:53  up 72 days,  1:59, 6 users, load averages: 4.54 4.17 5.02
+{ 4.54 4.17 5.02 }
+Thu Dec  3 15:57:04 EST 2026
+Now drawing from 'AC Power'
+ -InternalBattery-0 (id=REDACTED)	100%; charged; 0:00 remaining present: true
+ lowpowermode         0
+15:57  up 72 days,  2:02, 6 users, load averages: 2.67 3.52 4.57

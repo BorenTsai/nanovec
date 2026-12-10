@@ -1,0 +1,13 @@
+$ python3 -I scripts/table.py --min-pshare 0.99 <(grep -E '^marker |threads=1 ' results/V-10/n1000000-flat-r1_run1.txt) <(grep -E '^marker |threads=1 ' results/V-10/n1000000-flat-r2_run1.txt) <(grep -E '^marker |threads=1 ' results/V-10/n1000000-flat-r3_run1.txt) <(grep -E '^marker |threads=1 ' results/V-10/n1000000-flat-r4_run1.txt) <(grep -E '^marker |threads=1 ' results/V-10/n1000000-flat-r5_run1.txt)   # T = 1 cells only, reps below p_share 0.99 dropped
+/dev/fd/13 markers_ns=[842.6, 842.6] kept
+/dev/fd/14 markers_ns=[843.1, 833.5] kept
+/dev/fd/15 markers_ns=[899.9, 831.3] kept
+/dev/fd/16 markers_ns=[832.6, 829.2] kept
+/dev/fd/17 markers_ns=[833.0, 831.8] kept
+runs=5 kept=5 discarded=0
+min_pshare=0.99 min_ghz=None reps=25 dropped_below_min_pshare=5 dropped_below_min_ghz=0 kept_reps=20
+flat vectorized neon batch=1024 threads=1 recall10=1.000000 | qps | n=20 | 89.245 (40.665-92.629)
+flat vectorized neon batch=1024 threads=1 recall10=1.000000 | gb_per_s | n=20 | 45.694 (20.820-47.426)
+flat vectorized neon batch=1024 threads=1 recall10=1.000000 | ghz_per_thread | n=20 | 3.195 (1.424-3.336)
+flat vectorized neon batch=1024 threads=1 recall10=1.000000 | p_share | n=20 | 1.000 (0.991-1.000)
+flat vectorized neon batch=1024 threads=1 recall10=1.000000 | cycles_per_query | n=20 | 35777712.440 (34992624.901-39012868.798)

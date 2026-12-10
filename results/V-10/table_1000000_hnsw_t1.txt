@@ -1,0 +1,28 @@
+$ python3 -I scripts/table.py --min-pshare 0.99 <(grep -E '^marker |threads=1 ' results/V-10/n1000000-hnsw-r1_run1.txt) <(grep -E '^marker |threads=1 ' results/V-10/n1000000-hnsw-r2_run1.txt) <(grep -E '^marker |threads=1 ' results/V-10/n1000000-hnsw-r3_run1.txt) <(grep -E '^marker |threads=1 ' results/V-10/n1000000-hnsw-r4_run1.txt) <(grep -E '^marker |threads=1 ' results/V-10/n1000000-hnsw-r5_run1.txt)   # T = 1 cells only, reps below p_share 0.99 dropped
+/dev/fd/13 markers_ns=[836.6, 838.2] kept
+/dev/fd/14 markers_ns=[839.1, 834.1] kept
+/dev/fd/15 markers_ns=[833.7, 830.2] kept
+/dev/fd/16 markers_ns=[830.0, 829.2] kept
+/dev/fd/17 markers_ns=[829.0, 828.7] kept
+runs=5 kept=5 discarded=0
+min_pshare=0.99 min_ghz=None reps=100 dropped_below_min_pshare=0 dropped_below_min_ghz=0 kept_reps=100
+hnsw neon m=32 ef=40 prefetch=0 hops_per_query=49.1 dists_per_query=1689.5 threads=1 recall10=0.974600 | qps | n=25 | 6132.406 (5833.235-6262.417)
+hnsw neon m=32 ef=40 prefetch=0 hops_per_query=49.1 dists_per_query=1689.5 threads=1 recall10=0.974600 | gb_per_s | n=25 | 5.305 (5.046-5.417)
+hnsw neon m=32 ef=40 prefetch=0 hops_per_query=49.1 dists_per_query=1689.5 threads=1 recall10=0.974600 | ghz_per_thread | n=25 | 3.404 (3.377-3.407)
+hnsw neon m=32 ef=40 prefetch=0 hops_per_query=49.1 dists_per_query=1689.5 threads=1 recall10=0.974600 | p_share | n=25 | 1.000 (1.000-1.000)
+hnsw neon m=32 ef=40 prefetch=0 hops_per_query=49.1 dists_per_query=1689.5 threads=1 recall10=0.974600 | cycles_per_query | n=25 | 553921.459 (543933.097-582565.334)
+hnsw neon m=32 ef=40 prefetch=1 hops_per_query=49.1 dists_per_query=1689.5 threads=1 recall10=0.974600 | qps | n=25 | 12859.428 (11607.198-13570.090)
+hnsw neon m=32 ef=40 prefetch=1 hops_per_query=49.1 dists_per_query=1689.5 threads=1 recall10=0.974600 | gb_per_s | n=25 | 11.124 (10.040-11.738)
+hnsw neon m=32 ef=40 prefetch=1 hops_per_query=49.1 dists_per_query=1689.5 threads=1 recall10=0.974600 | ghz_per_thread | n=25 | 3.401 (3.295-3.406)
+hnsw neon m=32 ef=40 prefetch=1 hops_per_query=49.1 dists_per_query=1689.5 threads=1 recall10=0.974600 | p_share | n=25 | 1.000 (0.993-1.000)
+hnsw neon m=32 ef=40 prefetch=1 hops_per_query=49.1 dists_per_query=1689.5 threads=1 recall10=0.974600 | cycles_per_query | n=25 | 264897.942 (250869.271-287233.340)
+hnsw neon m=32 ef=80 prefetch=0 hops_per_query=88.7 dists_per_query=2772.4 threads=1 recall10=0.992900 | qps | n=25 | 3534.814 (3417.856-3615.503)
+hnsw neon m=32 ef=80 prefetch=0 hops_per_query=88.7 dists_per_query=2772.4 threads=1 recall10=0.992900 | gb_per_s | n=25 | 5.018 (4.852-5.132)
+hnsw neon m=32 ef=80 prefetch=0 hops_per_query=88.7 dists_per_query=2772.4 threads=1 recall10=0.992900 | ghz_per_thread | n=25 | 3.389 (3.210-3.406)
+hnsw neon m=32 ef=80 prefetch=0 hops_per_query=88.7 dists_per_query=2772.4 threads=1 recall10=0.992900 | p_share | n=25 | 1.000 (0.997-1.000)
+hnsw neon m=32 ef=80 prefetch=0 hops_per_query=88.7 dists_per_query=2772.4 threads=1 recall10=0.992900 | cycles_per_query | n=25 | 957385.251 (929326.368-986172.647)
+hnsw neon m=32 ef=80 prefetch=1 hops_per_query=88.7 dists_per_query=2772.4 threads=1 recall10=0.992900 | qps | n=25 | 7192.539 (6652.336-7583.655)
+hnsw neon m=32 ef=80 prefetch=1 hops_per_query=88.7 dists_per_query=2772.4 threads=1 recall10=0.992900 | gb_per_s | n=25 | 10.210 (9.443-10.765)
+hnsw neon m=32 ef=80 prefetch=1 hops_per_query=88.7 dists_per_query=2772.4 threads=1 recall10=0.992900 | ghz_per_thread | n=25 | 3.402 (3.299-3.406)
+hnsw neon m=32 ef=80 prefetch=1 hops_per_query=88.7 dists_per_query=2772.4 threads=1 recall10=0.992900 | p_share | n=25 | 1.000 (0.999-1.000)
+hnsw neon m=32 ef=80 prefetch=1 hops_per_query=88.7 dists_per_query=2772.4 threads=1 recall10=0.992900 | cycles_per_query | n=25 | 471855.104 (449173.370-504003.547)

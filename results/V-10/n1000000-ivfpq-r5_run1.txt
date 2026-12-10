@@ -1,0 +1,32 @@
+[bench-lock] acquired after 0s
+qos_user_interactive_rc=0 set=sift n=1000000 nq=1000 d=128
+marker start ns_per_dist=830.622,830.697,830.763,830.425,831.040
+build ivfpq nlist=1000 m=8 build_s=24.08 index_bytes=12651080
+ivfpq neon nlist=1000 m=8 nprobe=64 rerank=640 scanned_per_query=69704.4 threads=1 recall10=0.979800 passes=1 qps=1184.397,1196.028,1182.568,1106.602,1198.232 gb_per_s=1.985,2.005,1.982,1.855,2.008 ghz_per_thread=3.365,3.392,3.373,3.212,3.385 p_share=0.995,1.000,0.997,0.987,1.000 cycles_per_query=2841368.785,2836186.102,2852561.361,2902606.187,2824936.802
+ivfpq neon nlist=1000 m=8 nprobe=64 rerank=640 scanned_per_query=69704.4 threads=2 recall10=0.979800 passes=1 qps=2345.430,2346.951,2333.283,2323.157,2329.736 gb_per_s=3.931,3.934,3.911,3.894,3.905 ghz_per_thread=3.311,3.313,3.296,3.288,3.288 p_share=1.000,1.000,1.000,0.996,1.000 cycles_per_query=2823402.458,2823126.716,2825540.724,2830533.850,2823031.750
+ivfpq neon nlist=1000 m=8 nprobe=64 rerank=640 scanned_per_query=69704.4 threads=4 recall10=0.979800 passes=1 qps=4469.756,4401.032,4305.344,4336.774,4301.241 gb_per_s=7.492,7.377,7.216,7.269,7.209 ghz_per_thread=3.157,3.094,3.058,3.044,3.020 p_share=0.999,1.000,0.983,1.000,0.999 cycles_per_query=2824898.482,2812510.676,2841428.827,2807594.813,2808466.854
+ivfpq neon nlist=1000 m=8 nprobe=64 rerank=640 scanned_per_query=69704.4 threads=8 recall10=0.979800 passes=1 qps=5894.926,5749.251,5877.556,5830.858,5633.665 gb_per_s=9.881,9.637,9.852,9.773,9.443 ghz_per_thread=2.530,2.474,2.533,2.506,2.422 p_share=0.591,0.590,0.582,0.586,0.592 cycles_per_query=3433815.929,3442373.058,3447715.382,3438315.143,3439761.473
+build ivfpq nlist=1000 m=16 build_s=30.24 index_bytes=20651080
+ivfpq neon nlist=1000 m=16 nprobe=64 rerank=640 scanned_per_query=69704.4 threads=1 recall10=0.995000 passes=1 qps=712.215,711.651,712.329,700.709,711.903 gb_per_s=1.591,1.590,1.591,1.565,1.590 ghz_per_thread=3.406,3.403,3.406,3.369,3.404 p_share=1.000,1.000,1.000,0.996,1.000 cycles_per_query=4781696.903,4782520.295,4780919.688,4808013.648,4780992.514
+ivfpq neon nlist=1000 m=16 nprobe=64 rerank=640 scanned_per_query=69704.4 threads=2 recall10=0.995000 passes=1 qps=1384.419,1376.220,1375.488,1369.608,1358.533 gb_per_s=3.092,3.074,3.073,3.059,3.035 ghz_per_thread=3.321,3.301,3.296,3.283,3.256 p_share=1.000,0.999,1.000,1.000,1.000 cycles_per_query=4797430.933,4797526.668,4792814.788,4793558.153,4792963.230
+ivfpq neon nlist=1000 m=16 nprobe=64 rerank=640 scanned_per_query=69704.4 threads=4 recall10=0.995000 passes=1 qps=2608.668,2558.617,2550.785,2527.507,2507.896 gb_per_s=5.827,5.715,5.698,5.646,5.602 ghz_per_thread=3.114,3.073,3.039,3.013,3.000 p_share=1.000,0.987,1.000,0.999,0.992 cycles_per_query=4775085.708,4804093.106,4765098.310,4768492.590,4784749.020
+ivfpq neon nlist=1000 m=16 nprobe=64 rerank=640 scanned_per_query=69704.4 threads=8 recall10=0.995000 passes=1 qps=3270.212,3276.451,3300.004,3337.129,3314.346 gb_per_s=7.305,7.319,7.371,7.454,7.403 ghz_per_thread=2.392,2.412,2.448,2.490,2.467 p_share=0.621,0.608,0.597,0.584,0.588 cycles_per_query=5851728.918,5889902.678,5934136.241,5968178.306,5953585.726
+marker end ns_per_dist=840.106,830.792,831.205,848.180,831.578
+       95.91 real       120.87 user         0.61 sys
+          1161789440  maximum resident set size
+                   0  average shared memory size
+                   0  average unshared data size
+                   0  average unshared stack size
+              135872  page reclaims
+                   0  page faults
+                   0  swaps
+                   0  block input operations
+                   0  block output operations
+                   0  messages sent
+                   0  messages received
+                   0  signals received
+                  16  voluntary context switches
+               25397  involuntary context switches
+       2337609719523  instructions retired
+        391570309768  cycles elapsed
+          1086065920  peak memory footprint

@@ -1,0 +1,27 @@
+$ python3 -I scripts/table.py results/V-10/n1000000-flat-r{1..5}_run1.txt   # unfiltered (multi-thread policy)
+results/V-10/n1000000-flat-r1_run1.txt markers_ns=[842.6, 842.6] kept
+results/V-10/n1000000-flat-r2_run1.txt markers_ns=[843.1, 833.5] kept
+results/V-10/n1000000-flat-r3_run1.txt markers_ns=[899.9, 831.3] kept
+results/V-10/n1000000-flat-r4_run1.txt markers_ns=[832.6, 829.2] kept
+results/V-10/n1000000-flat-r5_run1.txt markers_ns=[833.0, 831.8] kept
+runs=5 kept=5 discarded=0
+flat vectorized neon batch=1024 threads=1 recall10=1.000000 | qps | n=25 | 83.213 (40.665-92.629)
+flat vectorized neon batch=1024 threads=1 recall10=1.000000 | gb_per_s | n=25 | 42.605 (20.820-47.426)
+flat vectorized neon batch=1024 threads=1 recall10=1.000000 | ghz_per_thread | n=25 | 3.140 (1.424-3.336)
+flat vectorized neon batch=1024 threads=1 recall10=1.000000 | p_share | n=25 | 0.999 (0.945-1.000)
+flat vectorized neon batch=1024 threads=1 recall10=1.000000 | cycles_per_query | n=25 | 35805992.361 (34992624.901-39605651.016)
+flat vectorized neon batch=1024 threads=2 recall10=1.000000 | qps | n=25 | 87.313 (47.389-123.404)
+flat vectorized neon batch=1024 threads=2 recall10=1.000000 | gb_per_s | n=25 | 44.704 (24.263-63.183)
+flat vectorized neon batch=1024 threads=2 recall10=1.000000 | ghz_per_thread | n=25 | 1.671 (1.238-2.934)
+flat vectorized neon batch=1024 threads=2 recall10=1.000000 | p_share | n=25 | 0.998 (0.250-1.000)
+flat vectorized neon batch=1024 threads=2 recall10=1.000000 | cycles_per_query | n=25 | 42127754.974 (35274291.841-66047901.799)
+flat vectorized neon batch=1024 threads=4 recall10=1.000000 | qps | n=25 | 80.435 (54.154-152.168)
+flat vectorized neon batch=1024 threads=4 recall10=1.000000 | gb_per_s | n=25 | 41.183 (27.727-77.910)
+flat vectorized neon batch=1024 threads=4 recall10=1.000000 | ghz_per_thread | n=25 | 1.838 (1.290-1.886)
+flat vectorized neon batch=1024 threads=4 recall10=1.000000 | p_share | n=25 | 0.163 (0.096-0.996)
+flat vectorized neon batch=1024 threads=4 recall10=1.000000 | cycles_per_query | n=25 | 87826464.931 (49153382.631-104876406.548)
+flat vectorized neon batch=1024 threads=8 recall10=1.000000 | qps | n=25 | 79.984 (53.391-126.631)
+flat vectorized neon batch=1024 threads=8 recall10=1.000000 | gb_per_s | n=25 | 40.952 (27.336-64.835)
+flat vectorized neon batch=1024 threads=8 recall10=1.000000 | ghz_per_thread | n=25 | 1.011 (0.656-1.338)
+flat vectorized neon batch=1024 threads=8 recall10=1.000000 | p_share | n=25 | 0.128 (0.099-0.247)
+flat vectorized neon batch=1024 threads=8 recall10=1.000000 | cycles_per_query | n=25 | 97470899.418 (77754235.516-114356437.498)
