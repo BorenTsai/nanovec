@@ -1,5 +1,5 @@
 # V-22: an attribute index: when does it pay for itself? (M3, Track D3)
-Status: review | Milestone: M3 | Depends on: V-20, V-21
+Status: done | Milestone: M3 | Depends on: V-20, V-21
 
 ## Question
 Pre-filtering first has to find the matching rows. V-20 prices a full column scan at ~1 cycle per row, which at 1M rows is about as much as an entire unfiltered HNSW query (~0.95M cycles, V-09). When does an index on the attribute pay for its build, memory and update cost?
@@ -23,9 +23,9 @@ Pre-filtering first has to find the matching rows. V-20 prices a full column sca
 ## Acceptance criteria
 - [x] Tests: each index returns exactly the predicate's matches
 - [x] Gated tables in `results/V-22/` (100K, then 1M)
-- [ ] Answer: the selectivity below which an attribute index is required, and its build/memory/update price
+- [x] Answer: the selectivity below which an attribute index is required, and its build/memory/update price
 
-## Answer (draft for review)
+## Answer
 **Evidence.**
 - **Runs.** `scripts/gated.sh results/V-22 n100000- /usr/bin/time -l target/release/attrindex sift 100000`, then the same at 1M (2026-12-10).
   - The binary was built from the 141e468 source; the commits up to c81f805 change only text.
@@ -39,9 +39,11 @@ Pre-filtering first has to find the matching rows. V-20 prices a full column sca
   - Pre-filter scans the base as loaded (scattered rows), using V-20's passes, so every scanned row is cold (decision 2). The contiguous layout is not measured here.
   - Figures are at 1M unless marked. M and K are cycles per query.
 
-**Headline.** At 1M, finding the matches by the cheaper column scan costs 1.22–1.56M cycles per query at every selectivity. That is more than a whole unfiltered HNSW query at recall 0.99 (0.952M, V-09).
+**Headline.** At 1M, finding the matches by the cheaper column scan costs 1.22–1.55M cycles per query at every selectivity. That is more than a whole unfiltered HNSW query at recall 0.99 (0.952M, V-09).
 - A sorted index on `ts` replaces it with 20–35 cycles per match.
-- End to end, the index beats the best column scan below a crossover between 10% and 1% (~5% by arithmetic): 1.32× at 1%, 4.4× at 0.1% and 33× at 0.01%.
+- End to end, the index beats the best column scan below a crossover between 10% and 1% (~5% by arithmetic).
+  - Against the sorted select it is 1.32× cheaper at 1%, 4.4× at 0.1% and 33× at 0.01%.
+  - Against `sorted_run` it is 1.43×, 4.7× and 35× cheaper.
 - Its price is 8 B per row, 77 cycles per row to build, and up to 245K cycles per insert at a random key (17–18% of an HNSW insert).
 
 **Pre-filter end to end at 1M, cycles per query.** "Best column" is the cheaper of branchy and branchless. "Find share" is the column find's share of the column pre-filter.
@@ -52,7 +54,7 @@ Pre-filtering first has to find the matching rows. V-20 prices a full column sca
 | 10% | **30.76M** (branchless) | 32.44M | 31.91M | 5.0% |
 | 1% | 4.56M (branchy) | 3.44M | **3.20M** | 30% |
 | 0.1% | 1.54M (branchy) | 0.349M | **0.327M** | 79% |
-| 0.01% | 1.30M (branchy) | 38.9K | **37.0K** | 99% |
+| 0.01% | 1.30M (branchy) | 38.9K | **37.0K** | 97–99% |
 
 - **100K has the same shape.** The column scan wins at 50% (5.47M against 6.78M) and at 10% (2.70M against 2.75–2.80M). The index wins at 1% (0.279–0.300M against 0.417M), at 0.1% (30.0–31.9K against 152.8K) and at 0.01% (3.8–4.1K against 133.4K).
 - **Pre-filter = find + V-20's scan.** Subtracting the sorted find from the sorted pre-filter leaves 123.2 / 293.1 / 317.3 / 326.3 cycles per matching row at 50 / 10 / 1 / 0.1%.
@@ -63,29 +65,39 @@ Pre-filtering first has to find the matching rows. V-20 prices a full column sca
 1. **Against the column scan:** the index wins below a crossover between 10% and 1% (measured).
    - At 10% the sorted find costs 31.3 cycles per match. It undercuts the column's ~1.55M (branchless) below m ≈ 50K matches, s ≈ 5% (arithmetic, **NOT VERIFIED**).
    - The column find is 30% of the pre-filter at 1% and 79% at 0.1%, so it passes half between the two.
-2. **Against the graph strategies** (V-21's 1M batch has run, but its tables are pending, so these are arithmetic, **NOT VERIFIED**):
-   - **Graph cost.** V-21's 100K Answer (in review, v21-wip c3ec2eb) estimates filtered HNSW at recall 0.99 on 1M at H ≈ 1.63–1.89M.
-   - **Scattered.** With the index, pre-filter costs ~344–349 cycles per match (measured at 1% and 0.1%), so it beats H below s\* ≈ 0.47–0.55%. With a column scan, V-21 derives s\* ≈ 0.1–0.2%.
-     - Measured at 0.1%: 0.349M with the index against 1.54M without. Only the indexed pre-filter beats even an unfiltered HNSW query (0.952M).
-   - **Contiguous** (not measured here; V-20 prices 38.4–39.1 cycles per row). With an index the find is two binary searches, so s\* ≈ H / (38.4–39.1 × n) ≈ 4.2–4.9% (V-21's figure). With the column scan V-21 derives 0–1.7%.
-   - **So:**
-     - The index is what lets pre-filter beat the graph in two bands: ~0.2–0.5% for scattered rows and ~1.7–4.9% for contiguous ones.
-     - Below those bands pre-filter wins either way, and the index still cuts its cost by up to 33× (0.01%).
-     - V-21's 1M measurement of H decides the band edges.
+2. **Against the graph strategies.** Source: V-21's 1M tables (v21-wip 44c9bd7, `results/V-21/table_1000000_cycles.txt` and `cheapest_1000000.txt`). V-21's Answer is in review, but the tables are raw data.
+   - Uncorrelated filter, recall ≥ 0.99, cycles per query. V-21's pre cells leave out the find term.
+   - **Contiguous pre-filter beats HNSW between 3% and 10%.**
+     - At 3%: 1.186M against HNSW in-filter's 2.774M.
+     - At 10%: 3.855M against HNSW post-filter's 1.695M.
+     - Interpolated, the crossover is near ~5–6% (**NOT VERIFIED**).
+   - **Scattered pre-filter beats HNSW between 1% and 3%.**
+     - At 1%: 2.583M against 6.883M.
+     - At 3%: 8.906M against 2.774M.
+   - **Filtered HNSW gets dearer as s falls:** 1.70–1.89M at 10%, 2.77M at 3%, 6.88M at 1%. The earlier draft's fixed graph cost (H ≈ 1.63–1.89M, from V-21's 100K Answer) understated the graph below 10%, so its bands are withdrawn.
+   - **What an attribute index changes, contiguous:** with V-22's index the find term is ~0. A range is found by binary searches; not measured on the contiguous layout.
+     - With a column-scan find (1.36–1.65M, V-20), contiguous pre-filter at 3% costs 2.54–2.84M against HNSW in-filter's 2.77M: a tie.
+     - With the index it keeps its 1.186M and wins 2.3×.
+     - So contiguous rows need the index from ~3% up to the crossover at ~5–6% (**NOT VERIFIED**).
+   - **What an attribute index changes, scattered:** the 1–3% bracket stays; only the margin moves.
+     - At 1% pre-filter wins with or without the index: V-22's cold end-to-end cells give 4.56M by column scan and 3.20–3.44M with the index, against 6.88M.
+     - At 3% it loses either way: 8.9M before any find term, against 2.77M.
+   - **Below the brackets:** pre-filter wins either way, and the index cuts its cost by up to 33–35× (0.01%).
+     - At 0.1%, the indexed pre-filter costs 0.349M against 1.54M by column scan. Only the indexed version beats even an unfiltered HNSW query (0.952M, V-09).
 
 **Does the sort by id earn its cost (decision 1)? Only at 50%.**
-- **At 50%:** a scan in ascending id order costs 123.2 cycles per row, against 318.7 in ts (random) order. The sort (34.5 cycles per match) therefore halves pre-filter: 78.87M against 159.35M (2.02×; 100K 2.03×).
+- **At 50%:** a scan in ascending id order costs 123.2 cycles per row, against 318.7 in ts (random) order. The sorted find (binary searches, copy and sort: 34.5 cycles per match) therefore halves pre-filter: 78.87M against 159.35M (2.02×; 100K 2.03×).
 - **From 10% down:** in random order the run costs 319.1–326.9 per row at 10–0.1%, about V-14's shuffled random price (323.0). Ascending order buys little: 293.1 at 10%, 317.3–326.3 below.
-  - Skipping the sort is cheaper by 1.6% at 10%, 7.2% at 1%, 6.3% at 0.1% and 4.9% at 0.01% (100K: 1.8 / 7.1 / 6.0 / 7.3%).
+  - Skipping the sort is cheaper by 1.6% at 10%, 7.2% at 1%, 6.3% at 0.1% and 4.7% at 0.01% (100K: 1.8 / 7.1 / 5.8 / 7.1%), from unrounded per-row medians.
 - So an index serving selective filters should hand out its run unsorted. The sort pays only where matches are ~2 ids apart, which is where the column scan wins anyway.
 - **Alternative, not built (NOT VERIFIED):** at ≥ 10%, write the run's bits into a scratch bitmap and read them back with `select_bits`. That replaces the m log m sort with ~m bit sets plus n/64 word reads and ~6.45 cycles per match (`select_bits` measured on the category bitmaps).
-  - With the bit-set prices of the insert cells (3–8 cycles), that is ~5–7M instead of the sort's 17.3M at 50%.
+  - With the bit-set prices of the insert cells (3–8 cycles), that is ~5–7M instead of the sorted find's 17.3M (binary searches, copy and sort) at 50%.
   - It would leave ~67–69M, still above the column scan's 63.06M.
 
 **Category = v (6.25%): posting lists and bitmaps** (one selectivity by construction, decision 4).
 - **1M, per query:** posting 19.02M, bitmap 19.51M, column branchless 20.93M and branchy 22.00M. The index saves 9% here.
 - **The finds:** the posting list costs nothing (it is the selection vector), the bitmap's `select_bits` costs 403K (6.45 cycles per match), and the column costs 1.46M.
-- **100K:** posting is cheapest too (1.652M against 1.823–1.944M), so the smoke's posting anomaly did not reproduce.
+- **100K:** posting is cheapest too (1.652M, against bitmap 1.690M and column 1.823–1.944M), so the smoke's posting anomaly did not reproduce.
 
 **Build, memory and insert at 1M**
 
@@ -101,25 +113,41 @@ Pre-filtering first has to find the matching rows. V-20 prices a full column sca
   - A sorted insert at a random key shifts about half of 8 MB: 244.6K cycles, 17–18% of an HNSW insert. It grows with n (100K: 25.1K).
   - Per 1,000 inserts that figure includes one clone of the index, a growth realloc and a free (`src/NOTES.md`).
   - Timestamps that arrive in order would make each insert an append: **NOT VERIFIED** (not measured).
-- **Bitmaps cost 3–4× more per row at 1M than at 100K** (build 9.93 against 2.49; bit set 8.34 against 2.98). `select_bits` does not (6.45 against 6.08 per match). Cause **NOT VERIFIED**.
+- **Bitmaps cost 2.8–4.0× more per row at 1M** (build 9.93 against 2.49; bit set 8.34 against 2.98).
+  - Both cells divide by n at both scales, so no denominator explains it. Cause **NOT VERIFIED**.
+  - Candidate: the working set grows from 0.2 MB to 2 MB and leaves L1 (**NOT VERIFIED**).
+  - `select_bits` does not grow (6.45 against 6.08 cycles per match).
 
 **Predictions**
 - **Finding by column scan costs ~n cycles: held for branchless.** It costs 1.46–1.56 cycles per table row at every selectivity. Branchy costs 1.22–1.36 at ≤ 1%, but 3.28 at 10% and 11.16 at 50%.
 - **A posting list costs ~1–2 cycles per match: held for the category list (0), missed for a range.** The sorted index costs 20.2–34.5 cycles per match with the sort (100K: 18.2–40.9).
 - **A bitmap costs ~n/64 word tests + ~1 per match: missed by ~5×.** It costs 403K per query, against the predicted 15.6K + 62.5K = 78K: ~6.45 cycles per match (100K: 6.08). Why the extraction loop costs this much is **NOT VERIFIED**.
 - **A column-scan find dominates pre-filter below s ≈ 2.8% (contiguous): not measured here.**
-  - Arithmetic with V-20's contiguous price (38.4–39.1) and this find (1.22–1.56 per row) gives 3.1–4.1%.
+  - Arithmetic with V-20's contiguous price (38.4–39.1) and the cheaper column find (1.22–1.55 per row) gives 3.1–4.0%.
   - For scattered rows (measured), the find passes half of pre-filter between 1% (30%) and 0.1% (79%).
-- **An index moves pre-filter's crossover with the graph strategies to a higher selectivity: held by arithmetic.** Scattered moves from ~0.1–0.2% to ~0.5%, and contiguous from ~0–1.7% to 4.2–4.9%. **NOT VERIFIED** until V-21's 1M.
+- **An index moves pre-filter's crossover with the graph strategies to a higher selectivity: held for contiguous rows, not for scattered ones.**
+  - Against V-21's measured 1M, contiguous pre-filter with a column-scan find only ties at 3%. With the index it wins at 3% and crosses between 3% and 10% (~5–6% interpolated, **NOT VERIFIED**).
+  - The scattered bracket (1–3%) is the same with or without the find term.
 - **Memory stays under 1% of the base: held for posting lists (0.8%) and bitmaps (0.4%).** The sorted index stores keys too and takes 1.6%. Memory does not decide.
 - **Update cost is noise next to HNSW's insert: held for appends and bit sets** (3–8 cycles against 1.33–1.44M). **Missed for a sorted index at random keys** (17–18%, the worst case).
 
 **Surprises**
-- **The smoke's "index already pays at 10%" did not reproduce.** At 10% the column scan wins at both scales.
+- **The smoke's "index already pays at 10%" did not reproduce.** At 10% the column scan wins at both scales: by 3.7% at 1M (8 of 8 processes) and by 1.7% at 100K (7 of 8; the min–max ranges overlap).
 - **Order matters only at 50%.** In random order the scan pays the random price even at 50% (318.7 cycles per row), where ascending order costs 123.2.
-- **Branchless column find alone costs more than find plus scan at 0.01%, now at p_share ≥ 0.99.** That is 1.563M against 1.492M at 1M, and 164.5K against 148.9K at 100K.
-  - This rules out the E/P-core explanation given after the smoke. The cause is **NOT VERIFIED**.
-  - Branchy does not show it, and no verdict depends on it: branchy is the cheaper column find at ≤ 1%.
+- **Branchless find costs more alone than inside pre-filter.** The in-pre-filter find is the pre-filter minus the sorted cells' scan.
+  - **Size:** the gap is 77–108K (5.0–6.9%) at 1M and 18–19K (11–12%) at 100K, at 1%, 0.1% and 0.01%. At ≥ 10% it is within the pre-filter's noise.
+  - **At 0.01%** the gap exceeds the scan, so find alone (1.563M) tops find plus scan (1.492M), in 15 of 16 processes.
+  - **Ruled out:**
+    - Both cells call one `select_branchless` instance (from the source, not disassembled) and divide by n.
+    - Both run at 3.40 GHz with p_share 1.00.
+    - The scan can only cool the column.
+    - So code, denominator, clock and cache do not explain it. Cause **NOT VERIFIED**.
+  - **Branchy shows it weakly** at 1M and 0.01%: its pre-filter minus its find is 154 cycles per match, against the ~368 scan. So the find share there is 97–99%.
+  - **Effect on the crossover:** with the in-pre-filter find (~1.45M) it is ~4.6%, still ~5%.
+
+## Review
+- 2026-12-09 code: correctness FAIL on Work-log text only (7 fixes, applied in c81f805); simplicity PASS.
+- 2026-12-10 Answer: correctness FAIL with 6 text fixes. They were applied, together with the optional wording, and V-21's 1M brackets replaced "pending" (this commit). No `.rs` file changed after 141e468, the timed source.
 
 ## Work log
 - 2026-12-09 (implementer; written while a timed queue ran, then built, tested and smoke-run in the architect's build window; all timing **NOT REPRESENTATIVE**):
@@ -202,3 +230,7 @@ Pre-filtering first has to find the matching rows. V-20 prices a full column sca
 - 2026-12-10 (implementer; text only, while V-21's 1M queue ran): tabulated the gated runs (`table_*_cycles.txt`, `perquery_*.txt`, each headed by its command) and drafted the Answer. Status: review.
   - The comparisons use V-20's 1M tables and V-15's and V-09's results, all on main, and V-21's 100K Answer draft on v21-wip (c3ec2eb).
   - V-21's 1M batch finished afterwards; no 1M table was in its `results/V-21/` when this was committed, so V-21's 1M is cited as pending.
+- 2026-12-10 (implementer; text only): applied the Answer review's six fixes and the optional wording.
+  - Replaced "pending" with V-21's measured 1M brackets (v21-wip 44c9bd7). These withdraw the fixed-H bands.
+  - Checked the reviewer's per-process counts from the run files: column < `sorted_run` at 10% in 8 of 8 (1M) and 7 of 8 (100K). Find alone > find + scan at 0.01% in 7 + 8 = 15 of 16, at 3.39–3.41 GHz.
+  - Status: done.
