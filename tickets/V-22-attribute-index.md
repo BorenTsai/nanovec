@@ -63,7 +63,7 @@ Pre-filtering first has to find the matching rows. V-20 prices a full column sca
 1. **Against the column scan:** the index wins below a crossover between 10% and 1% (measured).
    - At 10% the sorted find costs 31.3 cycles per match. It undercuts the column's ~1.55M (branchless) below m ≈ 50K matches, s ≈ 5% (arithmetic, **NOT VERIFIED**).
    - The column find is 30% of the pre-filter at 1% and 79% at 0.1%, so it passes half between the two.
-2. **Against the graph strategies** (V-21's 1M is still timing, so these are arithmetic, **NOT VERIFIED**):
+2. **Against the graph strategies** (V-21's 1M batch has run, but its tables are pending, so these are arithmetic, **NOT VERIFIED**):
    - **Graph cost.** V-21's 100K Answer (in review, v21-wip c3ec2eb) estimates filtered HNSW at recall 0.99 on 1M at H ≈ 1.63–1.89M.
    - **Scattered.** With the index, pre-filter costs ~344–349 cycles per match (measured at 1% and 0.1%), so it beats H below s\* ≈ 0.47–0.55%. With a column scan, V-21 derives s\* ≈ 0.1–0.2%.
      - Measured at 0.1%: 0.349M with the index against 1.54M without. Only the indexed pre-filter beats even an unfiltered HNSW query (0.952M).
@@ -201,3 +201,4 @@ Pre-filtering first has to find the matching rows. V-20 prices a full column sca
   - **Next:** timed runs, queued after V-21 and V-10.
 - 2026-12-10 (implementer; text only, while V-21's 1M queue ran): tabulated the gated runs (`table_*_cycles.txt`, `perquery_*.txt`, each headed by its command) and drafted the Answer. Status: review.
   - The comparisons use V-20's 1M tables and V-15's and V-09's results, all on main, and V-21's 100K Answer draft on v21-wip (c3ec2eb).
+  - V-21's 1M batch finished afterwards; no 1M table was in its `results/V-21/` when this was committed, so V-21's 1M is cited as pending.
