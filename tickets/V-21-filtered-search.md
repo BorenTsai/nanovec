@@ -1,5 +1,5 @@
 # V-21: filtered ANN: post-filter, pre-filter, in-filter (M3, Track D1–D2)
-Status: review | Milestone: M3 | Depends on: V-20, V-07, V-09, V-15
+Status: done | Milestone: M3 | Depends on: V-20, V-07, V-09, V-15
 
 ## Question
 Given a filter of selectivity s, which strategy wins at each recall target, and where does each break: post-filter (search, then drop), pre-filter (select matching rows, then scan them exactly), or in-filter (search the index but return only matching rows)? Does it matter whether the filter is correlated with the query's neighbourhood?
@@ -128,35 +128,38 @@ At lower recall targets the index strategies reach further down:
 | 0.3% | 0.126 | 0.387 (cold: ~0.96–0.98‡) | 16.725 (0.9996, ef 10) | none: 53% give up |
 | 0.1% | 0.048 | 0.069 (cold: 0.328‡) | 36.741 (0.956, ef 10; 4.4% give up) | none: 97% give up |
 
-‡ **Cache-resident cells.** Scattered rows cost 291–297 cycles at 10–3%, but 258, 129 and 69 at 1 / 0.3 / 0.1%. The 16 query groups touch at most 16·m rows, which is 8–25 MB at ≤ 0.3%.
-- The cold prices are V-20's at 1M: 319.3 cycles per row at 1% and 328.0 at 0.1%, with 0.3% taken between them.
-- At those prices every scattered winner below still wins.
+‡ **Cheaper than cold (partly cached at 1%, 82 MB; NOT VERIFIED: no cache counters).** Scattered rows cost 291–297 cycles at 10–3%, but 258, 129 and 69 at 1 / 0.3 / 0.1%. The 16 query groups touch at most 16·m rows, which is 8–25 MB at ≤ 0.3%.
+- The cold prices are V-20's at 1M: 319.3 cycles per row at 1% and 328.0 at 0.1%, with 0.3% taken between them (interpolated, NOT VERIFIED).
+- At those prices scattered still beats HNSW at ≤ 1%.
+- Contiguous pre is near V-20's cold prices (38.5 / 41.4 / 47.6 cycles per row at 10 / 1 / 0.1%, against V-20's 38.6 / 39.1 / 46.2), so it needs no cold adjustment.
 
 **Measured crossovers, HNSW against pre-filter (no find term).** The brackets are the same at recall 0.90, 0.95 and 0.99:
 - **Contiguous: between 3% and 10%.**
   - At 10% HNSW wins: in ef 10 at 1.108M for 0.90/0.95, post ef 160 at 1.695M for 0.99, against 3.855M.
   - At 3% pre wins: 1.186M against HNSW in's 2.774M.
   - Log-interpolating HNSW's cost between 10% and 3% puts s\* near 4.9% (0.90/0.95) and 5.6–5.8% (0.99) (NOT VERIFIED).
+  - **Interpolation:** H(s) = H₁₀·(s/0.1)^b, with b = ln(H₃/H₁₀)/ln 0.3; pre = c·s·n, with c = 38.5 (contiguous) or 297–319 (scattered). s\* is where the two meet. For scattered, the 3% and 1% cells take the place of 10% and 3%.
 - **Scattered: between 1% and 3%.**
   - At 3% HNSW wins (2.774M against 8.906M).
   - At 1% scattered wins (2.583M, or 3.193M at V-20's cold price, against HNSW in's 6.883M).
   - Interpolated, s\* ≈ 1.5–1.6% (NOT VERIFIED).
 
 **With V-20's 1M find term** (a selection-vector column scan: 1.225–1.652M per query, i.e. 1.2–1.7M; `results/V-20/table_1000000_cycles.txt`: branchless 1.582–1.652, branchy 1.225–1.353 at ≤ 1%):
-- **Contiguous at 3% becomes a tie.** Pre costs 1.186 + 1.35–1.65 = 2.54–2.84M against HNSW in's 2.774M.
+- **Contiguous at 3% becomes a tie.** Pre costs 1.186 + 1.35–1.65 = 2.54–2.84M against HNSW in's 2.774M. V-20 has no 3% find: 1.35 is its 1% branchy price and 1.65 its 10% branchless one (NOT VERIFIED).
   - So the bracket moves to ~3%, with 1% still a clear pre win: 0.414 + 1.353 = 1.77M against 6.883M.
   - This is an upper bound. In this layout the matching rows are ≤ 16 runs found by binary search, so there the find is ~0.
 - **Scattered is unchanged at 1–3%.**
   - At 1%: 3.193M cold + 1.353M = 4.55M against 6.883M, so pre still wins.
-  - At 3%: ≥ 10.2M against 2.774M, so HNSW still wins.
+  - At 3%: ≥ 10.1M against 2.774M, so HNSW still wins.
   - Interpolated, s\* ≈ 1.3% (NOT VERIFIED).
 
 **Against the predictions.**
-- **PLAN §12.3 (2.7% contiguous, 0.3% scattered, from unfiltered HNSW at 0.95M): missed without the find term.** The measured brackets are 3–10% and 1–3%, so scattered is ~5× higher than predicted.
-  - The cause is measured: the filter raises HNSW's cost as s falls. In-filter costs 1.1–1.9M at 10%, 2.8M at 3%, 6.9M at 1% and 16.7M at 0.3%, against 0.952M unfiltered (`results/V-09/speedup.txt`). At 1% that is 7.2×.
+- **PLAN §12.3 (2.7% contiguous, 0.3% scattered, from unfiltered HNSW at 0.95M): missed without the find term.** The measured brackets are 3–10% and 1–3%, so scattered is 3–10× higher than predicted by bracket, and ~5× at the interpolated 1.5–1.6% (NOT VERIFIED).
+  - The cause is measured: the filter raises HNSW's cost as s falls. In-filter costs 1.9M at 10% (recall 0.995, 2.0×), 2.8M at 3%, 6.9M at 1% and 16.7M at 0.3%, against 0.952M unfiltered (`results/V-09/speedup.txt`). At 1% that is 7.2×.
+    - V-09 is another batch: its flat costs 35.06M against 36.06M here, so these ratios carry that ~3% offset.
   - With the find term, contiguous lands at ~3%, near PLAN's 2.7%. That agreement is a coincidence of two omissions: a higher HNSW cost and an added find cost (NOT VERIFIED that they cancel elsewhere).
 - **My 100K-based extrapolation** (4.2–4.9% contiguous and 0.50–0.64% scattered without find; 0–1.7% and 0.1–0.2% with find):
-  - **Contiguous without find: held.** It sits inside the 3–10% bracket.
+  - **Contiguous without find: partly held.** It sits inside the 3–10% bracket, but at 0.99 the interpolated 5.6–5.8% is above the predicted 4.2–4.9%.
   - **Scattered: missed** (1–3% measured), and **both with-find figures missed** (too low).
   - The extrapolation carried the 1.7–2.0× filtered/unfiltered ratio from s ≥ 10%. At 1M the ratio rises to 2.9× at 3% and 7.2× at 1% (2.774 and 6.883 against 0.952M).
 
@@ -168,11 +171,21 @@ At lower recall targets the index strategies reach further down:
 **Prediction 3 at 1M (post-filter waste ~1/s): partly held, sublinear.**
 - From ef 10, post-filter takes 4.8 / 6.5 / 8.1 attempts and 9.8K / 24.9K / 57.2K distances at 10 / 3 / 1%.
 - Against the cheapest in-filter cell at 0.99, post costs 0.90× at 10% (1.695M vs 1.889M; its one-shot ef 160 beam is efficient), 1.69× at 3% and 2.0× at 1%.
+  - The 1% figure is the cheapest measured cell. The first-attempt rule stopped that sweep at ef 640 (12,674 × 8 ≥ 80,000), so ef 1280 was not run.
 
 **Where the cap bites at 1M (n/8 = 125K distances).**
 - **In-filter:** no give-ups down to 0.3% (40K distances). At 0.1%, 4.4% of queries give up and recall is 0.956, so 0.99 is not reached.
 - **Post-filter:** 53% give up at 0.3% and 97% at 0.1%.
-- **Every capped cell is one pre-filter wins by more than 40×** (0.3%: 0.126M against 16.7M; 0.1%: 0.048M against 36.7M). The cap changes no winner at 1M (NOT VERIFIED for uncapped graph runs, which can only cost more).
+- **Every capped cell is one pre-filter wins by ≥ 17×**:
+  - contiguous by 133× (0.3%: 0.126M against 16.7M) and 765× (0.1%: 0.048M against 36.7M);
+  - scattered at V-20's cold price by 17× (~0.96–0.98M) and 112× (0.328M).
+  - So the cap changes no winner at 1M (NOT VERIFIED for uncapped graph runs, which can only cost more).
+
+## Review
+- **Code, round 1: correctness FAIL, simplicity FAIL.** The uncorrelated filter used the same rows for every query; the post-filter sweep stopped on total cost; graph sweeps continued past their give-ups. There were also the simplicity items. All are fixed in eb3e32f. The timed batch run before the fix is set aside in `results/V-21/aborted-2026-12-09-same-rows/` and never cited.
+- **Code, round 2 (merge and V-20 adoption): FAIL.** Fixed with round 1 before any cited timing.
+- **100K Answer: FAIL with 6 text fixes,** applied in c3ec2eb.
+- **1M Answer: FAIL with 6 text fixes, every number verified correct,** applied in this commit along with the optional fixes.
 
 ## Work log
 - 2026-12-04 (implementer, code only, **not yet built or tested**: a timed queue was running, so no cargo):
@@ -346,4 +359,4 @@ At lower recall targets the index strategies reach further down:
 - 2026-12-10 (implementer; python over text only):
   - Tabulated `table_1000000_cycles.txt` and `cheapest_1000000.txt`, with their commands as header lines. 8 of 1,600 reps were dropped below p_share 0.99, and 7 cells are short of 40 reps.
   - Added the 1M Answer section and ticked the gated-tables and Answer boxes. Status stays review.
-
+- 2026-12-10: 1M Answer review fixes applied (text only); Status: done.
