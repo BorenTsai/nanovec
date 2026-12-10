@@ -1,5 +1,5 @@
 # V-20: the price of a filter, per row (M3, Track D)
-Status: in-progress | Milestone: M3 | Depends on: V-14, V-15
+Status: review | Milestone: M3 | Depends on: V-14, V-15
 
 ## Question
 Before building any filtered index: what does a filter cost per row to evaluate, and what does scanning only the matching rows cost when they sit together versus scattered? V-08's misses came from primitives we had not priced; this prices M3's.
@@ -20,8 +20,29 @@ Before building any filtered index: what does a filter cost per row to evaluate,
 
 ## Acceptance criteria
 - [ ] Tests: every filtered scan returns exactly brute force over the matching rows
-- [ ] Gated tables in `results/V-20/` (100K, then 1M)
-- [ ] Answer: cycles per row for each primitive and layout, and the selectivity at which scattered rows reach the random price
+- [x] Gated tables in `results/V-20/` (100K, then 1M)
+- [x] Answer: cycles per row for each primitive and layout, and the selectivity at which scattered rows reach the random price
+
+## Answer
+Evidence: `scripts/gated.sh` at 100K and 1M (queue 10, 2026-12-09, binary 2c31291), 8 of 8 processes kept at each scale. Tables: `results/V-20/table_100000_cycles.txt` and `table_1000000_cycles.txt` (medians over kept reps at p_share ≥ 0.99). Peak RSS 121–146 MB at 100K and 1.20–1.30 GB at 1M. Reference prices from `results/V-14/table_n1000000_cycles.txt` (NEON, batch 1): contiguous 37.9, random 323.0 cycles per row. Figures below are at 1M unless marked.
+- **A predicate costs ~1 cycle per row of the table** (predicted ≲ 1–2: **held**).
+  - The branchless bitmap costs 0.98–1.00 cycles per row at every selectivity and both scales. The branchless selection vector costs 1.46–1.68.
+  - Branchy predicates pay for mispredictions: 11.1 cycles per row at 50%, 3.3 at 10%, 1.2–1.4 at ≤ 1%. Below 1% they beat the branchless selection vector but never the branchless bitmap.
+  - **Consequence:** finding matches by scanning a column costs ~1M cycles per query at 1M, about a whole unfiltered HNSW query at recall 0.99 (~0.95M, PLAN §12.3 from V-09). That makes an attribute index (V-22) the precondition for cheap pre-filtering at this size.
+- **Contiguous matching rows cost the streamed price** (predicted ~36 at every selectivity: **held to 1%**). The selection-vector scan costs 38.4 / 38.6 / 39.1 / 46.2 cycles per matching row at 50 / 10 / 1 / 0.1%, against V-14's 37.9.
+  - At 100K it rises at small m: 44.7 at 1% and 80.8 at 0.1% (100 rows per query). That fits a fixed cost per query spread over fewer rows (heap pushes, about a third of rows at 100 matches; stream start-up), **NOT VERIFIED** which.
+- **Scattered matching rows reach the random price at 10%.** The prediction that 50% stays near streamed was **wrong**.
+  - Cost per matching row: 122.6 / 293.5 / 319.3 / 328.0 at 50 / 10 / 1 / 0.1% (100K: 106.7 / 253.3 / 277.4 / 292.5). That is 3.2× contiguous at 50%, and 0.91× / 0.99× / 1.02× V-14's random price from 10% down.
+  - At 50% the matching rows are only ~2 ids apart, yet cost 3.2× a stream.
+  - **The Q6 control is consistent with an access-pattern cause, not bytes.** A selection-vector scan that also loads the first line of every skipped row costs 63.7 (100K: 63.0), which beats both the plain selection vector (122.6) and the bitmap scan (74.3), even though it reads more. A dense address stream is cheaper than a gapped one. Hardware prefetch not following gapped strides is the likely mechanism, **NOT VERIFIED** (no prefetch counter). At 10%, touching costs more (362.0 against 293.5): nine extra lines per match outweigh the gain.
+  - The reviewer's hypothesis for the bitmap scan beating the selection vector at 50% (wrong-path loads from ~50% mispredicted bit tests densify the stream) fits this, but remains **NOT VERIFIED**.
+- **A bitmap tested inside the stream is priced by its bit tests, not by bandwidth** (the prediction "full stream's bandwidth regardless of selectivity" was **wrong**).
+  - Skipped rows are not fetched. The cost is n bit tests per query at ~1.5–1.6 cycles each: 1,545.8 cycles per matching row at 0.1% contiguous, 1.55M per query. Streaming the whole base would cost ~38M.
+  - Above 10% it matches the selection vector; below, it loses by ~1.5/s cycles per match. To drive a scan, iterate a selection vector.
+- **What this means for the M3 crossover** (arithmetic, not measured):
+  - Pre-filter's cost at 1M is n × ~1 (finding matches by column scan) plus m × 38 (contiguous) or ~320 (scattered). Against a fixed ~0.95M, contiguous pre-filter with a column scan never comes in under it, since the scan alone is ~0.98M.
+  - With matches found for free (an attribute index), contiguous rows win below ~25K matches (2.5%) and scattered below ~3K (0.3%). Those are PLAN §12.3's ~2.7% and ~0.3%, but only once the find term is gone.
+  - The real comparison is V-21's filtered graph strategies, whose cost grows as s falls.
 
 ## Work log
 - 2026-12-04: filed by the architect with predictions.

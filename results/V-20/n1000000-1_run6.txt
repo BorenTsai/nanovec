@@ -1,0 +1,60 @@
+[bench-lock] acquired after 0s
+qos_user_interactive_rc=0 set=sift n=1000000 nq=1 d=128
+marker start ns_per_dist=830.960,829.016,831.152,830.784,829.743
+predicate col=category selectivity=6.25% n=1000000 matches=62860 out=selvec kind=branchy passes=256 ns_per_row=0.728,0.735,0.730,0.729,0.728 p_share=1.000,1.000,1.000,1.000,1.000 cycles_per_row=2.473,2.497,2.476,2.473,2.473
+predicate col=category selectivity=6.25% n=1000000 matches=62860 out=selvec kind=branchless passes=256 ns_per_row=0.432,0.439,0.431,0.429,0.432 p_share=1.000,0.999,1.000,1.000,1.000 cycles_per_row=1.464,1.469,1.462,1.459,1.460
+predicate col=category selectivity=6.25% n=1000000 matches=62860 out=bitmap kind=branchy passes=256 ns_per_row=0.760,0.733,0.835,0.739,0.731 p_share=0.998,1.000,0.953,1.000,1.000 cycles_per_row=2.499,2.485,2.549,2.491,2.488
+predicate col=category selectivity=6.25% n=1000000 matches=62860 out=bitmap kind=branchless passes=512 ns_per_row=0.296,0.294,0.294,0.294,0.295 p_share=1.000,1.000,1.000,1.000,1.000 cycles_per_row=1.004,1.000,0.999,1.000,1.000
+predicate col=ts selectivity=50% n=1000000 matches=500000 out=selvec kind=branchy passes=32 ns_per_row=3.260,3.271,3.258,3.327,3.261 p_share=1.000,1.000,1.000,0.997,1.000 cycles_per_row=11.079,11.106,11.089,11.147,11.095
+predicate col=ts selectivity=50% n=1000000 matches=500000 out=selvec kind=branchless passes=256 ns_per_row=0.487,0.478,0.477,0.459,0.441 p_share=1.000,0.994,0.987,0.999,1.000 cycles_per_row=1.658,1.601,1.518,1.507,1.499
+predicate col=ts selectivity=50% n=1000000 matches=500000 out=bitmap kind=branchy passes=32 ns_per_row=3.459,3.497,3.353,3.384,3.385 p_share=0.995,0.988,0.997,0.998,0.997 cycles_per_row=11.179,11.287,11.184,11.186,11.197
+predicate col=ts selectivity=50% n=1000000 matches=500000 out=bitmap kind=branchless passes=512 ns_per_row=0.290,0.289,0.301,0.298,0.298 p_share=1.000,1.000,0.985,0.999,0.998 cycles_per_row=0.984,0.984,0.994,0.987,0.987
+predicate col=ts selectivity=10% n=1000000 matches=100000 out=selvec kind=branchy passes=128 ns_per_row=0.988,0.968,0.963,0.964,0.963 p_share=0.998,1.000,1.000,1.000,1.000 cycles_per_row=3.291,3.280,3.277,3.279,3.278
+predicate col=ts selectivity=10% n=1000000 matches=100000 out=selvec kind=branchless passes=256 ns_per_row=0.487,0.494,0.495,0.491,0.494 p_share=1.000,1.000,1.000,1.000,1.000 cycles_per_row=1.652,1.682,1.684,1.664,1.681
+predicate col=ts selectivity=10% n=1000000 matches=100000 out=bitmap kind=branchy passes=128 ns_per_row=0.973,0.982,0.972,0.978,0.973 p_share=1.000,1.000,1.000,1.000,1.000 cycles_per_row=3.312,3.315,3.311,3.313,3.312
+predicate col=ts selectivity=10% n=1000000 matches=100000 out=bitmap kind=branchless passes=512 ns_per_row=0.290,0.289,0.289,0.290,0.292 p_share=1.000,1.000,1.000,1.000,0.999 cycles_per_row=0.984,0.983,0.984,0.984,0.985
+predicate col=ts selectivity=1% n=1000000 matches=10000 out=selvec kind=branchy passes=256 ns_per_row=0.410,0.400,0.398,0.398,0.398 p_share=0.997,1.000,1.000,1.000,1.000 cycles_per_row=1.359,1.353,1.353,1.352,1.353
+predicate col=ts selectivity=1% n=1000000 matches=10000 out=selvec kind=branchless passes=256 ns_per_row=0.489,0.492,0.484,0.498,0.492 p_share=1.000,1.000,0.990,0.948,0.964 cycles_per_row=1.660,1.673,1.551,1.525,1.523
+predicate col=ts selectivity=1% n=1000000 matches=10000 out=bitmap kind=branchy passes=256 ns_per_row=0.404,0.404,0.404,0.404,0.405 p_share=1.000,1.000,1.000,1.000,1.000 cycles_per_row=1.374,1.375,1.375,1.374,1.375
+predicate col=ts selectivity=1% n=1000000 matches=10000 out=bitmap kind=branchless passes=512 ns_per_row=0.289,0.289,0.289,0.289,0.290 p_share=1.000,1.000,1.000,1.000,1.000 cycles_per_row=0.984,0.984,0.984,0.984,0.985
+predicate col=ts selectivity=0.1% n=1000000 matches=1000 out=selvec kind=branchy passes=512 ns_per_row=0.360,0.360,0.359,0.361,0.367 p_share=1.000,1.000,1.000,0.999,1.000 cycles_per_row=1.223,1.222,1.222,1.224,1.225
+predicate col=ts selectivity=0.1% n=1000000 matches=1000 out=selvec kind=branchless passes=256 ns_per_row=0.497,0.491,0.486,0.488,0.491 p_share=1.000,1.000,0.999,0.999,1.000 cycles_per_row=1.667,1.673,1.628,1.616,1.656
+predicate col=ts selectivity=0.1% n=1000000 matches=1000 out=bitmap kind=branchy passes=512 ns_per_row=0.366,0.363,0.363,0.363,0.363 p_share=0.998,1.000,1.000,1.000,1.000 cycles_per_row=1.237,1.232,1.234,1.234,1.234
+predicate col=ts selectivity=0.1% n=1000000 matches=1000 out=bitmap kind=branchless passes=512 ns_per_row=0.302,0.297,0.297,0.298,0.299 p_share=0.996,0.998,0.998,0.999,0.999 cycles_per_row=0.990,0.988,0.988,0.987,0.988
+scan via=selvec layout=contiguous selectivity=50% d=128 n=1000000 matches_per_query=500000 passes=16 ns_per_row=11.649,11.367,11.277,12.539,11.828 p_share=1.000,1.000,1.000,0.981,0.994 cycles_per_row=39.083,38.411,38.307,39.901,38.895
+scan via=bitmap layout=contiguous selectivity=50% d=128 n=1000000 matches_per_query=500000 passes=16 ns_per_row=10.958,10.976,13.109,12.149,11.173 p_share=1.000,1.000,0.955,0.980,0.999 cycles_per_row=37.144,37.209,40.363,38.878,37.588
+scan via=selvec layout=scattered selectivity=50% d=128 n=1000000 matches_per_query=500000 passes=4 ns_per_row=36.103,36.085,36.085,36.141,36.609 p_share=1.000,1.000,1.000,1.000,1.000 cycles_per_row=122.452,122.414,122.565,122.879,124.070
+scan via=bitmap layout=scattered selectivity=50% d=128 n=1000000 matches_per_query=500000 passes=8 ns_per_row=23.998,23.274,21.836,21.993,21.810 p_share=0.995,1.000,1.000,1.000,1.000 cycles_per_row=78.835,76.350,74.279,74.477,74.083
+scan via=selvec_touching layout=scattered selectivity=50% d=128 n=1000000 matches_per_query=500000 passes=8 ns_per_row=21.530,20.342,18.835,20.317,19.086 p_share=0.968,0.988,1.000,0.987,0.999 cycles_per_row=67.674,66.312,63.775,65.785,64.046
+scan via=selvec layout=contiguous selectivity=10% d=128 n=1000000 matches_per_query=100000 passes=8 ns_per_row=12.435,11.366,11.380,11.838,12.224 p_share=0.980,1.000,1.000,0.999,0.998 cycles_per_row=39.910,38.397,38.628,39.529,40.256
+scan via=bitmap layout=contiguous selectivity=10% d=128 n=1000000 matches_per_query=100000 passes=8 ns_per_row=14.497,14.720,15.511,15.447,15.614 p_share=1.000,0.997,0.991,0.995,0.993 cycles_per_row=49.328,49.648,50.380,50.295,50.710
+scan via=selvec layout=scattered selectivity=10% d=128 n=1000000 matches_per_query=100000 passes=2 ns_per_row=86.410,87.265,85.897,86.713,86.330 p_share=1.000,1.000,1.000,1.000,1.000 cycles_per_row=292.981,295.133,292.114,294.318,293.532
+scan via=bitmap layout=scattered selectivity=10% d=128 n=1000000 matches_per_query=100000 passes=2 ns_per_row=92.965,91.703,91.764,92.243,91.672 p_share=1.000,1.000,1.000,1.000,1.000 cycles_per_row=315.443,312.125,312.573,314.144,312.226
+scan via=selvec_touching layout=scattered selectivity=10% d=128 n=1000000 matches_per_query=100000 passes=1 ns_per_row=108.159,106.769,106.309,107.816,106.322 p_share=1.000,1.000,1.000,1.000,1.000 cycles_per_row=367.088,363.637,361.876,362.295,362.039
+scan via=selvec layout=contiguous selectivity=1% d=128 n=1000000 matches_per_query=10000 passes=16 ns_per_row=12.790,13.137,11.542,11.511,11.508 p_share=0.983,0.968,1.000,1.000,1.000 cycles_per_row=40.846,41.557,39.179,39.175,39.152
+scan via=bitmap layout=contiguous selectivity=1% d=128 n=1000000 matches_per_query=10000 passes=2 ns_per_row=54.557,54.582,54.597,55.067,54.703 p_share=1.000,1.000,1.000,1.000,1.000 cycles_per_row=185.743,185.827,185.904,187.092,186.011
+scan via=selvec layout=scattered selectivity=1% d=128 n=1000000 matches_per_query=10000 passes=2 ns_per_row=94.986,93.484,95.883,101.034,95.093 p_share=1.000,1.000,1.000,1.000,1.000 cycles_per_row=322.094,317.903,324.249,343.029,323.143
+scan via=bitmap layout=scattered selectivity=1% d=128 n=1000000 matches_per_query=10000 passes=1 ns_per_row=186.045,186.093,192.613,192.163,188.636 p_share=1.000,1.000,0.994,1.000,1.000 cycles_per_row=629.825,632.752,632.761,644.696,642.126
+scan via=selvec layout=contiguous selectivity=0.1% d=128 n=1000000 matches_per_query=1000 passes=8 ns_per_row=13.674,13.580,13.635,13.634,13.575 p_share=1.000,1.000,1.000,1.000,1.000 cycles_per_row=46.463,46.216,46.418,46.398,46.200
+scan via=bitmap layout=contiguous selectivity=0.1% d=128 n=1000000 matches_per_query=1000 passes=1 ns_per_row=453.860,454.220,472.789,460.438,458.575 p_share=1.000,1.000,0.996,0.999,0.998 cycles_per_row=1545.032,1545.203,1556.023,1548.452,1548.024
+scan via=selvec layout=scattered selectivity=0.1% d=128 n=1000000 matches_per_query=1000 passes=1 ns_per_row=98.590,100.959,98.810,97.024,99.368 p_share=0.997,0.996,1.000,1.000,0.998 cycles_per_row=326.963,332.678,331.056,328.320,332.041
+scan via=bitmap layout=scattered selectivity=0.1% d=128 n=1000000 matches_per_query=1000 passes=1 ns_per_row=625.472,619.775,620.458,614.940,616.994 p_share=0.999,0.999,1.000,1.000,0.999 cycles_per_row=2094.093,2094.834,2093.605,2092.010,2092.750
+marker end ns_per_dist=856.517,836.551,840.667,839.552,832.124
+       56.42 real        45.78 user         0.41 sys
+          1331855360  maximum resident set size
+                   0  average shared memory size
+                   0  average unshared data size
+                   0  average unshared stack size
+              136114  page reclaims
+                   0  page faults
+                   0  swaps
+                   0  block input operations
+                   0  block output operations
+                   0  messages sent
+                   0  messages received
+                   0  signals received
+                  17  voluntary context switches
+               18058  involuntary context switches
+        629975424625  instructions retired
+        155517257381  cycles elapsed
+          1207094464  peak memory footprint
