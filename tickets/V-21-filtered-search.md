@@ -19,11 +19,12 @@ Given a filter of selectivity s, which strategy wins at each recall target, and 
 
 ## Acceptance criteria
 - [x] Tests: each strategy with exhaustive settings equals brute force over the matching rows (`results/V-21/tests.txt`)
-- [ ] Gated tables in `results/V-21/` (100K done; 1M pending, proposal in the Work log)
-- [ ] Answer: the winning strategy per (selectivity, correlation, recall), and the crossover selectivities against the predictions
+- [x] Gated tables in `results/V-21/` (100K: `table_100000_cycles.txt`, `cheapest_100000.txt`; 1M crossover: `table_1000000_cycles.txt`, `cheapest_1000000.txt`)
+- [x] Answer: the winning strategy per (selectivity, correlation, recall), and the crossover selectivities against the predictions (in review)
 
 
-## Answer (100K; 1M pending)
+## Answer
+### 100K (all three filters)
 **Evidence.**
 - **Run.** `scripts/gated.sh results/V-21 n100000- target/release/filtered sift 100000 500`: batch 1 (2026-12-09, binary eb3e32f), k = 10, nq = 500.
   - 7 of 8 processes were kept. run5 was discarded: its end marker read 946.3 ns.
@@ -57,7 +58,7 @@ At lower recall targets the index strategies reach further down:
 - Uncorrelated 10% at 0.90 and 0.95: IVF in nprobe 64, 0.338M, beats pre contiguous at 0.408M.
 - Near 10%: HNSW in ef 10 at 0.153M (0.90); post ef 20 at 0.229M (0.95).
 
-**Prediction 1, crossovers (PLAN arithmetic for 1M: contiguous pre beats HNSW at 0.99 below ~2.7%, scattered below ~0.3%).** **Not tested at 1M.** At 100K:
+**Prediction 1, crossovers (PLAN arithmetic for 1M: contiguous pre beats HNSW at 0.99 below ~2.7%, scattered below ~0.3%).** Tested at 1M below. At 100K:
 - **Contiguous pre-filter (uncorrelated)** wins at ≤ 10% and loses at 50%, so the crossover lies between 10% and 50%. At near 10% it loses: contiguous pre costs 0.395M against HNSW post's 0.310M.
 - **Scattered pre-filter (uncorrelated)** loses to HNSW in at 10% (1.907M vs 0.573M). At ≤ 1% it beats every index strategy, so its crossover lies between 1% and 10%.
   - At 1% it costs 0.055M, but that price is cache-resident (†). At V-20's 277.4 cycles per row it would cost 0.277M, or 0.413M with the find term, and still beat every index cell.
@@ -107,6 +108,71 @@ At lower recall targets the index strategies reach further down:
 - **At ≤ 1% the two layouts converge** (44–125 cycles per row in both). Per-query fixed costs dominate small m, and the 16 query groups touch at most 16·m rows, which fit in cache at 100K. Small-m per-row prices are therefore optimistic (src/NOTES.md).
 - **NOT VERIFIED:** whole-category "scattered" filters may hold id runs, because SIFT stores neighbouring descriptors at nearby ids.
 - **NOT VERIFIED:** far 10% scattered (73 cycles per row) is cheaper than far 50% (83), possibly because far filters overlap across query groups and their rows stay cached.
+
+### 1M (uncorrelated filter only)
+**Evidence.**
+- **Run.** `scripts/gated.sh results/V-21 n1000000- target/release/filtered sift 1000000 250 crossover`: batch 1 (2026-12-10; binary c3ec2eb, source a123b0a), nq = 250.
+  - 8 of 8 processes were kept.
+  - 8 of 1,600 reps were dropped below p_share 0.99.
+  - 7 of 40 cells have fewer than the full 40 reps.
+- **Tables.** `results/V-21/table_1000000_cycles.txt` and `results/V-21/cheapest_1000000.txt`. Flat is 36.057M cycles per query.
+- **Scope.** The uncorrelated filter at 10 / 3 / 1 / 0.3 / 0.1%, with pre-filter (both layouts), HNSW in and HNSW post. No IVF.
+
+**Cheapest cell per strategy, M cycles per query (recall; HNSW setting):**
+
+| s | pre contiguous | pre scattered | HNSW in | HNSW post (cheapest ≥ 0.99) |
+|---|---|---|---|---|
+| 10% | 3.855 | 29.119 | 1.108 (0.978, ef 10); 1.889 (0.995, ef 20) | 1.695 (0.990, ef 160) |
+| 3% | 1.186 | 8.906 | 2.774 (0.996, ef 10) | 4.689 (0.999, ef 320) |
+| 1% | 0.414 | 2.583 (cold: 3.193‡) | 6.883 (0.998, ef 10) | 13.764 (0.999, ef 640) |
+| 0.3% | 0.126 | 0.387 (cold: ~0.96–0.98‡) | 16.725 (0.9996, ef 10) | none: 53% give up |
+| 0.1% | 0.048 | 0.069 (cold: 0.328‡) | 36.741 (0.956, ef 10; 4.4% give up) | none: 97% give up |
+
+‡ **Cache-resident cells.** Scattered rows cost 291–297 cycles at 10–3%, but 258, 129 and 69 at 1 / 0.3 / 0.1%. The 16 query groups touch at most 16·m rows, which is 8–25 MB at ≤ 0.3%.
+- The cold prices are V-20's at 1M: 319.3 cycles per row at 1% and 328.0 at 0.1%, with 0.3% taken between them.
+- At those prices every scattered winner below still wins.
+
+**Measured crossovers, HNSW against pre-filter (no find term).** The brackets are the same at recall 0.90, 0.95 and 0.99:
+- **Contiguous: between 3% and 10%.**
+  - At 10% HNSW wins: in ef 10 at 1.108M for 0.90/0.95, post ef 160 at 1.695M for 0.99, against 3.855M.
+  - At 3% pre wins: 1.186M against HNSW in's 2.774M.
+  - Log-interpolating HNSW's cost between 10% and 3% puts s\* near 4.9% (0.90/0.95) and 5.6–5.8% (0.99) (NOT VERIFIED).
+- **Scattered: between 1% and 3%.**
+  - At 3% HNSW wins (2.774M against 8.906M).
+  - At 1% scattered wins (2.583M, or 3.193M at V-20's cold price, against HNSW in's 6.883M).
+  - Interpolated, s\* ≈ 1.5–1.6% (NOT VERIFIED).
+
+**With V-20's 1M find term** (a selection-vector column scan: 1.225–1.652M per query, i.e. 1.2–1.7M; `results/V-20/table_1000000_cycles.txt`: branchless 1.582–1.652, branchy 1.225–1.353 at ≤ 1%):
+- **Contiguous at 3% becomes a tie.** Pre costs 1.186 + 1.35–1.65 = 2.54–2.84M against HNSW in's 2.774M.
+  - So the bracket moves to ~3%, with 1% still a clear pre win: 0.414 + 1.353 = 1.77M against 6.883M.
+  - This is an upper bound. In this layout the matching rows are ≤ 16 runs found by binary search, so there the find is ~0.
+- **Scattered is unchanged at 1–3%.**
+  - At 1%: 3.193M cold + 1.353M = 4.55M against 6.883M, so pre still wins.
+  - At 3%: ≥ 10.2M against 2.774M, so HNSW still wins.
+  - Interpolated, s\* ≈ 1.3% (NOT VERIFIED).
+
+**Against the predictions.**
+- **PLAN §12.3 (2.7% contiguous, 0.3% scattered, from unfiltered HNSW at 0.95M): missed without the find term.** The measured brackets are 3–10% and 1–3%, so scattered is ~5× higher than predicted.
+  - The cause is measured: the filter raises HNSW's cost as s falls. In-filter costs 1.1–1.9M at 10%, 2.8M at 3%, 6.9M at 1% and 16.7M at 0.3%, against 0.952M unfiltered (`results/V-09/speedup.txt`). At 1% that is 7.2×.
+  - With the find term, contiguous lands at ~3%, near PLAN's 2.7%. That agreement is a coincidence of two omissions: a higher HNSW cost and an added find cost (NOT VERIFIED that they cancel elsewhere).
+- **My 100K-based extrapolation** (4.2–4.9% contiguous and 0.50–0.64% scattered without find; 0–1.7% and 0.1–0.2% with find):
+  - **Contiguous without find: held.** It sits inside the 3–10% bracket.
+  - **Scattered: missed** (1–3% measured), and **both with-find figures missed** (too low).
+  - The extrapolation carried the 1.7–2.0× filtered/unfiltered ratio from s ≥ 10%. At 1M the ratio rises to 2.9× at 3% and 7.2× at 1% (2.774 and 6.883 against 0.952M).
+
+**Prediction 2b at 1M (HNSW in needs ef rising ~1/s below 1%): wrong in form.**
+- ef 10 already reaches recall ≥ 0.99 at 3%, 1% and 0.3% (0.996 / 0.998 / 0.9996). Only 10% needs ef 20.
+- Instead the work rises by itself. A rare filter keeps the beam expanding until it has found ef matches: 3,215 → 7,608 → 17,843 → 40,048 → 79,693 distances at 10 → 0.1%. That is ~2.0–2.4× per 3–3.3× step in 1/s, roughly s^−0.7 (NOT VERIFIED as a law).
+- At 0.1% HNSW in costs 36.7M, 1.02× a flat scan.
+
+**Prediction 3 at 1M (post-filter waste ~1/s): partly held, sublinear.**
+- From ef 10, post-filter takes 4.8 / 6.5 / 8.1 attempts and 9.8K / 24.9K / 57.2K distances at 10 / 3 / 1%.
+- Against the cheapest in-filter cell at 0.99, post costs 0.90× at 10% (1.695M vs 1.889M; its one-shot ef 160 beam is efficient), 1.69× at 3% and 2.0× at 1%.
+
+**Where the cap bites at 1M (n/8 = 125K distances).**
+- **In-filter:** no give-ups down to 0.3% (40K distances). At 0.1%, 4.4% of queries give up and recall is 0.956, so 0.99 is not reached.
+- **Post-filter:** 53% give up at 0.3% and 97% at 0.1%.
+- **Every capped cell is one pre-filter wins by more than 40×** (0.3%: 0.126M against 16.7M; 0.1%: 0.048M against 36.7M). The cap changes no winner at 1M (NOT VERIFIED for uncapped graph runs, which can only cost more).
 
 ## Work log
 - 2026-12-04 (implementer, code only, **not yet built or tested**: a timed queue was running, so no cargo):
@@ -276,3 +342,8 @@ At lower recall targets the index strategies reach further down:
   - The 1M arithmetic now gives 1.6–2.1×, a find term of 1.2–1.7M and an explicit (H − find)/(c·n) derivation.
   - Suggestions applied: the 10% tie is a loose upper bound, the far 10% < 50% caveat, and "293–328".
 - **1M batch queued** (architect): queue 12 after queue 11, binary a123b0a, with the gated command above (`n1000000-`, nq 250, `crossover`). The untimed 1M smoke (816 s, 1.37 GB) is recorded in the 2026-12-10 entry.
+- **Architect, 2026-12-10: gated 1M crossover batch done.** 8 of 8 processes kept, binary c3ec2eb (source a123b0a).
+- 2026-12-10 (implementer; python over text only):
+  - Tabulated `table_1000000_cycles.txt` and `cheapest_1000000.txt`, with their commands as header lines. 8 of 1,600 reps were dropped below p_share 0.99, and 7 cells are short of 40 reps.
+  - Added the 1M Answer section and ticked the gated-tables and Answer boxes. Status stays review.
+
