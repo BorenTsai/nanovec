@@ -1,3 +1,4 @@
+$ python3 -I scripts/table.py --min-pshare 0.99 results/V-20/n1000000-[0-9]*_run*.txt
 results/V-20/n1000000-1_run1.txt markers_ns=[830.7, 829.2] kept
 results/V-20/n1000000-1_run2.txt markers_ns=[829.1, 830.2] kept
 results/V-20/n1000000-1_run3.txt markers_ns=[829.4, 870.6] kept
