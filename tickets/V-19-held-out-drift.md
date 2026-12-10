@@ -1,5 +1,5 @@
 # V-19: drift into regions the index never saw (V-15 follow-up)
-Status: in-progress | Milestone: M2 | Depends on: V-15
+Status: done | Milestone: M2 | Depends on: V-15
 
 ## Question
 V-15's drift moved no index's recall, but its drift was weak (a split by distance to one far point). Does IVF lose recall, or only pay in work, when new data arrives in regions its centroids never saw? And does HNSW's incremental insert handle a region with no existing nodes?
@@ -17,8 +17,24 @@ V-15's drift moved no index's recall, but its drift was weak (a split by distanc
 
 ## Acceptance criteria
 - [x] Test: with nprobe = nlist and ef ≥ n, `holdout` results equal brute force over the live set
-- [ ] Gated tables in `results/V-19/` (100K; 1M only if earned)
-- [ ] Answer: whether unseen regions cost IVF recall or only work, and whether SPFresh-style rebalancing is earned
+- [x] Gated tables in `results/V-19/` (100K; 1M not earned, see Answer)
+- [x] Answer: whether unseen regions cost IVF recall or only work, and whether SPFresh-style rebalancing is earned
+
+## Answer
+Evidence: 8 gated processes of `fresh sift 100000 1000 holdout` (queue 7, 2026-12-03/04; all 8 kept by the clock-marker gate; r5 ran partly on battery and was replaced by r5x; 61 of 1,680 query-cell reps dropped at p_share < 0.99). Tables `results/V-19/table_100000_holdout_cycles.txt` and `summary_100000_holdout.txt`. Per-group recall and rows are untimed counts; they are identical in every timed run and in the untimed `_r2` run.
+- **Unseen regions cost IVF-Flat work, not recall.** At insert5, B queries (113 whose neighbours are mostly new rows) score 0.990 fresh against 0.973 for a rebuild, but scan 12,930 rows against 5,805 (2.23×). Over all queries, fresh IVF-Flat scores 0.956 against 0.960 and costs 305.8K cycles per query against 258.1K for the rebuild (1.18×). The rest lose 0.006 (0.952 against 0.958; predicted within 0.01: **held**). **The B-query prediction (a drop of ≥ 0.05) was wrong.**
+  - List skew: the largest list is 2.40× a rebuild's (1,996 against 830), against V-15 drift's 2.25× (2,303 against 1,025); predicted to grow more: **held**.
+  - Why B queries gain: the 14,086 new rows pile into a few lists (largest list 1,996 rows against a rebuild's 830; median 255 at build → 259, against a rebuild's 295), and a B query that probes one of them scans many B rows. This is an inference from skew plus per-group rows; which lists B queries probe was **NOT VERIFIED**.
+- **HNSW is unaffected, as predicted.** B queries: 0.985 against 0.989 (−0.004), with 760 against 761 distances. Cycles per query: 202.7K against 202.8K.
+- **IVF-PQ loses recall for B queries:** 0.882 against 0.969 (−0.087), at 1.04× the rows scored. Its cause is **NOT VERIFIED**: the rebuild retrains both centroids and codebooks. A codebook-only retrain would separate the two causes; it is filed as an open follow-up, not run.
+  - Its absolute cost is 12.0M cycles per query, 3.2× brute-force Flat's 3.81M. `fresh` builds a table per probed list (V-08's design) at nprobe 256: 256 tables × 4,096 entries = 1,048,576 of 1,124,751 touched units per query, so at V-17's 9.4 cycles per entry ~9.9M of the 12.0M cycles are tables (inference; per-query tables not run here, **NOT VERIFIED**). The fresh-vs-rebuild comparison uses the same setting on both sides.
+- **SPFresh-style rebalancing is not earned for IVF-Flat.** The penalty is work, and a full IVF-Flat rebuild (1.1 s, 3.7G cycles) repays it after ~78K queries (3.7G ÷ 47.7K cycles saved per query; at insert5, for this query mix, 113 of 1,000 queries B). For IVF-PQ it is untested.
+- **1M is not run, an exception to the rule** ("1M only if 100K shows an effect"). 100K showed two effects: IVF-PQ's −0.087 for B queries, whose cause is NOT VERIFIED, so the next step is a codebook-only retrain at 100K (open follow-up, not run); and IVF-Flat's 2.23× rows for B queries. V-15 measured rebuild payback at 1M in random order only, so the held-out penalty at 1M is **NOT VERIFIED**.
+  - **Architect sign-off (2026-12-09):** the exception stands. The IVF-Flat effect is work, which V-15's 1M payback already prices in kind; the IVF-PQ question is better answered by the 100K codebook-only retrain than by scale. M3 takes the machine time.
+- **Deletes on top** (half of A tombstoned, delete50): fresh against rebuild costs 2.47× (IVF-Flat, 364.8K against 147.5K) and 2.27× (HNSW, 323.7K against 142.6K). HNSW recall rises from 0.977 (insert5) to 0.990, above a rebuild's 0.983 (as in V-15), at 1.66× its distances (1,302 against 784).
+
+## Review
+- 2026-12-09 correctness review of the Answer: FAIL with 7 required fixes (1M exception, rest-recall wording, skew prediction, median, scanned-not-scored, table-cost derivation, dropped reps, HNSW delete wording); all applied as given, figures re-checked from the saved files by the architect. Code review: PASS (2026-12-03).
 
 ## Work log
 - 2026-12-03 (implementer; builds and runs under `taskpolicy -b` because a timed queue was running):
