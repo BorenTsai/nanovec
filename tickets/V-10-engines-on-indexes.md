@@ -107,7 +107,7 @@ Every M2 number so far is one query on one thread, in a short burst. How many qu
 - 2026-12-03 (architect, recorded here from `tickets/LOG.md`): **first timed runs contaminated.**
   - The planned `bench.sh` commands ran 15:10–19:04 (`results/V-10/n1000000-*`, `sustained-*`, `power_n1000000-*`, `power_sustained-*`) while other agents built and ran untimed work. The LOG notes flat r1 at 1.49 GHz effective on P-cores.
   - `n1000000-ivfpq-r2` ended on battery (`power_n1000000-ivfpq-r2.txt`), so `r2x` replaced it.
-  - These files are kept only for comparison; their wall-clock numbers are **NOT REPRESENTATIVE**. Their tables (`table_1000000_<index>.txt`, unfiltered) showed two anomalies:
+  - **Contaminated.** These files and their tables (`table_1000000_<index>[_t1].txt`, `table_sustained_minutes.txt`, `table_sustained_qps.txt`) are committed only for the exclusive-vs-contaminated comparison in the Answer, never as results. Their wall-clock numbers are **NOT REPRESENTATIVE**. The unfiltered tables showed two anomalies:
     - flat p_share 0.163 at T = 4 and 0.128 at T = 8;
     - sustained flat at 95.7–102.9 GB/s (`table_sustained_minutes.txt`), above V-05's ~64 GB/s.
   - New rule: no builds or runs while a timed queue runs. Exclusive re-run queued.
@@ -125,6 +125,10 @@ Every M2 number so far is one query on one thread, in a short burst. How many qu
   - **Peak RSS:** flat 0.52 GB, IVF-Flat 1.17–1.22 GB, IVF-PQ 1.12–1.21 GB, HNSW 0.82–0.86 GB.
   - **Wall time per burst process:** 213–228 s, 186–187 s, 96 s and 583–586 s. HNSW builds took 554–557 s.
   - **Not in the files:** the contaminated runs' commit (the branch head was 639b1dc, but the run files print no commit).
+- **Architect decisions (2026-12-10):**
+  1. The two **NOT VERIFIED** mechanisms stand: flat above 64 GB/s, and prefetch saturating at T = 4. The follow-up is filed for the M3 checkpoint, not run now.
+  2. The contaminated run files stay committed, labelled as above.
+  3. Home paths in tracked result files are the placeholder that the repo's scrub filter writes on commit. Raw output is left as is.
 
 ## Answer / Evidence
 Draft for review. All numbers are from the exclusive re-run unless marked contaminated.
@@ -219,7 +223,9 @@ Draft for review. All numbers are from the exclusive re-run unless marked contam
    - **Alternative not excluded:** V-05's ~64 GB/s is not the DRAM limit; V-05 already marks that NOT VERIFIED.
    - Either way, flat's 88–102 GB/s is bytes read, not a machine bandwidth figure.
 
-**Exclusive vs contaminated** (`compare_excl_vs_contaminated.txt`):
+**Follow-up (architect, 2026-12-10):** count L2/SLC traffic and prefetches with V-18's Instruments package to test both NOT VERIFIED mechanisms (flat above 64 GB/s; prefetch saturating at T = 4). Filed for the M3 checkpoint, not run now.
+
+**Exclusive vs contaminated** (`compare_excl_vs_contaminated.txt`; the contaminated runs serve only this comparison):
 - **Cycles at T = 1 (p_share ≥ 0.99) agreed, as expected:** 9 cells, median |Δ| 0.5%, max 3.3%. The max is HNSW with prefetch, lower in the exclusive runs.
 - **Wall-clock QPS also agreed, except flat's:**
   - T = 1 (filtered): median 0.8%, max 3.7%.
