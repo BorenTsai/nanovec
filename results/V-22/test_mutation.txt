@@ -1,0 +1,26 @@
+## mutation: select without the sort by id
+test filter::tests::predicates_match_a_plain_filter ... ok
+test filter::tests::every_index_selects_exactly_the_predicate_matches_in_id_order ... FAILED
+test filter::tests::sorted_inserts_equal_a_build_and_runs_scan_like_selection_vectors ... ok
+test filter::tests::every_filtered_scan_equals_brute_force_over_the_matching_rows ... ok
+test filter::tests::ts_is_a_permutation_and_windows_split_it_exactly ... ok
+thread 'filter::tests::every_index_selects_exactly_the_predicate_matches_in_id_order' (89997176) panicked at src/filter.rs:319:17:
+test result: FAILED. 4 passed; 1 failed; 0 ignored; 0 measured; 39 filtered out; finished in 0.02s
+## mutation: insert before equal keys (< instead of <=)
+test filter::tests::predicates_match_a_plain_filter ... ok
+test filter::tests::every_index_selects_exactly_the_predicate_matches_in_id_order ... ok
+test filter::tests::sorted_inserts_equal_a_build_and_runs_scan_like_selection_vectors ... FAILED
+test filter::tests::every_filtered_scan_equals_brute_force_over_the_matching_rows ... ok
+test filter::tests::ts_is_a_permutation_and_windows_split_it_exactly ... ok
+thread 'filter::tests::sorted_inserts_equal_a_build_and_runs_scan_like_selection_vectors' (89997390) panicked at src/filter.rs:339:9:
+test result: FAILED. 4 passed; 1 failed; 0 ignored; 0 measured; 39 filtered out; finished in 0.02s
+## mutation: select_bits drops the lowest set bit of each word
+test filter::tests::predicates_match_a_plain_filter ... ok
+test filter::tests::every_index_selects_exactly_the_predicate_matches_in_id_order ... FAILED
+test filter::tests::sorted_inserts_equal_a_build_and_runs_scan_like_selection_vectors ... ok
+test filter::tests::every_filtered_scan_equals_brute_force_over_the_matching_rows ... ok
+test filter::tests::ts_is_a_permutation_and_windows_split_it_exactly ... ok
+thread 'filter::tests::every_index_selects_exactly_the_predicate_matches_in_id_order' (89997574) panicked at src/filter.rs:308:13:
+test result: FAILED. 4 passed; 1 failed; 0 ignored; 0 measured; 39 filtered out; finished in 0.02s
+## restored
+test result: ok. 5 passed; 0 failed; 0 ignored; 0 measured; 39 filtered out; finished in 0.02s

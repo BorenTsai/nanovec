@@ -1,0 +1,5 @@
+# untimed smoke, NOT REPRESENTATIVE; tree 03e1fc9 + V-22 diff
+Wed Dec  9 22:48:05 EST 2026
+22:48  up 78 days,  8:53, 8 users, load averages: 10.87 9.64 7.04
+Wed Dec  9 22:49:38 EST 2026
+22:49  up 78 days,  8:55, 8 users, load averages: 10.09 9.79 7.36
