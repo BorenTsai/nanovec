@@ -7,6 +7,7 @@ use std::path::Path;
 const MAX_DIM: usize = 4096;
 
 /// Row-major vectors: `data.len() == n * dim`.
+#[derive(Clone)]
 pub struct Vecs<T> {
     pub dim: usize,
     pub data: Vec<T>,

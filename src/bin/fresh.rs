@@ -1,4 +1,4 @@
-//! V-15/V-19: write path and freshness for Flat / IVF / IVF-PQ / HNSW (workload in src/NOTES.md, "Write path").
+//! V-15/V-19/V-27: write path and freshness for Flat / IVF / IVF-PQ / HNSW (workload in src/NOTES.md, "Write path").
 //! Usage: fresh sift <n_base> <n_queries> <random|drift|holdout>
 use nanovec::bench::{end, mean_recall, once, pick, recall_at_k, run_config_approx, start, time_inserts, Rung};
 use nanovec::data::{ground_truth_among, sample_ids, Vecs};
@@ -101,6 +101,50 @@ fn cells(tag: &str, at: &str, r: &Rung, dead: &[bool], s: &Settings, ix: &Indexe
     let (hops, [dists, db, dr]) = (means(&s.b, |q| st[q].hops as f64)[0], means(&s.b, |q| st[q].dists as f64));
     let label = format!("index=hnsw ef={} hops_per_query={hops:.1} dists_per_query={dists:.1} dists_b={db:.1} dists_rest={dr:.1}", s.ef);
     cell(label, dists, &|q| mapped(ix.hnsw.search_with(v.base, q, K, s.ef, v.keep).0));
+}
+
+/// V-27: mean ‖v − c‖ and PQ error ‖v − c − decoded code‖ over [A rows (id < n0), B rows], built and inserted.
+fn residuals(ix: &IvfPq, base: &Vecs<f32>, n0: usize) -> [f64; 4] {
+    let (m, ds) = (ix.pq.m, ix.pq.dsub);
+    let (mut sum, mut cnt) = ([0.0; 4], [0.0; 2]);
+    for l in 0..ix.ivf.centroids.n() {
+        let (lo, hi, tail) = (ix.ivf.offsets[l], ix.ivf.offsets[l + 1], &ix.ivf.tails[l].ids);
+        let built = ix.ivf.ids[lo..hi].iter().zip(ix.codes[lo * m..hi * m].chunks_exact(m));
+        for (&id, code) in built.chain(tail.iter().zip(ix.tail_codes[l].chunks_exact(m))) {
+            let r: Vec<f32> = base.row(id as usize).iter().zip(ix.ivf.centroids.row(l)).map(|(x, c)| x - c).collect();
+            let sub = |j: usize| l2sq_neon(&r[j * ds..(j + 1) * ds], ix.pq.books[j].row(code[j] as usize));
+            let (norm, err) = (r.iter().map(|x| x * x).sum::<f32>(), (0..m).map(sub).sum::<f32>());
+            let g = (id as usize >= n0) as usize;
+            (sum[g], sum[2 + g], cnt[g]) = (sum[g] + norm.sqrt() as f64, sum[2 + g] + err.sqrt() as f64, cnt[g] + 1.0);
+        }
+    }
+    [sum[0] / cnt[0], sum[1] / cnt[1], sum[2] / cnt[0], sum[3] / cnt[1]]
+}
+
+/// V-27, untimed, at insert5 (holdout): IVF-PQ over all rows with none, one or both of the fresh index's coarse
+/// centroids and PQ codebooks retrained (`IvfPq::build`'s samples and seeds). "both" is the rebuild control's IVF-PQ.
+fn retrain(r: &Rung, fresh: &IvfPq, s: &Settings, dead: &[bool], n0: usize) {
+    let (n, sample) = (r.base.n(), (64 * KSUB).min(r.base.n()));
+    let old = Ivf::with_centroids(&r.base, fresh.ivf.centroids.clone(), l2sq_neon);
+    let books = IvfPq::train(&old, PQ_M, sample, 10, 7, l2sq_neon);
+    let codebooks = IvfPq::encode(old, books, l2sq_neon);
+    let new = Ivf::build(&r.base, s.nlist, (64 * s.nlist).min(n), 10, 7, l2sq_neon);
+    let centroids = IvfPq::encode(new, fresh.pq.clone(), l2sq_neon);
+    let both = IvfPq::build(&r.base, s.nlist, PQ_M, sample, 10, 7, l2sq_neon);
+    let qr = |q: usize| r.queries.row(q);
+    for (name, ix) in [("none", fresh), ("codebooks", &codebooks), ("centroids", &centroids), ("both", &both)] {
+        let [ra, rb, rr] = means(&s.b, |q| {
+            let ids = ix.search_with(&r.base, qr(q), l2sq_neon, K, s.pq_nprobe, s.rerank, alive(dead));
+            recall_at_k(&r.base, qr(q), &ids, r.gt.row(q), K, r.kernel)
+        });
+        let [_, ob, or] = means(&s.b, |q| scan(&ix.ivf, qr(q), s.pq_nprobe, &alive(dead)).1);
+        let [na, nb, ea, eb] = residuals(ix, &r.base, n0);
+        println!(
+            "retrain index=ivfpq retrained={name} nprobe={} rerank={} recall{K}={ra:.6} recall{K}_b={rb:.6} recall{K}_rest={rr:.6} \
+             scored_b={ob:.1} scored_rest={or:.1} resid_a={na:.2} resid_b={nb:.2} pq_err_a={ea:.2} pq_err_b={eb:.2} lists={}",
+            s.pq_nprobe, s.rerank, ix.ivf.skew()
+        );
+    }
 }
 
 fn main() -> std::io::Result<()> {
@@ -210,6 +254,9 @@ fn main() -> std::io::Result<()> {
         fresh(&r, &ix, &dead, &ins, &format!("insert{step}"));
     }
     control(&r, &dead, "insert5");
+    if order == "holdout" {
+        retrain(&r, &ix.pq, &s, &dead, n0);
+    }
 
     let del = sample_ids(n0, n0, 17);
     for pct in [10, 30, 50] {

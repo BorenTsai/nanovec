@@ -76,10 +76,14 @@ pub fn holdout(base: &Vecs<f32>, k: usize, held: usize, seed: u64, kernel: Kerne
 impl Ivf {
     /// Trains on a seeded sample of `sample` base rows, assigns every row, and copies rows list by list.
     pub fn build(base: &Vecs<f32>, nlist: usize, sample: usize, iters: usize, seed: u64, kernel: Kernel) -> Ivf {
-        let d = base.dim;
         let rows = sample_ids(base.n(), sample, seed);
-        let train = Vecs { dim: d, data: rows.iter().flat_map(|&i| base.row(i).to_vec()).collect() };
-        let centroids = kmeans(&train, nlist, iters, seed ^ 1, kernel);
+        let train = Vecs { dim: base.dim, data: rows.iter().flat_map(|&i| base.row(i).to_vec()).collect() };
+        Ivf::with_centroids(base, kmeans(&train, nlist, iters, seed ^ 1, kernel), kernel)
+    }
+
+    /// `build` with given centroids: assigns every row to its nearest one and copies rows list by list.
+    pub fn with_centroids(base: &Vecs<f32>, centroids: Vecs<f32>, kernel: Kernel) -> Ivf {
+        let (d, nlist) = (base.dim, centroids.n());
         let assign: Vec<usize> = (0..base.n()).map(|i| nearest(&centroids, base.row(i), kernel)).collect();
         let mut offsets = vec![0usize; nlist + 1];
         for &c in &assign {
