@@ -105,6 +105,13 @@ impl Ivf {
         self.offsets[l + 1] - self.offsets[l] + self.tails[l].ids.len()
     }
 
+    /// "min/median/max" rows per list: the skew fixed centroids pick up under inserts (V-15), or category sizes (V-21).
+    pub fn skew(&self) -> String {
+        let mut lens: Vec<usize> = (0..self.centroids.n()).map(|l| self.list_len(l)).collect();
+        lens.sort_unstable();
+        format!("{}/{}/{}", lens[0], lens[lens.len() / 2], lens[lens.len() - 1])
+    }
+
     pub fn bytes(&self) -> usize {
         let tails: usize = self.tails.iter().map(|t| t.data.len() + t.ids.len()).sum();
         4 * (self.centroids.data.len() + self.data.len() + self.ids.len() + tails) + 8 * self.offsets.len()
