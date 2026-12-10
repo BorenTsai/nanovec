@@ -122,6 +122,19 @@ pub fn kernel_cell<T>(f: Kernel<T>, q: &[T], block: &[T], d: usize) -> (usize, V
     })
 }
 
+/// Times `pass`, which covers `rows` rows, with `reps` and prints `label` with ns and cycles per row (V-14, V-20).
+pub fn row_cell(label: &str, rows: usize, mut pass: impl FnMut()) {
+    let (passes, ns, cs) = reps(|p| {
+        let t = Instant::now();
+        for _ in 0..p {
+            pass();
+        }
+        let s = t.elapsed().as_secs_f64();
+        (s, s * 1e9 / (p * rows) as f64)
+    });
+    println!("{label} passes={passes} ns_per_row={} {}", join(&ns), counter_fields(&cs, (passes * rows) as f64, "row"));
+}
+
 /// Clock marker: l2sq_scalar on a 32 KiB block at d=768 is one dependent fmadd per element, so it tracks clock.
 pub fn marker_ns(data: &[f32]) -> Vec<f64> {
     let d = 768;

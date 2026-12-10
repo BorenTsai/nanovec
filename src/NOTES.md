@@ -158,11 +158,51 @@
 - **IVF on GloVe** uses −dot in k-means, assignment, probing and the scan. Centroids are plain means (not renormalized), so assignment is by |c|·cos(x, c), not cosine alone; spherical k-means (normalized centroids) is not implemented.
 - **`ivf … edge`** (V-11): the same controls, then nlist 8√n and 16√n with nprobe 1…512 (capped at nlist). At n ≥ 1M only 8√n runs (architect, 2026-12-03): 16√n's k-means (~35–47 min, NOT VERIFIED) waits until 8√n clearly beats 4√n at recall ≥ 0.95. **`hnsw … edge`** adds ef 1280 to the sweep. Default grids and output are unchanged.
 
+## filter.rs (V-20)
+- **Attributes.** One seeded value per base row.
+  - `ts_column` is a permutation of 0..n: row `data::sample_ids(n, n, seed)[t]` gets t, the same generator V-21 uses. So `ts < m` matches exactly m rows.
+  - `category_column` is u8 with 16 values, uniform.
+  - There is no `tenant` column: no V-20 cell needs one, and a u32 equality test prices like `ts`'s compare.
+- **Selectivity.** `window(j, of, n)` is "ts is in the j-th of `of` equal ranges of 0..n", written as one wrapping compare (`ts − start < width`, start = ⌈j·n / of⌉).
+  - Window 0 is the ticket's `ts < t`, with t = ⌈n / of⌉. `of` = 2, 10, 100, 1000 gives 50 / 10 / 1 / 0.1%.
+  - When `of` divides n, every window matches exactly n / of rows. A test checks every ts value against ⌊t·of / n⌋, and checks the window sizes.
+  - `category == 3` is one ~6.25% predicate on a 1-byte column. Predicate lines print the exact `matches`.
+- **Predicates** (cell 1), each writing into a caller's buffer:
+  - `select_branchy`: `if keep { out[m] = i; m += 1 }`.
+  - `select_branchless`: always writes `out[m] = i`, then `m += keep as usize`.
+  - `bitmap_branchy`: clears the words, then `if keep { word |= bit }` in memory.
+  - `bitmap_branchless`: builds each 64-row word from compares in a register, then stores it.
+  - All four are `#[inline(never)]`, so `scripts/v20-asm.sh` can show each instance's loop. That costs one call per column pass. The asm decides whether "branchy" really branches: LLVM may turn a branch into a select.
+  - **Asm** (`results/V-20/asm/*.s`, both instances of each), as labelled:
+    - `select_branchy` and `bitmap_branchy` branch on the compare (`b.ne` for u8, `b.hs` for u32); the bitmap version then does `ldr`/`orr`/`str`.
+    - `select_branchless` always does the `str`, then `cinc`; its only branches are the loop and an `out[m]` bounds check that is never taken.
+    - `bitmap_branchless` is auto-vectorized at 16 rows per iteration (`cmeq.16b` for u8, `sub.4s` + `cmhi.4s` for u32, then per-lane `ushl` and `orr`), and its branches test only counters and chunk lengths. So branchless bitmap vs branchless selection vector also differ in SIMD: the selection vector loop is scalar.
+  - The columns fit in the 16 MiB L2 (ts: 0.4 MB at 100K, 4 MB at 1M) and are re-read every pass, so these prices are expected to be compute-side, not DRAM (NOT VERIFIED: no cache counters).
+- **Layouts.**
+  - **contiguous:** `cluster_by` copies the base in key order (ties in id order), as IVF-Flat copies its lists. It returns the rows, the id map and the reordered key. A window is then one block of positions.
+  - **scattered:** the base as loaded, with the identity id map. A window's rows are uniform random ids, visited in ascending order, because a predicate's selection vector is sorted. V-14's `random` visited a shuffled order instead.
+  - Both layouts read `ids[p]` for every scored row (4 B per row), as IVF-Flat does.
+- **Scans** (cells 2–3): exact top-k by (distance, original id) through `push_topk`, so ties break as in `data::topk_among`. Each matching row is one kernel call (no 1024-row distance column; V-14 measured batching at 1.01–1.08×).
+  - `scan_selvec` scores the positions in a selection vector.
+  - `scan_bitmap` streams positions 0..n, tests one bit per row and scores only set rows. That is n bit tests per query whatever the selectivity, as the ticket specifies; it does not skip zero words.
+  - **`scan_selvec_touching`**, a control run on the scattered layout at 50% and 10% only, is `scan_selvec` plus a load (through `black_box`) of the first value of every row skipped before each match.
+    - It tests the reviewer's hypothesis (NOT VERIFIED): at 50% the bitmap scan's bit test mispredicts about half the time, and the wrong path's loads touch the skipped rows, which helps the prefetcher.
+    - If touching closes the gap to the bitmap scan, that supports the hypothesis.
+  - **The kernel is called through a pointer**, as in IVF-Flat's search (V-16's asm summary). Each of the three scans, and V-14's `contiguous`, `random` and `dependent`, calls it with `blr` and has no kernel instruction inlined (second part of `results/V-20/asm_summary.txt`; `access.rs` is unchanged since V-14). The binary passes the kernel through `black_box`.
+- **A timed pass is `of` queries, one per window, in a seeded order** (`sample_ids(of, of, 23)`).
+  - Every row matches exactly once per pass, so a pass reads the whole base, like V-14's cells. Repeating one window would keep 0.1–1% of the rows in cache (51 KB–5 MB at 1M) and price L2 hits, not DRAM.
+  - **The order is shuffled** so that in the contiguous layout, consecutive queries start at unrelated blocks. In window order, a pass would be one unbroken sweep, hiding each query's start-up cost.
+  - The selection vectors and bitmaps of all windows are built before timing. The bitmaps take of·n/8 bytes (125 MB at 1M and 0.1%).
+- **Per-query costs besides the rows.** Each query allocates its heap and its result. It also pushes about k(1 + H_m − H_k) candidates into the heap when distances arrive in random order: ~33 of the m = 100 rows at 100K and 0.1%, and ~56 of 1,000 at 1M. So at 0.1% the heap is a contributor (how much is NOT VERIFIED).
+- **Units.** Predicate lines are per evaluated row (one column value). Scan lines are per matching row, n per pass. Per query = `cycles_per_row` × `matches_per_query` (= n / of).
+- **One query** for all cells, as in V-14: which rows a pass scores does not depend on it, only the heap pushes do.
+- **`bench::row_cell`** (`label`, rows per pass, pass) is V-14's cell loop moved from `bin/access.rs`; `filter` is its second user. `access`'s output keeps its labels and field names (`results/V-20/access_format_diff.txt`).
+
 ## Filtered search (V-21)
-- **`src/bin/filtered.rs`**, run as `filtered sift <n> <nq>`. k = 10. It reuses V-07's IVF-Flat (nlist 4√n, seed 7) and V-09's HNSW (M 32, efC 200, seed 7), so the unfiltered indexes are those runs' builds. A same-process flat control (`control vectorized neon batch=1024`) comes first.
+- **`src/bin/filtered.rs`**, run as `filtered sift <n> <nq>` (gated at 100K with nq = 500, below). k = 10. It reuses V-07's IVF-Flat (nlist 4√n, seed 7) and V-09's HNSW (M 32, efC 200, seed 7), so the unfiltered indexes are those runs' builds. A same-process flat control (`control vectorized neon batch=1024`) comes first.
 - **Attributes** (synthetic, seeded; one value per row):
-  - `ts` is a seeded permutation of 0..n (`sample_ids(n, n, 31)`), so it is uncorrelated with the vectors. It plays V-20's uniform `ts`.
-  - The **category** is the row's list in `Ivf::build(base, 16, 1024-row sample, 10 rounds, seed 23)`: a coarse k-means cluster, so it is correlated with the vectors. V-20's `category` also has 16 values but is random. Only the centroids and lists are kept (`data` is freed). Both generators should merge into one when V-20 lands.
+  - `ts` is V-20's `filter::ts_column(n, 31)`: a seeded permutation of 0..n, so it is uncorrelated with the vectors and `ts < m` matches exactly m rows.
+  - The **category** is the row's list in `Ivf::build(base, 16, 1024-row sample, 10 rounds, seed 23)`: a coarse k-means cluster, so it is correlated with the vectors. V-20's `category` also has 16 values but is random. Only the centroids and lists are kept (`data` is freed). V-20's `category_column` stays random, so V-21 keeps its own correlated category.
 - **Query groups.** A query's group is its own category (nearest coarse centroid). Near and far filters are defined per group, and the uncorrelated filter is the same for every group.
 - **Filters.** Each has exactly m = round(s·n) rows, taken from the front of each category's ts-ordered list:
   - **uncorrelated:** `ts < m`.
@@ -172,10 +212,10 @@
   - Selectivities with m < k are skipped (only 0.01% at 10K).
 - **Each filter is held three ways** (`Filter`), built untimed:
   - `sel`: matching ids, ascending (the scattered layout's selection vector).
-  - `pos`, `pos_ids`: positions in a copy of the base in (category, ts) order (`Attrs::layout`), with the original id of each. Every filter is at most 16 runs there, one prefix per category block, so this is the contiguous layout. It costs one extra base copy.
+  - `pos`: positions in a copy of the base clustered by (category, ts), built by V-20's `filter::cluster_by` on the key category·n + ts (`Attrs::layout`; its id list maps a position to a row id). Category c starts at `coarse.offsets[c]`, so every filter is at most 16 runs there (one prefix per category block): the contiguous layout. It costs one extra base copy.
   - `bits`: a `Vec<bool>` by id, the `keep` of in- and post-filter (as V-15's tombstones).
 - **Strategies.**
-  - **pre** (exact): one loop for both layouts, rows gathered by position in 1024-row distance columns. Contiguous and scattered differ only in the addresses (V-14's shared-loop design).
+  - **pre** (exact): V-20's `filter::scan_selvec`, one row at a time through a selection vector: `pos` with the clustered copy's ids (contiguous), or `sel` with the identity id map (scattered). Contiguous and scattered differ only in the addresses, so these cells run the code V-20 prices.
     - The selection is given, as if from an attribute index: finding the matching rows is not in the timed cost.
     - **For the Answer** (architect, 2026-12-04): add V-20's measured predicate cost per row × n to pre-filter's cycles as an upper bound. A secondary index could bring it near zero, so the true cost lies between the two.
   - **in, IVF:** V-15's `search_with(keep)`. `ivf::scan` scores every probed row and applies `keep` after the kernel, so the filter saves heap pushes, not distances.
@@ -188,7 +228,8 @@
 - **Graph cap** (architect, 2026-12-04). Both HNSW strategies stop once a query has computed n/8 distances (`GRAPH_ROW`). A graph distance costs ~8 streamed rows (V-09 ~300 cycles at 100K–1M against V-14's 36), so past n/8 a graph query costs about a flat scan, which pre-filter or flat beats by construction.
   - **Where it cuts.** `search_layer` checks before each layer-0 expansion. A cut search overshoots by at most one expansion (≤ 2M distances), and post-filter passes each attempt only the budget left.
   - **Giving up.** A query that reaches the cap returns no ids, so it counts as a miss in recall. Its cell's label prints `gave_up_per_query`.
-- **Sweeps.** IVF nprobe 1, 2, 4, … nlist; HNSW ef 10, 20, … n (for post-filter, the starting value). A sweep stops after the first cell that either reaches recall 0.99 with one attempt per query (a larger setting only costs more), or touches a flat scan's worth: n rows for IVF, n/8 distances for HNSW (the cap, reached on average).
+- **Sweeps.** IVF nprobe 1, 2, 4, … nlist; HNSW ef 10, 20, … n (for post-filter, the starting value). A sweep stops after the first cell that either reaches recall 0.99 with one attempt per query (a larger setting only costs more), or costs as much as exact pre-filter over scattered rows or a flat scan: touched ≥ min(n, 8m) in streamed-row equivalents, where an IVF row counts 1 and an HNSW distance 8 (`GRAPH_ROW`, as for scattered rows). Such a cell is dominated by an exact strategy, so the sweep does not go further.
+  - The first rule was "a flat scan's worth" (n). It let 30 min of cells run per 100K process at 1,000 queries, most of them dominated (`results/V-21/smoke_100000_pre_adoption_summary.txt`): IVF post-filter rescanning up to 2.7n rows per query, and graph sweeps where most queries gave up.
 - **Labels.**
   - `touched_per_query` is the vectors scored: m for pre; scanned rows + nlist, summed over attempts, for IVF; distances over all attempts for HNSW.
   - `attempts_per_query` is 1 except for post-filter.

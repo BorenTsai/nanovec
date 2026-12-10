@@ -1,0 +1,397 @@
+     s       filter     sel strategy setting recall touched attempts gave_up cyc/q(M)
+   8.7 control vectorized neon batch=1024 n=100000 passes=1 recall10=1.000000 ns_per_row=14.905,13.019,11.148,11.155,11.247 qps=670.916,768.106,897.046,896.4
+  48.1 build categories=16 category_rows_min_median_max=1701/6171/11613 nlist=1265 hnsw_m=32 ef_construction=200 build_s=48.18
+   0.0 filter=uncorrelated selectivity=0.5 matches=50000 unfiltered_top10_in_filter=0.5036
+   7.4 uncorrelated     0.5 pre layout=contiguous    1.0000   50000.0  1.00 0.000    1.990
+  15.3 uncorrelated     0.5 pre layout=scattered     1.0000   50000.0  1.00 0.000    5.934
+   1.1 uncorrelated     0.5 in index=ivf nprobe=1    0.2667    1360.8  1.00 0.000    0.059
+   0.6 uncorrelated     0.5 in index=ivf nprobe=2    0.4090    1457.6  1.00 0.000    0.065
+   1.4 uncorrelated     0.5 in index=ivf nprobe=4    0.5684    1649.6  1.00 0.000    0.079
+   0.9 uncorrelated     0.5 in index=ivf nprobe=8    0.7261    2024.9  1.00 0.000    0.103
+   1.4 uncorrelated     0.5 in index=ivf nprobe=16   0.8479    2760.3  1.00 0.000    0.151
+   1.1 uncorrelated     0.5 in index=ivf nprobe=32   0.9361    4207.4  1.00 0.000    0.243
+   1.0 uncorrelated     0.5 in index=ivf nprobe=64   0.9838    6998.7  1.00 0.000    0.434
+   1.9 uncorrelated     0.5 in index=ivf nprobe=128  0.9967   12364.5  1.00 0.000    0.774
+   1.1 uncorrelated     0.5 post index=ivf nprobe=1  0.2673    1366.2  1.00 0.000    0.059
+   1.1 uncorrelated     0.5 post index=ivf nprobe=2  0.4090    1457.6  1.00 0.000    0.065
+   1.4 uncorrelated     0.5 post index=ivf nprobe=4  0.5684    1649.6  1.00 0.000    0.078
+   0.9 uncorrelated     0.5 post index=ivf nprobe=8  0.7261    2024.9  1.00 0.000    0.104
+   1.4 uncorrelated     0.5 post index=ivf nprobe=16 0.8479    2760.3  1.00 0.000    0.149
+   1.1 uncorrelated     0.5 post index=ivf nprobe=32 0.9361    4207.4  1.00 0.000    0.245
+   1.2 uncorrelated     0.5 post index=ivf nprobe=64 0.9838    6998.7  1.00 0.000    0.449
+   1.9 uncorrelated     0.5 post index=ivf nprobe=128 0.9967   12364.5  1.00 0.000    0.780
+   1.0 uncorrelated     0.5 in index=hnsw ef=10      0.9539     865.2  1.00 0.000    0.214
+   1.5 uncorrelated     0.5 in index=hnsw ef=20      0.9885    1313.9  1.00 0.000    0.342
+   1.4 uncorrelated     0.5 in index=hnsw ef=40      0.9980    2067.9  1.00 0.000    0.550
+   1.6 uncorrelated     0.5 post index=hnsw ef=10    0.9704    2000.1  2.40 0.000    0.349
+   0.9 uncorrelated     0.5 post index=hnsw ef=20    0.9704    1392.9  1.41 0.000    0.314
+   1.0 uncorrelated     0.5 post index=hnsw ef=40    0.9885    1319.6  1.00 0.000    0.397
+   1.6 uncorrelated     0.5 post index=hnsw ef=80    0.9982    2068.7  1.00 0.000    0.605
+   0.0 filter=uncorrelated selectivity=0.1 matches=10000 unfiltered_top10_in_filter=0.1065
+   1.2 uncorrelated     0.1 pre layout=contiguous    1.0000   10000.0  1.00 0.000    0.382
+   1.3 uncorrelated     0.1 pre layout=scattered     1.0000   10000.0  1.00 0.000    0.519
+   1.2 uncorrelated     0.1 in index=ivf nprobe=1    0.1772    1360.8  1.00 0.000    0.058
+   0.7 uncorrelated     0.1 in index=ivf nprobe=2    0.2905    1457.6  1.00 0.000    0.068
+   0.7 uncorrelated     0.1 in index=ivf nprobe=4    0.4389    1649.6  1.00 0.000    0.074
+   1.0 uncorrelated     0.1 in index=ivf nprobe=8    0.6030    2024.9  1.00 0.000    0.099
+   1.6 uncorrelated     0.1 in index=ivf nprobe=16   0.7575    2760.3  1.00 0.000    0.146
+   1.1 uncorrelated     0.1 in index=ivf nprobe=32   0.8891    4207.4  1.00 0.000    0.230
+   1.0 uncorrelated     0.1 in index=ivf nprobe=64   0.9626    6998.7  1.00 0.000    0.387
+   1.8 uncorrelated     0.1 in index=ivf nprobe=128  0.9914   12364.5  1.00 0.000    0.687
+   0.9 uncorrelated     0.1 post index=ivf nprobe=1  0.2551    2343.8  1.68 0.000    0.099
+   1.2 uncorrelated     0.1 post index=ivf nprobe=2  0.3047    1611.8  1.10 0.000    0.068
+   1.3 uncorrelated     0.1 post index=ivf nprobe=4  0.4393    1654.6  1.00 0.000    0.072
+   0.8 uncorrelated     0.1 post index=ivf nprobe=8  0.6030    2024.9  1.00 0.000    0.092
+   1.1 uncorrelated     0.1 post index=ivf nprobe=16 0.7575    2760.3  1.00 0.000    0.131
+   1.0 uncorrelated     0.1 post index=ivf nprobe=32 0.8891    4207.4  1.00 0.000    0.209
+   0.9 uncorrelated     0.1 post index=ivf nprobe=64 0.9626    6998.7  1.00 0.000    0.387
+   1.7 uncorrelated     0.1 post index=ivf nprobe=128 0.9914   12364.5  1.00 0.000    0.676
+   1.5 uncorrelated     0.1 in index=hnsw ef=10      0.9941    2365.0  1.00 0.000    0.598
+   2.9 uncorrelated     0.1 post index=hnsw ef=10    0.9747    7328.1  4.76 0.023    1.226
+   2.9 uncorrelated     0.1 post index=hnsw ef=20    0.9747    6736.0  3.76 0.023    1.194
+   2.8 uncorrelated     0.1 post index=hnsw ef=40    0.9787    5888.5  2.76 0.019    1.134
+   2.5 uncorrelated     0.1 post index=hnsw ef=80    0.9857    4609.9  1.77 0.012    1.028
+   2.2 uncorrelated     0.1 post index=hnsw ef=160   0.9984    3461.0  1.04 0.000    0.954
+   3.8 uncorrelated     0.1 post index=hnsw ef=320   1.0000    5086.1  1.00 0.000    1.617
+   0.0 filter=uncorrelated selectivity=0.01 matches=1000 unfiltered_top10_in_filter=0.0113
+   0.7 uncorrelated    0.01 pre layout=contiguous    1.0000    1000.0  1.00 0.000    0.044
+   0.9 uncorrelated    0.01 pre layout=scattered     1.0000    1000.0  1.00 0.000    0.053
+   1.0 uncorrelated    0.01 in index=ivf nprobe=1    0.0621    1360.8  1.00 0.000    0.055
+   1.0 uncorrelated    0.01 in index=ivf nprobe=2    0.1124    1457.6  1.00 0.000    0.059
+   1.2 uncorrelated    0.01 in index=ivf nprobe=4    0.1945    1649.6  1.00 0.000    0.069
+   0.9 uncorrelated    0.01 in index=ivf nprobe=8    0.3253    2024.9  1.00 0.000    0.092
+   1.2 uncorrelated    0.01 in index=ivf nprobe=16   0.4991    2760.3  1.00 0.000    0.133
+   1.0 uncorrelated    0.01 in index=ivf nprobe=32   0.6851    4207.4  1.00 0.000    0.208
+   0.8 uncorrelated    0.01 in index=ivf nprobe=64   0.8554    6998.7  1.00 0.000    0.347
+   1.6 uncorrelated    0.01 in index=ivf nprobe=128  0.9622   12364.5  1.00 0.000    0.667
+   2.8 uncorrelated    0.01 in index=ivf nprobe=256  0.9965   22614.6  1.00 0.000    1.185
+   1.0 uncorrelated    0.01 post index=ivf nprobe=1  0.4803    8816.3  4.83 0.000    0.366
+   1.4 uncorrelated    0.01 post index=ivf nprobe=2  0.4803    7455.5  3.83 0.000    0.311
+   1.2 uncorrelated    0.01 post index=ivf nprobe=4  0.4803    5997.9  2.83 0.000    0.255
+   0.9 uncorrelated    0.01 post index=ivf nprobe=8  0.4832    4405.1  1.85 0.000    0.195
+   1.4 uncorrelated    0.01 post index=ivf nprobe=16 0.5299    3251.0  1.14 0.000    0.156
+   0.9 uncorrelated    0.01 post index=ivf nprobe=32 0.6858    4217.1  1.00 0.000    0.204
+   0.9 uncorrelated    0.01 post index=ivf nprobe=64 0.8554    6998.7  1.00 0.000    0.348
+   1.5 uncorrelated    0.01 post index=ivf nprobe=128 0.9622   12364.5  1.00 0.000    0.636
+   2.9 uncorrelated    0.01 post index=ivf nprobe=256 0.9965   22614.6  1.00 0.000    1.210
+   6.7 uncorrelated    0.01 in index=hnsw ef=10      0.8397    9205.5  1.00 0.160    2.828
+   9.2 uncorrelated    0.01 in index=hnsw ef=20      0.3300   11802.5  1.00 0.670    3.896
+  10.9 uncorrelated    0.01 in index=hnsw ef=40      0.0100   12499.6  1.00 0.990    4.488
+  11.8 uncorrelated    0.01 in index=hnsw ef=80      0.0000   12504.4  1.00 1.000    4.937
+   5.4 uncorrelated    0.01 post index=hnsw ef=10    0.0050   12504.9  6.41 0.995    2.231
+   0.0 filter=uncorrelated selectivity=0.001 matches=100 unfiltered_top10_in_filter=0.0005
+   0.8 uncorrelated   0.001 pre layout=contiguous    1.0000     100.0  1.00 0.000    0.006
+   0.7 uncorrelated   0.001 pre layout=scattered     1.0000     100.0  1.00 0.000    0.006
+   0.9 uncorrelated   0.001 in index=ivf nprobe=1    0.0086    1360.8  1.00 0.000    0.054
+   1.0 uncorrelated   0.001 in index=ivf nprobe=2    0.0176    1457.6  1.00 0.000    0.059
+   1.2 uncorrelated   0.001 in index=ivf nprobe=4    0.0375    1649.6  1.00 0.000    0.068
+   0.8 uncorrelated   0.001 in index=ivf nprobe=8    0.0747    2024.9  1.00 0.000    0.088
+   1.2 uncorrelated   0.001 in index=ivf nprobe=16   0.1473    2760.3  1.00 0.000    0.132
+   0.9 uncorrelated   0.001 in index=ivf nprobe=32   0.2737    4207.4  1.00 0.000    0.214
+   0.9 uncorrelated   0.001 in index=ivf nprobe=64   0.4738    6998.7  1.00 0.000    0.354
+   1.6 uncorrelated   0.001 in index=ivf nprobe=128  0.7334   12364.5  1.00 0.000    0.637
+   2.9 uncorrelated   0.001 in index=ivf nprobe=256  0.9444   22614.6  1.00 0.000    1.187
+   5.3 uncorrelated   0.001 in index=ivf nprobe=512  0.9990   41551.7  1.00 0.000    2.249
+   4.0 uncorrelated   0.001 post index=ivf nprobe=1  0.7944   36363.1  8.14 0.000    1.599
+   3.8 uncorrelated   0.001 post index=ivf nprobe=2  0.7944   35002.3  7.14 0.000    1.561
+   3.8 uncorrelated   0.001 post index=ivf nprobe=4  0.7944   33544.7  6.14 0.000    1.505
+   3.5 uncorrelated   0.001 post index=ivf nprobe=8  0.7944   31895.1  5.14 0.000    1.454
+   3.6 uncorrelated   0.001 post index=ivf nprobe=16 0.7944   29870.3  4.14 0.000    1.436
+   3.0 uncorrelated   0.001 post index=ivf nprobe=32 0.7944   27109.9  3.14 0.000    1.262
+   2.8 uncorrelated   0.001 post index=ivf nprobe=64 0.7944   22902.5  2.14 0.000    1.109
+   2.3 uncorrelated   0.001 post index=ivf nprobe=128 0.8078   16976.2  1.22 0.000    0.895
+   3.0 uncorrelated   0.001 post index=ivf nprobe=256 0.9444   22614.6  1.00 0.000    1.204
+   5.5 uncorrelated   0.001 post index=ivf nprobe=512 0.9990   41551.7  1.00 0.000    2.281
+  11.2 uncorrelated   0.001 in index=hnsw ef=10      0.0000   12504.4  1.00 1.000    4.703
+   5.3 uncorrelated   0.001 post index=hnsw ef=10    0.0000   12510.8  6.41 1.000    2.226
+   0.0 filter=uncorrelated selectivity=0.0001 matches=10 unfiltered_top10_in_filter=0.0000
+   1.0 uncorrelated  0.0001 pre layout=contiguous    1.0000      10.0  1.00 0.000    0.001
+   1.1 uncorrelated  0.0001 pre layout=scattered     1.0000      10.0  1.00 0.000    0.001
+   0.9 uncorrelated  0.0001 in index=ivf nprobe=1    0.0004    1360.8  1.00 0.000    0.054
+   1.1 uncorrelated  0.0001 in index=ivf nprobe=2    0.0013    1457.6  1.00 0.000    0.060
+   1.1 uncorrelated  0.0001 in index=ivf nprobe=4    0.0040    1649.6  1.00 0.000    0.069
+   0.8 uncorrelated  0.0001 in index=ivf nprobe=8    0.0077    2024.9  1.00 0.000    0.088
+   1.1 uncorrelated  0.0001 in index=ivf nprobe=16   0.0161    2760.3  1.00 0.000    0.126
+   0.9 uncorrelated  0.0001 in index=ivf nprobe=32   0.0348    4207.4  1.00 0.000    0.202
+   0.9 uncorrelated  0.0001 in index=ivf nprobe=64   0.0722    6998.7  1.00 0.000    0.344
+   1.5 uncorrelated  0.0001 in index=ivf nprobe=128  0.1443   12364.5  1.00 0.000    0.626
+   2.7 uncorrelated  0.0001 in index=ivf nprobe=256  0.2636   22614.6  1.00 0.000    1.167
+   5.7 uncorrelated  0.0001 in index=ivf nprobe=512  0.4457   41551.7  1.00 0.000    2.354
+  10.2 uncorrelated  0.0001 in index=ivf nprobe=1024 0.7990   76690.3  1.00 0.000    4.219
+  13.7 uncorrelated  0.0001 in index=ivf nprobe=1265 1.0000  101265.0  1.00 0.000    5.701
+  35.0 uncorrelated  0.0001 post index=ivf nprobe=1  1.0000  274742.8 12.00 0.000   14.568
+  13.6 uncorrelated  0.0001 in index=hnsw ef=10      0.0000   12504.4  1.00 1.000    5.201
+   5.4 uncorrelated  0.0001 post index=hnsw ef=10    0.0000   12510.8  6.41 1.000    2.234
+   0.0 filter=near selectivity=0.5 matches=50000 unfiltered_top10_in_filter=0.9989
+   6.0         near     0.5 pre layout=contiguous    1.0000   50000.0  1.00 0.000    1.896
+  11.8         near     0.5 pre layout=scattered     1.0000   50000.0  1.00 0.000    4.644
+   1.0         near     0.5 in index=ivf nprobe=1    0.3013    1360.8  1.00 0.000    0.058
+   1.1         near     0.5 in index=ivf nprobe=2    0.4501    1457.6  1.00 0.000    0.062
+   1.3         near     0.5 in index=ivf nprobe=4    0.6140    1649.6  1.00 0.000    0.073
+   0.8         near     0.5 in index=ivf nprobe=8    0.7653    2024.9  1.00 0.000    0.095
+   1.2         near     0.5 in index=ivf nprobe=16   0.8745    2760.3  1.00 0.000    0.135
+   1.0         near     0.5 in index=ivf nprobe=32   0.9516    4207.4  1.00 0.000    0.215
+   0.9         near     0.5 in index=ivf nprobe=64   0.9900    6998.7  1.00 0.000    0.374
+   1.7         near     0.5 in index=ivf nprobe=128  0.9986   12364.5  1.00 0.000    0.673
+   1.0         near     0.5 post index=ivf nprobe=1  0.3013    1360.8  1.00 0.000    0.057
+   1.1         near     0.5 post index=ivf nprobe=2  0.4501    1457.6  1.00 0.000    0.064
+   1.3         near     0.5 post index=ivf nprobe=4  0.6140    1649.6  1.00 0.000    0.074
+   0.9         near     0.5 post index=ivf nprobe=8  0.7653    2024.9  1.00 0.000    0.094
+   1.2         near     0.5 post index=ivf nprobe=16 0.8745    2760.3  1.00 0.000    0.137
+   0.9         near     0.5 post index=ivf nprobe=32 0.9516    4207.4  1.00 0.000    0.216
+   0.9         near     0.5 post index=ivf nprobe=64 0.9900    6998.7  1.00 0.000    0.365
+   1.6         near     0.5 post index=ivf nprobe=128 0.9986   12364.5  1.00 0.000    0.660
+   1.1         near     0.5 in index=hnsw ef=10      0.9110     607.5  1.00 0.000    0.121
+   0.9         near     0.5 in index=hnsw ef=20      0.9702     867.6  1.00 0.000    0.196
+   1.4         near     0.5 in index=hnsw ef=40      0.9934    1318.1  1.00 0.000    0.318
+   1.0         near     0.5 post index=hnsw ef=10    0.9120     615.4  1.01 0.000    0.119
+   0.9         near     0.5 post index=hnsw ef=20    0.9702     866.8  1.00 0.000    0.188
+   1.4         near     0.5 post index=hnsw ef=40    0.9934    1316.7  1.00 0.000    0.312
+   0.0 filter=near selectivity=0.1 matches=10000 unfiltered_top10_in_filter=0.7481
+   1.5         near     0.1 pre layout=contiguous    1.0000   10000.0  1.00 0.000    0.395
+   4.8         near     0.1 pre layout=scattered     1.0000   10000.0  1.00 0.000    1.947
+   1.0         near     0.1 in index=ivf nprobe=1    0.2895    1360.8  1.00 0.000    0.058
+   1.1         near     0.1 in index=ivf nprobe=2    0.4385    1457.6  1.00 0.000    0.065
+   1.3         near     0.1 in index=ivf nprobe=4    0.6051    1649.6  1.00 0.000    0.075
+   0.9         near     0.1 in index=ivf nprobe=8    0.7556    2024.9  1.00 0.000    0.098
+   1.3         near     0.1 in index=ivf nprobe=16   0.8676    2760.3  1.00 0.000    0.142
+   1.1         near     0.1 in index=ivf nprobe=32   0.9495    4207.4  1.00 0.000    0.228
+   0.9         near     0.1 in index=ivf nprobe=64   0.9873    6998.7  1.00 0.000    0.392
+   1.8         near     0.1 in index=ivf nprobe=128  0.9981   12364.5  1.00 0.000    0.710
+   1.0         near     0.1 post index=ivf nprobe=1  0.2965    1417.9  1.04 0.000    0.059
+   1.1         near     0.1 post index=ivf nprobe=2  0.4389    1462.0  1.00 0.000    0.063
+   1.4         near     0.1 post index=ivf nprobe=4  0.6051    1649.6  1.00 0.000    0.076
+   0.9         near     0.1 post index=ivf nprobe=8  0.7556    2024.9  1.00 0.000    0.099
+   1.2         near     0.1 post index=ivf nprobe=16 0.8676    2760.3  1.00 0.000    0.140
+   1.1         near     0.1 post index=ivf nprobe=32 0.9495    4207.4  1.00 0.000    0.227
+   1.0         near     0.1 post index=ivf nprobe=64 0.9873    6998.7  1.00 0.000    0.395
+   1.7         near     0.1 post index=ivf nprobe=128 0.9981   12364.5  1.00 0.000    0.714
+   0.8         near     0.1 in index=hnsw ef=10      0.9402     760.9  1.00 0.000    0.176
+   1.4         near     0.1 in index=hnsw ef=20      0.9833    1148.5  1.00 0.000    0.291
+   1.2         near     0.1 in index=hnsw ef=40      0.9964    1813.2  1.00 0.000    0.486
+   1.1         near     0.1 post index=hnsw ef=10    0.9609    1548.3  1.88 0.000    0.261
+   1.2         near     0.1 post index=hnsw ef=20    0.9722    1183.3  1.19 0.000    0.241
+   0.8         near     0.1 post index=hnsw ef=40    0.9900    1392.5  1.03 0.000    0.339
+   1.4         near     0.1 post index=hnsw ef=80    0.9975    2076.2  1.00 0.000    0.587
+   2.2         near     0.1 post index=hnsw ef=160   0.9997    3256.8  1.00 0.000    0.900
+   0.1 filter=near selectivity=0.01 matches=1000 unfiltered_top10_in_filter=0.1085
+   1.3         near    0.01 pre layout=contiguous    1.0000    1000.0  1.00 0.000    0.041
+   1.1         near    0.01 pre layout=scattered     1.0000    1000.0  1.00 0.000    0.060
+   1.2         near    0.01 in index=ivf nprobe=1    0.1867    1360.8  1.00 0.000    0.058
+   1.1         near    0.01 in index=ivf nprobe=2    0.3051    1457.6  1.00 0.000    0.063
+   1.4         near    0.01 in index=ivf nprobe=4    0.4565    1649.6  1.00 0.000    0.075
+   1.0         near    0.01 in index=ivf nprobe=8    0.6197    2024.9  1.00 0.000    0.100
+   1.5         near    0.01 in index=ivf nprobe=16   0.7764    2760.3  1.00 0.000    0.147
+   1.2         near    0.01 in index=ivf nprobe=32   0.8946    4207.4  1.00 0.000    0.229
+   1.0         near    0.01 in index=ivf nprobe=64   0.9652    6998.7  1.00 0.000    0.375
+   2.0         near    0.01 in index=ivf nprobe=128  0.9936   12364.5  1.00 0.000    0.742
+   1.3         near    0.01 post index=ivf nprobe=1  0.3058    2784.0  1.95 0.000    0.116
+   0.9         near    0.01 post index=ivf nprobe=2  0.3567    2001.7  1.33 0.000    0.090
+   0.8         near    0.01 post index=ivf nprobe=4  0.4669    1756.4  1.06 0.000    0.083
+   1.0         near    0.01 post index=ivf nprobe=8  0.6202    2032.3  1.00 0.000    0.097
+   1.2         near    0.01 post index=ivf nprobe=16 0.7764    2760.3  1.00 0.000    0.136
+   1.3         near    0.01 post index=ivf nprobe=32 0.8946    4207.4  1.00 0.000    0.229
+   1.8         near    0.01 post index=ivf nprobe=64 0.9652    6998.7  1.00 0.000    0.507
+   2.8         near    0.01 post index=ivf nprobe=128 0.9936   12364.5  1.00 0.000    0.801
+   2.0         near    0.01 in index=hnsw ef=10      0.9945    2791.3  1.00 0.001    0.776
+   3.2         near    0.01 post index=hnsw ef=10    0.8125    7819.3  4.88 0.186    1.333
+   3.1         near    0.01 post index=hnsw ef=20    0.8245    7333.4  3.88 0.174    1.308
+   3.0         near    0.01 post index=hnsw ef=40    0.8445    6631.5  2.89 0.154    1.261
+   3.1         near    0.01 post index=hnsw ef=80    0.8875    5572.6  1.93 0.111    1.221
+   3.0         near    0.01 post index=hnsw ef=160   0.9548    4605.5  1.25 0.044    1.282
+   4.0         near    0.01 post index=hnsw ef=320   0.9609    5347.5  1.04 0.039    1.656
+   6.4         near    0.01 post index=hnsw ef=640   0.9970    7795.7  1.00 0.003    2.594
+  10.0         near    0.01 post index=hnsw ef=1280  0.5800   10970.9  1.00 0.420    4.103
+  13.3         near    0.01 post index=hnsw ef=2560  0.1330   12250.4  1.00 0.867    5.239
+  16.0         near    0.01 post index=hnsw ef=5120  0.0000   12504.4  1.00 1.000    6.351
+   0.0 filter=near selectivity=0.001 matches=100 unfiltered_top10_in_filter=0.0114
+   1.0         near   0.001 pre layout=contiguous    1.0000     100.0  1.00 0.000    0.006
+   1.0         near   0.001 pre layout=scattered     1.0000     100.0  1.00 0.000    0.007
+   0.9         near   0.001 in index=ivf nprobe=1    0.0637    1360.8  1.00 0.000    0.056
+   1.1         near   0.001 in index=ivf nprobe=2    0.1189    1457.6  1.00 0.000    0.061
+   1.3         near   0.001 in index=ivf nprobe=4    0.2031    1649.6  1.00 0.000    0.071
+   0.8         near   0.001 in index=ivf nprobe=8    0.3328    2024.9  1.00 0.000    0.092
+   1.2         near   0.001 in index=ivf nprobe=16   0.5003    2760.3  1.00 0.000    0.135
+   1.0         near   0.001 in index=ivf nprobe=32   0.6918    4207.4  1.00 0.000    0.211
+   0.9         near   0.001 in index=ivf nprobe=64   0.8526    6998.7  1.00 0.000    0.362
+   2.0         near   0.001 in index=ivf nprobe=128  0.9561   12364.5  1.00 0.000    0.747
+   3.6         near   0.001 in index=ivf nprobe=256  0.9949   22614.6  1.00 0.000    1.263
+   1.2         near   0.001 post index=ivf nprobe=1  0.5625   10404.6  5.19 0.000    0.441
+   1.3         near   0.001 post index=ivf nprobe=2  0.5625    9043.8  4.19 0.000    0.455
+   1.2         near   0.001 post index=ivf nprobe=4  0.5625    7586.2  3.19 0.000    0.355
+   1.3         near   0.001 post index=ivf nprobe=8  0.5689    6026.5  2.23 0.000    0.271
+   3.5         near   0.001 post index=ivf nprobe=16 0.6022    4682.2  1.46 0.000    0.281
+   0.9         near   0.001 post index=ivf nprobe=32 0.7059    4573.9  1.06 0.000    0.261
+   1.1         near   0.001 post index=ivf nprobe=64 0.8538    7028.6  1.00 0.000    0.395
+   2.7         near   0.001 post index=ivf nprobe=128 0.9561   12364.5  1.00 0.000    0.711
+   3.1         near   0.001 post index=ivf nprobe=256 0.9949   22614.6  1.00 0.000    1.259
+   9.8         near   0.001 in index=hnsw ef=10      0.5989    9915.6  1.00 0.401    3.584
+  11.2         near   0.001 in index=hnsw ef=20      0.2400   11720.2  1.00 0.760    4.484
+  12.7         near   0.001 in index=hnsw ef=40      0.0430   12414.5  1.00 0.957    4.860
+  19.5         near   0.001 in index=hnsw ef=80      0.0000   12504.4  1.00 1.000    5.520
+  12.5         near   0.001 post index=hnsw ef=10    0.0290   12441.7  6.38 0.971    2.606
+   9.0         near   0.001 post index=hnsw ef=20    0.0320   12430.6  5.47 0.968    2.291
+   6.4         near   0.001 post index=hnsw ef=40    0.0420   12408.9  4.62 0.958    2.331
+   7.1         near   0.001 post index=hnsw ef=80    0.0560   12369.9  3.89 0.944    2.563
+   8.8         near   0.001 post index=hnsw ef=160   0.0790   12285.3  3.12 0.921    3.126
+  10.5         near   0.001 post index=hnsw ef=320   0.1230   12090.1  2.30 0.877    3.530
+  11.4         near   0.001 post index=hnsw ef=640   0.2000   11555.2  1.88 0.800    3.459
+  11.2         near   0.001 post index=hnsw ef=1280  0.4070   11252.5  1.17 0.593    4.331
+  14.2         near   0.001 post index=hnsw ef=2560  0.1330   12250.4  1.00 0.867    5.372
+  18.2         near   0.001 post index=hnsw ef=5120  0.0000   12504.4  1.00 1.000    6.435
+   0.0 filter=near selectivity=0.0001 matches=10 unfiltered_top10_in_filter=0.0010
+   0.8         near  0.0001 pre layout=contiguous    1.0000      10.0  1.00 0.000    0.001
+   1.8         near  0.0001 pre layout=scattered     1.0000      10.0  1.00 0.000    0.001
+   1.4         near  0.0001 in index=ivf nprobe=1    0.0098    1360.8  1.00 0.000    0.057
+   1.0         near  0.0001 in index=ivf nprobe=2    0.0187    1457.6  1.00 0.000    0.068
+   0.9         near  0.0001 in index=ivf nprobe=4    0.0354    1649.6  1.00 0.000    0.069
+   1.0         near  0.0001 in index=ivf nprobe=8    0.0681    2024.9  1.00 0.000    0.089
+   0.9         near  0.0001 in index=ivf nprobe=16   0.1280    2760.3  1.00 0.000    0.127
+   1.2         near  0.0001 in index=ivf nprobe=32   0.2296    4207.4  1.00 0.000    0.199
+   1.1         near  0.0001 in index=ivf nprobe=64   0.3892    6998.7  1.00 0.000    0.328
+   2.4         near  0.0001 in index=ivf nprobe=128  0.6156   12364.5  1.00 0.000    0.603
+   5.7         near  0.0001 in index=ivf nprobe=256  0.8558   22614.6  1.00 0.000    1.303
+  10.4         near  0.0001 in index=ivf nprobe=512  0.9885   41551.7  1.00 0.000    2.181
+  23.2         near  0.0001 in index=ivf nprobe=1024 1.0000   76690.3  1.00 0.000    4.016
+  32.6         near  0.0001 post index=ivf nprobe=1  1.0000   88720.3  9.71 0.000    4.486
+  20.9         near  0.0001 post index=ivf nprobe=2  1.0000   87359.5  8.71 0.000    4.078
+  25.8         near  0.0001 post index=ivf nprobe=4  1.0000   85902.0  7.71 0.000    4.064
+  24.2         near  0.0001 post index=ivf nprobe=8  1.0000   84252.4  6.71 0.000    4.731
+  14.1         near  0.0001 post index=ivf nprobe=16 1.0000   82227.5  5.71 0.000    3.636
+  12.9         near  0.0001 post index=ivf nprobe=32 1.0000   79467.2  4.71 0.000    3.685
+  15.6         near  0.0001 post index=ivf nprobe=64 1.0000   75259.8  3.71 0.000    3.496
+  16.9         near  0.0001 post index=ivf nprobe=128 1.0000   68261.1  2.71 0.000    3.495
+  16.5         near  0.0001 post index=ivf nprobe=256 1.0000   56953.1  1.76 0.000    2.716
+  11.5         near  0.0001 post index=ivf nprobe=512 1.0000   48472.4  1.09 0.000    2.190
+  16.2         near  0.0001 post index=ivf nprobe=1024 1.0000   76690.3  1.00 0.000    3.824
+  19.0         near  0.0001 in index=hnsw ef=10      0.0000   12504.4  1.00 1.000    4.602
+   6.8         near  0.0001 post index=hnsw ef=10    0.0000   12510.8  6.41 1.000    2.272
+   0.0 filter=far selectivity=0.5 matches=50000 unfiltered_top10_in_filter=0.0018
+   9.1          far     0.5 pre layout=contiguous    1.0000   50000.0  1.00 0.000    1.926
+  13.1          far     0.5 pre layout=scattered     1.0000   50000.0  1.00 0.000    3.865
+   1.3          far     0.5 in index=ivf nprobe=1    0.0064    1360.8  1.00 0.000    0.055
+   1.4          far     0.5 in index=ivf nprobe=2    0.0105    1457.6  1.00 0.000    0.059
+   0.9          far     0.5 in index=ivf nprobe=4    0.0201    1649.6  1.00 0.000    0.068
+   1.0          far     0.5 in index=ivf nprobe=8    0.0342    2024.9  1.00 0.000    0.087
+   1.4          far     0.5 in index=ivf nprobe=16   0.0571    2760.3  1.00 0.000    0.124
+   1.2          far     0.5 in index=ivf nprobe=32   0.0892    4207.4  1.00 0.000    0.195
+   1.2          far     0.5 in index=ivf nprobe=64   0.1389    6998.7  1.00 0.000    0.318
+   1.9          far     0.5 in index=ivf nprobe=128  0.2106   12364.5  1.00 0.000    0.601
+   3.6          far     0.5 in index=ivf nprobe=256  0.3424   22614.6  1.00 0.000    1.087
+   7.0          far     0.5 in index=ivf nprobe=512  0.7520   41551.7  1.00 0.000    2.150
+  12.4          far     0.5 in index=ivf nprobe=1024 0.9999   76690.3  1.00 0.000    4.001
+   9.9          far     0.5 post index=ivf nprobe=1  0.4136   63966.2  8.57 0.000    2.917
+   8.8          far     0.5 post index=ivf nprobe=2  0.4136   62608.2  7.58 0.000    2.748
+   8.8          far     0.5 post index=ivf nprobe=4  0.4143   61159.8  6.58 0.000    2.776
+   9.2          far     0.5 post index=ivf nprobe=8  0.4170   59554.2  5.61 0.000    2.778
+   8.9          far     0.5 post index=ivf nprobe=16 0.4234   57655.1  4.65 0.000    2.615
+  10.5          far     0.5 post index=ivf nprobe=32 0.4365   55255.7  3.75 0.000    2.545
+   8.3          far     0.5 post index=ivf nprobe=64 0.4618   51990.9  2.89 0.000    2.400
+   7.9          far     0.5 post index=ivf nprobe=128 0.5029   47776.1  2.12 0.000    2.146
+   8.1          far     0.5 post index=ivf nprobe=256 0.5728   42319.9  1.45 0.000    1.925
+   6.1          far     0.5 post index=ivf nprobe=512 0.7520   41551.7  1.00 0.000    1.995
+  21.1          far     0.5 post index=ivf nprobe=1024 0.9999   76690.3  1.00 0.000    4.231
+  12.7          far     0.5 in index=hnsw ef=10      0.0607   12188.3  1.00 0.938    4.609
+  15.2          far     0.5 in index=hnsw ef=20      0.0383   12337.6  1.00 0.961    4.520
+  12.3          far     0.5 in index=hnsw ef=40      0.0209   12436.3  1.00 0.979    4.432
+  11.4          far     0.5 in index=hnsw ef=80      0.0060   12486.3  1.00 0.994    4.516
+  13.9          far     0.5 in index=hnsw ef=160     0.0010   12503.7  1.00 0.999    4.754
+   6.2          far     0.5 post index=hnsw ef=10    0.0089   12464.4  6.40 0.991    2.310
+   6.9          far     0.5 post index=hnsw ef=20    0.0089   12462.3  5.50 0.991    2.463
+   7.8          far     0.5 post index=hnsw ef=40    0.0089   12455.7  4.65 0.991    2.626
+   7.6          far     0.5 post index=hnsw ef=80    0.0159   12442.7  3.93 0.984    2.759
+  10.0          far     0.5 post index=hnsw ef=160   0.0203   12408.3  3.19 0.979    3.151
+  13.6          far     0.5 post index=hnsw ef=320   0.0233   12368.9  2.41 0.976    3.640
+  10.2          far     0.5 post index=hnsw ef=640   0.0359   12377.5  2.07 0.964    3.979
+  12.4          far     0.5 post index=hnsw ef=1280  0.0190   12478.6  1.56 0.981    4.462
+  13.3          far     0.5 post index=hnsw ef=2560  0.0020   12504.8  1.13 0.998    5.417
+   0.0 filter=far selectivity=0.1 matches=10000 unfiltered_top10_in_filter=0.0000
+   1.6          far     0.1 pre layout=contiguous    1.0000   10000.0  1.00 0.000    0.385
+   3.7          far     0.1 pre layout=scattered     1.0000   10000.0  1.00 0.000    1.109
+   1.5          far     0.1 in index=ivf nprobe=1    0.0000    1360.8  1.00 0.000    0.056
+   1.3          far     0.1 in index=ivf nprobe=2    0.0000    1457.6  1.00 0.000    0.059
+   0.9          far     0.1 in index=ivf nprobe=4    0.0001    1649.6  1.00 0.000    0.070
+   1.1          far     0.1 in index=ivf nprobe=8    0.0001    2024.9  1.00 0.000    0.087
+   1.4          far     0.1 in index=ivf nprobe=16   0.0001    2760.3  1.00 0.000    0.123
+   1.2          far     0.1 in index=ivf nprobe=32   0.0002    4207.4  1.00 0.000    0.197
+   1.1          far     0.1 in index=ivf nprobe=64   0.0005    6998.7  1.00 0.000    0.341
+   2.0          far     0.1 in index=ivf nprobe=128  0.0014   12364.5  1.00 0.000    0.591
+   4.2          far     0.1 in index=ivf nprobe=256  0.0043   22614.6  1.00 0.000    1.150
+   7.2          far     0.1 in index=ivf nprobe=512  0.0352   41551.7  1.00 0.000    2.054
+  14.2          far     0.1 in index=ivf nprobe=1024 0.9447   76690.3  1.00 0.000    4.022
+  21.0          far     0.1 in index=ivf nprobe=1265 1.0000  101265.0  1.00 0.000    5.226
+  30.3          far     0.1 post index=ivf nprobe=1  0.8733  165745.3 10.89 0.000    8.011
+  12.8          far     0.1 in index=hnsw ef=10      0.0000   12504.4  1.00 1.000    4.697
+   6.5          far     0.1 post index=hnsw ef=10    0.0000   12510.8  6.41 1.000    2.303
+   0.0 filter=far selectivity=0.01 matches=1000 unfiltered_top10_in_filter=0.0000
+   0.9          far    0.01 pre layout=contiguous    1.0000    1000.0  1.00 0.000    0.041
+   1.8          far    0.01 pre layout=scattered     1.0000    1000.0  1.00 0.000    0.057
+   1.4          far    0.01 in index=ivf nprobe=1    0.0000    1360.8  1.00 0.000    0.056
+   0.8          far    0.01 in index=ivf nprobe=2    0.0000    1457.6  1.00 0.000    0.060
+   0.8          far    0.01 in index=ivf nprobe=4    0.0000    1649.6  1.00 0.000    0.067
+   0.9          far    0.01 in index=ivf nprobe=8    0.0000    2024.9  1.00 0.000    0.084
+   1.3          far    0.01 in index=ivf nprobe=16   0.0000    2760.3  1.00 0.000    0.119
+   1.2          far    0.01 in index=ivf nprobe=32   0.0000    4207.4  1.00 0.000    0.193
+   1.0          far    0.01 in index=ivf nprobe=64   0.0001    6998.7  1.00 0.000    0.331
+   1.9          far    0.01 in index=ivf nprobe=128  0.0001   12364.5  1.00 0.000    0.594
+   3.5          far    0.01 in index=ivf nprobe=256  0.0010   22614.6  1.00 0.000    1.080
+   6.2          far    0.01 in index=ivf nprobe=512  0.0140   41551.7  1.00 0.000    2.000
+  12.4          far    0.01 in index=ivf nprobe=1024 0.8174   76690.3  1.00 0.000    3.843
+  21.9          far    0.01 in index=ivf nprobe=1265 1.0000  101265.0  1.00 0.000    5.264
+  32.1          far    0.01 post index=ivf nprobe=1  0.8073  172473.1 10.98 0.000    8.202
+  16.3          far    0.01 in index=hnsw ef=10      0.0000   12504.4  1.00 1.000    4.327
+   8.3          far    0.01 post index=hnsw ef=10    0.0000   12510.8  6.41 1.000    2.320
+   0.0 filter=far selectivity=0.001 matches=100 unfiltered_top10_in_filter=0.0000
+   0.8          far   0.001 pre layout=contiguous    1.0000     100.0  1.00 0.000    0.007
+   1.0          far   0.001 pre layout=scattered     1.0000     100.0  1.00 0.000    0.006
+   0.8          far   0.001 in index=ivf nprobe=1    0.0000    1360.8  1.00 0.000    0.055
+   0.8          far   0.001 in index=ivf nprobe=2    0.0000    1457.6  1.00 0.000    0.059
+   1.0          far   0.001 in index=ivf nprobe=4    0.0000    1649.6  1.00 0.000    0.067
+   1.2          far   0.001 in index=ivf nprobe=8    0.0000    2024.9  1.00 0.000    0.086
+   1.0          far   0.001 in index=ivf nprobe=16   0.0000    2760.3  1.00 0.000    0.125
+   1.4          far   0.001 in index=ivf nprobe=32   0.0000    4207.4  1.00 0.000    0.187
+   1.3          far   0.001 in index=ivf nprobe=64   0.0000    6998.7  1.00 0.000    0.311
+   2.5          far   0.001 in index=ivf nprobe=128  0.0000   12364.5  1.00 0.000    0.580
+   4.6          far   0.001 in index=ivf nprobe=256  0.0001   22614.6  1.00 0.000    1.086
+   7.3          far   0.001 in index=ivf nprobe=512  0.0033   41551.7  1.00 0.000    2.010
+  14.2          far   0.001 in index=ivf nprobe=1024 0.6390   76690.3  1.00 0.000    3.684
+  18.9          far   0.001 in index=ivf nprobe=1265 1.0000  101265.0  1.00 0.000    4.976
+  32.6          far   0.001 post index=ivf nprobe=1  0.7153  184617.0 11.11 0.000    8.618
+  17.2          far   0.001 in index=hnsw ef=10      0.0000   12504.4  1.00 1.000    4.832
+   7.0          far   0.001 post index=hnsw ef=10    0.0000   12510.8  6.41 1.000    2.220
+   0.0 filter=far selectivity=0.0001 matches=10 unfiltered_top10_in_filter=0.0000
+   1.2          far  0.0001 pre layout=contiguous    1.0000      10.0  1.00 0.000    0.001
+   1.3          far  0.0001 pre layout=scattered     1.0000      10.0  1.00 0.000    0.001
+   1.2          far  0.0001 in index=ivf nprobe=1    0.0000    1360.8  1.00 0.000    0.054
+   1.3          far  0.0001 in index=ivf nprobe=2    0.0000    1457.6  1.00 0.000    0.059
+   0.7          far  0.0001 in index=ivf nprobe=4    0.0000    1649.6  1.00 0.000    0.067
+   1.0          far  0.0001 in index=ivf nprobe=8    0.0000    2024.9  1.00 0.000    0.084
+   1.3          far  0.0001 in index=ivf nprobe=16   0.0000    2760.3  1.00 0.000    0.118
+   1.1          far  0.0001 in index=ivf nprobe=32   0.0000    4207.4  1.00 0.000    0.186
+   1.0          far  0.0001 in index=ivf nprobe=64   0.0000    6998.7  1.00 0.000    0.315
+   1.7          far  0.0001 in index=ivf nprobe=128  0.0000   12364.5  1.00 0.000    0.567
+   3.3          far  0.0001 in index=ivf nprobe=256  0.0000   22614.6  1.00 0.000    1.050
+   6.1          far  0.0001 in index=ivf nprobe=512  0.0003   41551.7  1.00 0.000    1.964
+  14.8          far  0.0001 in index=ivf nprobe=1024 0.3053   76690.3  1.00 0.000    4.002
+  23.9          far  0.0001 in index=ivf nprobe=1265 1.0000  101265.0  1.00 0.000    5.650
+  47.9          far  0.0001 post index=ivf nprobe=1  1.0000  274844.1 12.00 0.000   12.579
+  12.5          far  0.0001 in index=hnsw ef=10      0.0000   12504.4  1.00 1.000    4.693
+   7.0          far  0.0001 post index=hnsw ef=10    0.0000   12510.8  6.41 1.000    2.321
+
+seconds per (filter, selectivity):
+  uncorrelated     0.5    51.2
+  uncorrelated     0.1    39.1
+  uncorrelated    0.01    69.2
+  uncorrelated   0.001    70.0
+  uncorrelated  0.0001    96.7
+          near     0.5    42.4
+          near     0.1    35.2
+          near    0.01    91.0
+          near   0.001   193.6
+          near  0.0001   284.8
+           far     0.5   316.6
+           far     0.1   112.0
+           far    0.01   112.7
+           far   0.001   113.6
+           far  0.0001   127.3
+total wall 1824.4 s

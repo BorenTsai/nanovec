@@ -1,11 +1,10 @@
 //! V-14: one thread scores n rows against one query in three access patterns × kernels × (one-at-a-time | batched).
 //! Plus a cache-resident control of the dependent walk (first 2,048 rows). Usage: access sift <n> | access syn <n> <dim>
 use nanovec::access::{contiguous, dependent, random, BATCH};
-use nanovec::bench::{counter_fields, end, join, reps, start};
+use nanovec::bench::{end, row_cell, start};
 use nanovec::data::{sample_ids, Vecs};
 use nanovec::kernels::{l2sq_neon, l2sq_scalar, Kernel};
 use std::hint::black_box;
-use std::time::Instant;
 
 const L2_ROWS: usize = 2048;
 
@@ -28,17 +27,10 @@ fn main() -> std::io::Result<()> {
             ("dependent_l2", 1, &|| dependent(&small, q, f, 0, n)),
         ];
         for (pattern, batch, cell) in cells {
-            let (passes, ns, cs) = reps(|p| {
-                let t = Instant::now();
-                for _ in 0..p {
-                    black_box(cell());
-                }
-                let s = t.elapsed().as_secs_f64();
-                (s, s * 1e9 / (p * n) as f64)
-            });
-            let c = counter_fields(&cs, (passes * n) as f64, "row");
             let rows = if pattern == "dependent_l2" { small.n() } else { n };
-            println!("{pattern} {kn} batch={batch} d={d} n={n} rows={rows} passes={passes} ns_per_row={} {c}", join(&ns));
+            row_cell(&format!("{pattern} {kn} batch={batch} d={d} n={n} rows={rows}"), n, || {
+                black_box(cell());
+            });
         }
     }
     end(&r);

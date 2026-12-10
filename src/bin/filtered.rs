@@ -1,13 +1,12 @@
 //! V-21: filtered top-k by pre-, in- and post-filter over IVF-Flat and HNSW, for uncorrelated and correlated filters
 //! at five selectivities (src/NOTES.md, "Filtered search"). Usage: filtered sift <n_base> <n_queries>
 use nanovec::bench::{end, run_config, run_config_approx, start, Rung};
-use nanovec::data::{sample_ids, topk_among, Vecs};
+use nanovec::data::{topk_among, Vecs};
 use nanovec::exec::vectorized;
-use nanovec::exec::volcano::{push_topk, Cand};
+use nanovec::filter::{cluster_by, scan_selvec, ts_column};
 use nanovec::hnsw::Hnsw;
 use nanovec::ivf::Ivf;
 use nanovec::kernels::Kernel;
-use std::collections::BinaryHeap;
 use std::time::Instant;
 
 const K: usize = 10;
@@ -21,8 +20,8 @@ const GRAPH_ROW: usize = 8;
 const KINDS: [&str; 3] = ["uncorrelated", "near", "far"];
 const SELECTIVITIES: [f64; 5] = [0.5, 0.1, 0.01, 0.001, 0.0001];
 
-/// Synthetic attributes: `ts`, a seeded permutation of 0..n (uncorrelated with the vectors), and the category, the
-/// row's coarse k-means cluster (correlated). `coarse` keeps centroids and lists; its row copy is dropped.
+/// Synthetic attributes: V-20's `ts` (a seeded permutation of 0..n, uncorrelated with the vectors) and the category,
+/// the row's coarse k-means cluster (correlated). `coarse` keeps centroids and lists; its row copy is dropped.
 struct Attrs {
     ts: Vec<u32>,
     coarse: Ivf,
@@ -31,21 +30,16 @@ struct Attrs {
 }
 
 /// One filter's m matching rows: ascending ids (`sel`, scattered layout), positions in the (category, ts) layout
-/// and their ids (`pos`, `pos_ids`, contiguous layout), and a bitmap by id (in- and post-filter).
+/// (`pos`, contiguous layout), and a bitmap by id (the `keep` of in- and post-filter).
 struct Filter {
     sel: Vec<u32>,
     pos: Vec<u32>,
-    pos_ids: Vec<u32>,
     bits: Vec<bool>,
 }
 
 impl Attrs {
     fn new(base: &Vecs<f32>, kernel: Kernel) -> Attrs {
-        let n = base.n();
-        let mut ts = vec![0u32; n];
-        for (t, i) in sample_ids(n, n, 31).into_iter().enumerate() {
-            ts[i] = t as u32;
-        }
+        let (n, ts) = (base.n(), ts_column(base.n(), 31));
         let mut coarse = Ivf::build(base, CATS, (64 * CATS).min(n), 10, 23, kernel);
         coarse.data = Vec::new();
         let lists = (0..CATS)
@@ -58,9 +52,16 @@ impl Attrs {
         Attrs { ts, coarse, lists }
     }
 
-    /// The base rows in (category, ts) order: the contiguous layout, where every filter is at most CATS runs.
-    fn layout(&self, base: &Vecs<f32>) -> Vecs<f32> {
-        Vecs { dim: base.dim, data: self.lists.iter().flatten().flat_map(|&i| base.row(i as usize)).copied().collect() }
+    /// The contiguous layout: V-20's `cluster_by` on the key category·n + ts, so every filter is at most CATS runs and
+    /// category c starts at `coarse.offsets[c]`. Returns the rows and their ids.
+    fn layout(&self, base: &Vecs<f32>) -> (Vecs<f32>, Vec<u32>) {
+        let n = self.ts.len();
+        let mut key = vec![0u32; n];
+        for (c, l) in self.lists.iter().enumerate() {
+            l.iter().for_each(|&i| key[i as usize] = (c * n) as u32 + self.ts[i as usize]);
+        }
+        let (rows, ids, _) = cluster_by(base, &key);
+        (rows, ids)
     }
 
     /// A query's group: its category (nearest coarse centroid). Near and far filters are defined per group.
@@ -87,18 +88,20 @@ impl Attrs {
         };
         let off = &self.coarse.offsets;
         let pos = (0..CATS).flat_map(|c| (off[c]..off[c] + take[c]).map(|p| p as u32)).collect();
-        let pos_ids: Vec<u32> = (0..CATS).flat_map(|c| self.lists[c][..take[c]].iter().copied()).collect();
-        let mut sel = pos_ids.clone();
+        let mut sel: Vec<u32> = (0..CATS).flat_map(|c| self.lists[c][..take[c]].iter().copied()).collect();
         sel.sort_unstable();
         let mut bits = vec![false; self.ts.len()];
         sel.iter().for_each(|&i| bits[i as usize] = true);
-        Filter { sel, pos, pos_ids, bits }
+        Filter { sel, pos, bits }
     }
 }
 
-/// What the strategies read: the contiguous layout, IVF-Flat as V-07 builds it and HNSW as V-09 builds it.
+/// What the strategies read: the contiguous layout and its ids, the identity id map of the base (scattered layout),
+/// IVF-Flat as V-07 builds it and HNSW as V-09 builds it.
 struct Indexes {
     layout: Vecs<f32>,
+    layout_ids: Vec<u32>,
+    identity: Vec<u32>,
     ivf: Ivf,
     hnsw: Hnsw,
 }
@@ -106,19 +109,6 @@ struct Indexes {
 /// `start`, then doubling, capped at and ending with `cap`: the sweep and retry schedule.
 fn doubling(start: usize, cap: usize) -> impl Iterator<Item = usize> {
     std::iter::successors(Some(start.clamp(1, cap)), move |&x| (x < cap).then_some((2 * x).min(cap)))
-}
-
-/// Pre-filter: exact top-K over rows `pos` of `rows`, reported as `ids` (same order), in BATCH-row distance columns.
-fn pre(rows: &Vecs<f32>, pos: &[u32], ids: &[u32], q: &[f32], kernel: Kernel) -> Vec<u32> {
-    let (mut heap, mut dist) = (BinaryHeap::with_capacity(K + 1), Vec::with_capacity(BATCH));
-    for (ps, is) in pos.chunks(BATCH).zip(ids.chunks(BATCH)) {
-        dist.clear();
-        dist.extend(ps.iter().map(|&p| kernel(q, rows.row(p as usize))));
-        for (&x, &id) in dist.iter().zip(is) {
-            push_topk(&mut heap, K, Cand(x, id, ()));
-        }
-    }
-    heap.into_sorted_vec().into_iter().map(|c| c.1).collect()
 }
 
 /// IVF post-filter: the matching rows of the `nprobe` nearest lists; nprobe doubles (each retry rescans) until K ids
@@ -171,10 +161,10 @@ fn query_index(qs: &Vecs<f32>, q: &[f32]) -> usize {
     i
 }
 
-/// A sweep ends at a cell reaching recall 0.99 in one attempt per query (larger settings only cost more), or touching
-/// a flat scan's worth (`weight` streamed rows per touched vector).
-fn done((recall, touched, attempts): (f64, f64, f64), weight: usize, n: usize) -> bool {
-    (recall >= 0.99 && attempts <= 1.0) || touched * weight as f64 >= n as f64
+/// A sweep ends at a cell reaching recall 0.99 in one attempt per query (larger settings only cost more), or costing
+/// `limit` streamed rows (`weight` per touched vector): exact pre-filter over scattered rows or a flat scan's worth.
+fn done((recall, touched, attempts): (f64, f64, f64), weight: usize, limit: usize) -> bool {
+    (recall >= 0.99 && attempts <= 1.0) || touched * weight as f64 >= limit as f64
 }
 
 /// One query's untimed run of a strategy: ids, vectors touched, attempts, and whether it gave up at the cap.
@@ -184,7 +174,7 @@ type Run = (Vec<u32>, f64, usize, bool);
 fn sweep(tag: &str, r: &Rung, ix: &Indexes, fs: &[Filter], group: &[usize]) {
     let (n, nq, kernel, nlist, m) = (r.base.n(), r.queries.n(), r.kernel, ix.ivf.centroids.n(), fs[0].sel.len() as f64);
     let fq = |q: &[f32]| &fs[group[query_index(&r.queries, q)]];
-    let cap = n / GRAPH_ROW;
+    let (cap, limit) = (n / GRAPH_ROW, n.min(GRAPH_ROW * fs[0].sel.len()));
     // Untimed first: every id must pass its query's filter; per-query touched, attempts and give-ups go in the label.
     let cell = |label: String, untimed: &dyn Fn(&[f32]) -> Run, search: &dyn Fn(&[f32]) -> Vec<u32>| {
         let (mut touched, mut tries, mut gave_up) = (0.0, 0, 0);
@@ -197,15 +187,9 @@ fn sweep(tag: &str, r: &Rung, ix: &Indexes, fs: &[Filter], group: &[usize]) {
         let label = format!("{tag} {label} touched_per_query={t:.1} attempts_per_query={a:.3} gave_up_per_query={g:.3}");
         (run_config_approx(&label, r, K, t, search), t, a)
     };
-    let contiguous = |q: &[f32]| {
-        let f = fq(q);
-        pre(&ix.layout, &f.pos, &f.pos_ids, q, kernel)
-    };
+    let contiguous = |q: &[f32]| scan_selvec(&ix.layout, &ix.layout_ids, &fq(q).pos, q, kernel, K);
     cell("strategy=pre layout=contiguous".into(), &|q| (contiguous(q), m, 1, false), &contiguous);
-    let scattered = |q: &[f32]| {
-        let f = fq(q);
-        pre(&r.base, &f.sel, &f.sel, q, kernel)
-    };
+    let scattered = |q: &[f32]| scan_selvec(&r.base, &ix.identity, &fq(q).sel, q, kernel, K);
     cell("strategy=pre layout=scattered".into(), &|q| (scattered(q), m, 1, false), &scattered);
 
     let scanned = |q: &[f32], p: usize, tries: usize| {
@@ -217,7 +201,7 @@ fn sweep(tag: &str, r: &Rung, ix: &Indexes, fs: &[Filter], group: &[usize]) {
             ix.ivf.search_with(q, kernel, K, p, |id| f.bits[id as usize])
         };
         let untimed = |q: &[f32]| (search(q), scanned(q, p, 1), 1, false);
-        if done(cell(format!("strategy=in index=ivf nprobe={p}"), &untimed, &search), 1, n) {
+        if done(cell(format!("strategy=in index=ivf nprobe={p}"), &untimed, &search), 1, limit) {
             break;
         }
     }
@@ -230,7 +214,7 @@ fn sweep(tag: &str, r: &Rung, ix: &Indexes, fs: &[Filter], group: &[usize]) {
             let (ids, tries) = post(q);
             (ids, scanned(q, p, tries), tries, false)
         };
-        if done(cell(format!("strategy=post index=ivf nprobe={p}"), &untimed, &|q| post(q).0), 1, n) {
+        if done(cell(format!("strategy=post index=ivf nprobe={p}"), &untimed, &|q| post(q).0), 1, limit) {
             break;
         }
     }
@@ -244,7 +228,7 @@ fn sweep(tag: &str, r: &Rung, ix: &Indexes, fs: &[Filter], group: &[usize]) {
             let (ids, dists) = search(q);
             (ids, dists as f64, 1, dists >= cap)
         };
-        if done(cell(format!("strategy=in index=hnsw ef={ef}"), &untimed, &|q| search(q).0), GRAPH_ROW, n) {
+        if done(cell(format!("strategy=in index=hnsw ef={ef}"), &untimed, &|q| search(q).0), GRAPH_ROW, limit) {
             break;
         }
     }
@@ -257,7 +241,7 @@ fn sweep(tag: &str, r: &Rung, ix: &Indexes, fs: &[Filter], group: &[usize]) {
             let (ids, dists, tries) = post(q);
             (ids, dists as f64, tries, dists >= cap)
         };
-        if done(cell(format!("strategy=post index=hnsw ef={ef}"), &untimed, &|q| post(q).0), GRAPH_ROW, n) {
+        if done(cell(format!("strategy=post index=hnsw ef={ef}"), &untimed, &|q| post(q).0), GRAPH_ROW, limit) {
             break;
         }
     }
@@ -272,8 +256,11 @@ fn main() -> std::io::Result<()> {
     let t = Instant::now();
     let a = Attrs::new(&r.base, kernel);
     let nlist = (4.0 * (n as f64).sqrt()).round() as usize;
+    let (layout, layout_ids) = a.layout(&r.base);
     let ix = Indexes {
-        layout: a.layout(&r.base),
+        layout,
+        layout_ids,
+        identity: (0..n as u32).collect(),
         ivf: Ivf::build(&r.base, nlist, (64 * nlist).min(n), 10, 7, kernel),
         hnsw: Hnsw::build(&r.base, M, EFC, 7, kernel),
     };
@@ -316,7 +303,9 @@ mod tests {
         let (n, kern) = (2000, l2sq_neon as Kernel);
         let base = synthetic(n, 16, 3);
         let a = Attrs::new(&base, kern);
-        let layout = a.layout(&base);
+        let ((layout, layout_ids), identity) = (a.layout(&base), (0..n as u32).collect::<Vec<u32>>());
+        assert_eq!(layout_ids, a.lists.concat(), "the layout is the categories' ts-ordered lists end to end");
+        assert!((0..n).all(|p| layout.row(p) == base.row(layout_ids[p] as usize)));
         let ivf = Ivf::build(&base, 20, n, 5, 7, kern);
         let g = Hnsw::build(&base, 8, 64, 11, kern);
         let mut cat = vec![0; n];
@@ -330,10 +319,9 @@ mod tests {
                     let label = format!("{kind} m={m} group={grp}");
                     assert!(f.sel.len() == m && f.sel.windows(2).all(|w| w[0] < w[1]), "{label}");
                     assert_eq!(f.bits.iter().filter(|&&b| b).count(), m, "{label}");
-                    let mut ids = f.pos_ids.clone();
+                    let mut ids: Vec<u32> = f.pos.iter().map(|&p| layout_ids[p as usize]).collect();
                     ids.sort_unstable();
                     assert_eq!(ids, f.sel, "{label}");
-                    assert!(f.pos.iter().zip(&f.pos_ids).all(|(&p, &i)| layout.row(p as usize) == base.row(i as usize)));
                     // Near takes the group's own category first, far last; uncorrelated is exactly ts < m.
                     let (own, size) = (f.sel.iter().filter(|&&i| cat[i as usize] == grp).count(), a.lists[grp].len());
                     match kind {
@@ -345,8 +333,8 @@ mod tests {
                         let q = synthetic(1, 16, 100 + s).data;
                         let keep = |id: u32| f.bits[id as usize];
                         let want = topk_among(&base, &f.sel, &q, K);
-                        assert_eq!(pre(&layout, &f.pos, &f.pos_ids, &q, kern), want, "pre contiguous {label}");
-                        assert_eq!(pre(&base, &f.sel, &f.sel, &q, kern), want, "pre scattered {label}");
+                        assert_eq!(scan_selvec(&layout, &layout_ids, &f.pos, &q, kern, K), want, "pre contiguous {label}");
+                        assert_eq!(scan_selvec(&base, &identity, &f.sel, &q, kern, K), want, "pre scattered {label}");
                         assert_eq!(ivf.search_with(&q, kern, K, 20, keep), want, "in ivf {label}");
                         assert_eq!(ivf_post(&ivf, &q, kern, 20, keep).0, want, "post ivf {label}");
                         assert_eq!(hnsw_in(&g, &base, &q, kern, n, usize::MAX, keep).0, want, "in hnsw {label}");

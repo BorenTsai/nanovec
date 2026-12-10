@@ -61,3 +61,44 @@ Given a filter of selectivity s, which strategy wins at each recall target, and 
     - HNSW ~4.5 min, with capped cells at ~1 ms per query.
     - Pre ~0.5 min.
     - At 500 queries, about 7 min. The untimed smoke run will set nq.
+- **Architect (2026-12-04/09):** gave-up queries return nothing and score recall 0 (confirmed). Merge `v20-wip` (2c31291) and adopt `src/filter.rs`: `scan_selvec` for pre-filter, `ts_column`, and optionally `cluster_by`.
+- 2026-12-09 (implementer; untimed runs while no timed run was active; all timing **NOT REPRESENTATIVE**):
+  - **Build and tests** (`results/V-21/tests.txt`): `cargo build --release` and `clippy --all-targets` give no warnings. One clippy fix: a `Run` alias for a complex closure type. `cargo test --release` passes 45 (42 lib incl. V-20's 3 and the new budget test, 1 `buffered`, 2 `filtered`).
+  - **Equivalence of the budget change** (`results/V-21/equivalence_10000.txt`): `hnsw sift 10000 1000` matches `results/V-09/table_10000.txt` on 25/25 labels (recall, hops, distances). `sq` matches V-16's smoke on 13/13. Checked before and after the merge.
+  - **Merged `v20-wip`; adopted `filter.rs`:**
+    - Pre-filter is `scan_selvec` (contiguous: the clustered copy's ids; scattered: the identity map). `pre`, `Filter.pos_ids` and the 1024-row batch are gone.
+    - `ts` is `ts_column(n, 31)`, the same construction as before, so the filters are unchanged.
+    - The contiguous layout is `cluster_by` on category·n + ts. A test checks that its ids are the categories' ts-ordered lists end to end.
+    - `bits: Vec<bool>` stays the `keep`.
+  - **Pre-adoption smoke** (`results/V-21/smoke_100000_pre_adoption*.txt`, nq 1,000): 1,825 s wall, peak RSS 215 MB. Most of the time was in dominated cells (`…_summary.txt`):
+    - IVF post-filter from nprobe 1 rescans up to 2.7n rows per query at 30–48 s per cell.
+    - IVF in-filter sweeps run to nlist.
+    - HNSW sweeps continue while 87–99% of queries give up.
+  - **Sweep stop rule tightened.** A sweep now stops at the first cell that costs as much as exact pre-filter over scattered rows or a flat scan: touched ≥ min(n, 8m) streamed-row equivalents (an IVF row = 1, an HNSW distance = 8). The recall-0.99 rule stays. Replaying the pre-adoption cells under the new rule cuts cell time 1,711 → 1,011 s at nq 1,000, or ~530 s at nq 500.
+  - **Chosen nq = 500.** Post-adoption smoke (`results/V-21/smoke_100000_q500*.txt`): **630 s wall, peak RSS 254 MB.** Its markers are within 1.5% of the reference (an untimed run). `bench::reps` keeps ≥ 100 ms × 5 reps per cell at any nq.
+  - **What the untimed run already shows (100K, cycles NOT REPRESENTATIVE; `…_q500_cheapest.txt`):**
+    - **Correlation check** (`unfiltered_top10_in_filter`): uncorrelated ≈ s (0.51, 0.11, 0.012); near 1.00 / 0.73 / 0.11 at 50 / 10 / 1%; far ≤ 0.001 at every s.
+      - Below one category (~6%), near is a random subset of the query's own category, so it carries less correlation.
+    - **Uncorrelated, recall 0.99:**
+      - HNSW in-filter wins at 50% (0.50M cycles vs pre contiguous 1.93M).
+      - Pre-filter contiguous wins from 10% down (0.39M vs HNSW in 0.91M and IVF in nprobe 128 ~0.69M).
+      - So at 100K the crossover lies between 10% and 50%. The prediction's ~2.7% is 1M arithmetic, where flat costs 10× more per query and HNSW only ~3×. Test it at 1M.
+    - **Scattered vs contiguous pre-filter at 100K:** 2.4× apart at 50% (4.67M vs 1.93M), ~1.0–1.3× at ≤ 1%. The 100K base (51 MB) is partly cache-resident.
+    - **HNSW in-filter work grows ~1/s.**
+      - At ef 10: 891 → 2,465 → 9,540 distances at 50 / 10 / 1%.
+      - At 1%, 18% of queries hit the n/8 cap (recall 0.82). At ≤ 0.1%, every query gives up.
+      - So at 100K the graph breaks at ~1% under the cap, before any ef growth below 1% can be seen.
+    - **Post-filter waste:** at 10% from ef 10, 4.8 attempts and 7,598 distances vs in-filter's 2,465 (3.1×). At 50%, 2.4 attempts.
+      - At 1% post-filter already gives up on 99.6% of queries.
+    - **Correlated near:** graph strategies win at 50% and 10%, with post ef 40 reaching 0.99 at 0.30–0.32M, cheaper than uncorrelated at 10%. At 1%, pre wins (0.044M vs HNSW in 0.70M).
+    - **Correlated far is the worst case for both graph strategies, as predicted.**
+      - At 50%, in-filter gives up on 94% of queries (recall 0.06). At ≤ 10%, every query gives up.
+      - No HNSW cell reaches 0.90 at any selectivity. IVF needs nprobe 1024 of 1,265 at 50%.
+      - Pre-filter wins every far cell.
+  - **Gated command** (not started):
+    ```
+    scripts/gated.sh results/V-21 n100000- target/release/filtered sift 100000 500
+    python3 -I scripts/table.py --min-pshare 0.99 results/V-21/n100000-[0-9]*_run*.txt > results/V-21/table_100000_cycles.txt
+    python3 -I scripts/v21-cheapest.py 100000 results/V-21/table_100000_cycles.txt > results/V-21/cheapest_100000.txt
+    ```
+    That is ~10.5 min per process, so ~85 min per batch of 8.
