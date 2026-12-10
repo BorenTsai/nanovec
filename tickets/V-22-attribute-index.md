@@ -72,3 +72,10 @@ Pre-filtering first has to find the matching rows. V-20 prices a full column sca
     3. The sorted insert is priced at random keys (a tail shift), not as an in-order timestamp append.
     4. Bitmaps and posting lists are measured only at 6.25%, with no multi-value predicates.
     5. Accept the V-20 refactors (`window_range`, `cluster_by` via `Sorted::build`)?
+- **Architect decisions (2026-12-09).** The binary at 141e468 is the one timed; no source changes after it.
+  1. **`sorted_run` stays.** It is the control for whether the sort by id (26–50 cycles per match in the smoke) earns anything. V-20 measured scattered rows in ascending id order at ~320 cycles per row at 1M, against V-14's shuffled 323, so at low selectivity the sort may buy nothing. The Answer must say which.
+  2. **Cache regimes.** V-22's pre-filter cells use V-20's passes: every row matches once per pass, so the scanned rows are cold. V-21's pre cells repeat one filter for all queries, so at ≤ 1% their rows stay in cache (100K) and their prices are warm. The Answer compares against V-21 at 1M where possible, and prices pre-filter scans with V-20's cold per-row prices, not V-21's warm 100K cells.
+  3. **The sorted insert is the worst case.** It is priced at random keys, each insert shifting the tail of both arrays. Timestamps usually arrive in order, which makes an insert an append; that case is **NOT VERIFIED** (not measured).
+  4. **Bitmaps and posting lists at 6.25% only: accepted.** The 16-value category has one selectivity by construction.
+  5. **The V-20 refactors are accepted** (`window_range` split out of `window`; `cluster_by` built on `Sorted::build`). V-20 is on main, so a trivial merge is expected later.
+  - **Next:** timed runs, queued after V-21 and V-10.
