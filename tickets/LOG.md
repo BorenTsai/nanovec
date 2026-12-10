@@ -135,3 +135,4 @@
 - 2026-12-10 09:21 Queue 12 done: V-21 1M crossover 8/8 kept. All M3 timing finished. Analysis resumed after a usage limit (08:40 reset): V-21 1M Answer, V-22 Answer, V-10 analysis, V-23 Answer review.
 - 2026-12-10 V-21, V-22, V-23 done and merged to main. Build/clippy clean, 50 tests pass; untimed 10K equivalence identical for ivf/hnsw/pq/sq against V-07/V-08/V-09/V-16 and for filtered/partitioned/filter/attrindex against their branch builds (results/merge-2026-12-10/equivalence.txt). V-10 Answer review fixes in progress (agent hit a usage limit).
 - 2026-12-10 V-10 done and merged (exclusive re-run; Answer review FAIL -> 11 fixes). M3 tickets V-20..V-23 done; M2's V-10 closed.
+- 2026-12-10 M3 checkpoint: PLAN §13 records M3 status, verdicts on §12.3 (filters prediction missed; throughput held in part) and open items. Blog v17: new chapter 7 (filtering), findings 10-11, map rows, appendix B.6.

@@ -216,3 +216,17 @@ The reasoning is in the midpoint review page and the tickets cited below. In RAM
 ### 12.4 Corrections
 - "IVF-Flat doubles RAM" (V-07, blog) conflated the build's peak RSS with the index: the finished index is 516–518 MB for a 512 MB base. Corrected 2026-12-02.
 
+
+## 13. M3 checkpoint (2026-12-10)
+### 13.1 Status
+M2 is done (V-10 closed on an exclusive-machine re-run). M3 is done: V-20 (filter primitives), V-21 (post/pre/in-filter, 100K and 1M), V-22 (attribute index), V-23 (partitioned vs global, 100K). All merged; `results/merge-2026-12-10/equivalence.txt`.
+
+### 13.2 Verdicts on §12.3
+- **Throughput (V-10):** held for IVF-Flat (3,097–3,145 QPS at recall 0.99, bandwidth-bound) and IVF-PQ (keeps scaling). HNSW without prefetch keeps scaling; with prefetch it stops at 4 threads (mechanism NOT VERIFIED). Under sustained load HNSW + prefetch serves 17.2K QPS at recall 0.993, 5.6× IVF-Flat.
+- **Filters (M3): missed.** The prediction held the graph's cost fixed at ~0.95M. Filtered HNSW costs 2.9× unfiltered at 3% and 7.2× at 1%, so the measured 1M crossovers sit higher: ~5–6% (rows stored together) and ~1.5% (scattered), both interpolated within measured brackets (3–10%, 1–3%). It also left out finding the matches: a column scan costs 1.2–1.6M per query at 1M, so pre-filtering needs an attribute index (V-22) to keep those crossovers.
+- **Tiers (M4):** untested.
+
+### 13.3 Open items for the checkpoint (not scheduled)
+- V-23 tenant line at 1M (tenants-only run, ~3 h): 100K tenant results are cache-resident.
+- Counters (V-18 package) for three NOT VERIFIED mechanisms: V-10 flat above the bandwidth ceiling and prefetch saturation; V-22 find-alone costing more than inside pre-filter.
+- V-19 IVF-PQ under held-out drift: codebook-only retrain at 100K (untimed).
