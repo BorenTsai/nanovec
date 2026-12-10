@@ -1,5 +1,5 @@
 # V-23: one index per partition vs one global index with filters (M3, Track D4)
-Status: review | Milestone: M3 | Depends on: V-21, V-22
+Status: done | Milestone: M3 | Depends on: V-21, V-22
 
 ## Question
 If most queries filter on a tenant or category, should the database keep one small index per partition instead of one global index searched with a filter? Where is the crossover in the number and size of partitions?
@@ -183,7 +183,12 @@ If most queries filter on a tenant or category, should the database keep one sma
     - `build_100000.txt` (new `scripts/v23-build.py`: medians of the build and insert lines, which `table.py` skips);
     - `build_insert_100000.txt` (the raw lines).
 
-## Answer (draft, 2026-12-10; for review)
+## Review
+- **Code reviews (correctness, simplicity), 2026-12-09: FAIL ×2.** Fixed in 26e6e26 / 55f5cc3: rebase onto V-21's eb3e32f with the library moves in their own commit; (i·k) mod P windows; one-tenant decades dropped and `distinct_rows_per_pass` added; `graph_min` sweep; global IVF in-filter; give-up stop; text items.
+- **Re-review: PASS**, then the gated 100K run (binary 55f5cc3, 8/8 kept).
+- **Answer review, 2026-12-10: FAIL (text only; arithmetic verified).** 6 fixes applied: §2 grid-limited crossover at 0.99 with an interpolation marked NOT VERIFIED; §3 bound wording and the k× prediction; §5 and the one-line summary give the measured size bracket (253–2,184 rows) and mark "a few thousand" wrong; §6 byte-count caveat; the recommendation marks the 1M reversal claim NOT VERIFIED and defers the run to the M3 checkpoint.
+
+## Answer (2026-12-10, after review)
 Evidence: `results/V-23/{table_100000_cycles,cheapest_100000,cells_100000,build_100000}.txt`.
 - Gated 100K: 8/8 runs kept, 4,459 of 4,480 reps kept (p_share ≥ 0.99). Cycles per query are medians; ranges are min–max over the kept reps.
 - Partitions follow `ts`, not the vectors. The correlated case (a partition is a compact cluster) is **not measured**.
@@ -204,7 +209,7 @@ Evidence: `results/V-23/{table_100000_cycles,cheapest_100000,cells_100000,build_
 - **Prediction** "3–5× cheaper than global in-filter": met or exceeded, at 4.1–7.5× against the best global strategy including IVF in-filter.
 - **Not tested:** "about an unfiltered HNSW at the partition's size" (no same-size unfiltered control in this run).
 
-**2. k of 16 partitions per query: the crossover is between 2 and 4 at every target.** Cycles per query, best partitioned (HNSW, merged) / best global:
+**2. k of 16 partitions per query: the crossover is between 2 and 4 at 0.90–0.95; between 2 and 8 at 0.99 (grid-limited).** Cycles per query, best partitioned (HNSW, merged) / best global:
 
 | k | ≥ 0.90 | ≥ 0.95 | ≥ 0.99 |
 |---|---|---|---|
@@ -214,15 +219,17 @@ Evidence: `results/V-23/{table_100000_cycles,cheapest_100000,cells_100000,build_
 | 8 | 0.683M / **0.180M** | 0.683M / **0.302M** | 0.683M / **0.302M** |
 | 16 | 1.355M / **0.183M** | 1.355M / **0.183M** | 1.355M / **0.305M** |
 
-- **k = 4 at recall 0.99 is close:** 0.526M (0.516–0.535) against 0.492M (0.481–0.507), 7% apart. Every rep was gated at p_share ≥ 0.99 and the ranges do not overlap, so global wins narrowly. At 0.90–0.95 global wins by 1.2–1.5×.
+- **k = 4 at recall 0.99 is close:** 0.526M (0.516–0.535) against 0.492M (0.481–0.507), 7% apart. Every rep was gated at p_share ≥ 0.99 and the ranges do not overlap, so at these grid points global wins narrowly. Both picks are ef 20 on a doubling grid, and partitioned ef 10 reaches 0.9884. Interpolating in recall gives ~0.375M partitioned against ~0.437M global (**NOT VERIFIED**: no ef between 10 and 20 was run). At 0.90–0.95 global wins by 1.2–1.5×.
+- At the 0.99 target the partitioned cells reach higher recall than the global ones (0.9984 against 0.9948 at k = 4).
 - The best global strategy at k = 4 is HNSW in-filter at 0.95–0.99 and IVF in-filter at 0.90.
-- **Prediction** "partitioning loses once queries span more than ~3–5 partitions": confirmed at the low end, since it loses from 4.
+- **Prediction** "partitioning loses once queries span more than ~3–5 partitions": confirmed at 0.90–0.95 (it loses from 4); at 0.99, unresolved at k = 4.
 
 **3. Unfiltered over all 16 partitions:**
 - Partitioned 1.355M (6,668 graph distances + 160 merged rows, ef 10 per partition) against global HNSW ef 40 at 0.305M (1,367 distances): **4.4×** at recall 0.99, and 7.4× at 0.90–0.95.
-- At k ≥ 8 the cheapest partitioned cell is ef 10, the sweep's first setting: recall 0.995 at k = 8 and 0.996 at k = 16. So the 0.90–0.95 ratios are upper bounds, because no lower ef was tried.
+- At k ≥ 8 the cheapest partitioned cell is ef 10, the sweep's first setting: recall 0.995 at k = 8 and 0.996 at k = 16. So the partitioned costs at 0.90–0.95 are upper bounds. The global costs are grid points too (at k = 16, ef 10 gives 0.8976), so 7.4× is neither an upper nor a lower bound.
 - Why ef 10 per partition gives 0.996 merged is **NOT VERIFIED**.
 - **Prediction** "~10–16× the global index's": **not met**. Measured 4.4× at 0.99, and partitioned work grew 1.355 / 0.133 = 10× from k = 1 to 16, not 16×.
+- **Prediction** "k partitions cost about k× one": **held** at fixed ef 10 (2.05×, 4.07×, 8.04×, 15.96×). The 10× at 0.99 compares ef 20 at k = 1 with ef 10 at k = 16.
 
 **4. The flat/graph switch (`graph_min`), all 10,000 tenants, unfiltered (provisional: a whole-base pass, at 100K only).**
 - Recall ≥ 0.99, cycles per query:
@@ -242,7 +249,8 @@ Evidence: `results/V-23/{table_100000_cycles,cheapest_100000,cells_100000,build_
 | 100–999 | **14.1K** | 14.7K | 21.1K | gives up on 92% | ≤ 0.23 until dominated |
 | 1,000–9,999 | 84.7K | **26.3K** | 129.7K | 0.934 at ef 10, 7% give up | 1,170K (nprobe 256) |
 
-- So here a flat block wins below ~1,000 rows, with 100–999 within 4%, and a tenant HNSW wins above. That is below the predicted "a few thousand".
+- So here flat wins at mean sizes of 24 and 253 rows (the latter by 4%), and tenant HNSW wins 3.2× at a mean of 2,184 rows. The line lies between 253 and 2,184 rows.
+- **Prediction** "flat below a few thousand": **wrong** (provisional, cache-resident).
 - The tenant HNSW's 79 cycles per touched vector at 1,000–9,999 rows (against 198–227 for the category graphs) fits cache residency (**NOT VERIFIED**: no cache counters). So the line can move at 1M.
 - A global index is no answer for small tenants: HNSW in-filter gives up under V-21's cap, IVF in-filter is dominated, and pre-filter over scattered rows costs 1.1–1.5× the flat block.
 
@@ -255,14 +263,14 @@ Evidence: `results/V-23/{table_100000_cycles,cheapest_100000,cells_100000,build_
 | 10,000 tenants | 17.2G (5.1 s) | 0.25M | 17.4G (0.21×) | 27.1 MB |
 
 - The tenant insert price is an **upper bound**: every tenant has a graph, where small ones could take appends.
-- The partitioned rows (51.2 MB) replace the base, so memory is equal to within the adjacency. The global IVF adds 52.3 MB (built in 44.6G cycles).
+- The partitioned rows (51.2 MB) replace the base, so memory is equal to within the adjacency (byte counts from `bytes()` and the row copies, not measured RSS; the per-partition `ids` arrays, 0.4 MB, are not counted). The global IVF adds 52.3 MB (built in 44.6G cycles).
 - Peak RSS for the whole process: 288 MB (untimed smoke, `smoke_100000_r2_time.txt`).
 - **Prediction** "build total is no larger": confirmed, at about half (categories) and a fifth (tenants). Smaller graphs build and insert cheaper.
 
-**In one line (100K):** partition when queries touch one or two of 16 equal partitions, which is 1.9–7.5× cheaper than the best global filtered index. Keep one global index once queries span four or more, and for unfiltered queries (4.4× at 16 partitions; 16× over 10,000 tenants, provisional). Within a partitioned design, small tenants want flat blocks; the size line (~1,000 rows here) is cache-resident and waits for 1M.
+**In one line (100K):** partition when queries touch one or two of 16 equal partitions, which is 1.9–7.5× cheaper than the best global filtered index. Keep one global index once queries span four or more, and for unfiltered queries (4.4× at 16 partitions; 16× over 10,000 tenants, provisional). Within a partitioned design, small tenants want flat blocks: flat wins at mean sizes of 24 and 253 rows (the latter by 4%), and tenant HNSW wins 3.2× at a mean of 2,184 rows. The line lies between 253 and 2,184 rows; it is cache-resident and waits for 1M.
 
-**Recommendation on 1M (architect to decide):**
-- **Is it earned? Yes, for the tenant line only.** Categories gave a clear answer at 100K, and the all-tenant result is a 16× loss that 1M will not reverse. But the flat/graph size line and the small-tenant global failure were measured on cache-resident rows. At 1M with nq 500, the 100–999, 1K–9,999 and 10K–99,999 decades read ~65 / 119 / 101 MB per pass (arithmetic), so they would be honest.
+**Recommendation on 1M.** The 1M tenants-only run is **deferred to the user's M3 checkpoint** (architect, 2026-12-10).
+- **Is it earned? Yes, for the tenant line only.** Categories gave a clear answer at 100K, and the all-tenant result is a 16× loss that 1M will not reverse (**NOT VERIFIED**: 1M not run). But the flat/graph size line and the small-tenant global failure were measured on cache-resident rows. At 1M with nq 500, the 100–999, 1K–9,999 and 10K–99,999 decades read ~65 / 119 / 101 MB per pass (arithmetic), so they would be honest.
 - **Plan:** first an untimed tenants-only smoke (`partitioned sift 1000000 500 tenants`, ~25–35 min) to check RSS (estimated 2.5–3 GB) and wall time. Then 5 processes via `scripts/bench.sh results/V-23 n1000000-tenants-1 5 target/release/partitioned sift 1000000 500 tenants` (~2–3 h), as V-09 did at 1M, rather than gated batches of 8 (~3.5–4.5 h). All times are **NOT VERIFIED** estimates.
 - **The 10–99-row decade stays cache-resident at nq 500** (500 of 8,974 tenants, ~6.6 MB per pass). Covering it needs nq ≈ 9,000 (~18× the cells).
   - I recommend accepting it as cache-resident and labelling it so. At 10–99 rows a flat block reads ≤ 50 KB and computes every distance once, while a tenant graph computes nearly as many plus its walk. Flat should win cold too (**NOT VERIFIED**).
