@@ -263,6 +263,10 @@
   - `insert`:
     - **Posting lists:** rows n..2n with seeded categories (`category_column(n, 24)`) appended, then truncated back each pass. After the warm-up, capacity is already there, so this is an append without reallocation; the build includes the growth.
     - **Bitmaps:** the same rows' bits set in bitmaps grown to 2n bits beforehand. Repeated passes set the same bits again.
-    - **Sorted:** 1,000 seeded ts values in 0..n, each a `Vec::insert` into both arrays (a shift of about half of 8 B × n). Each pass works on a fresh clone of the index, which adds one 8n-byte copy per 1,000 inserts.
+    - **Sorted:** 1,000 seeded ts values in 0..n, each a `Vec::insert` into both arrays (a shift of about half of 8 B × n). Each pass works on a fresh clone of the index, which has exact capacity.
+      - So the first insert also reallocates both arrays, and the clone is freed at the end of the pass.
+      - Per 1,000 inserts that adds one 8n-byte copy, up to one more on growth, and one free. Random keys make this the worst case.
   - `memory` lines (untimed): allocated bytes from capacities. Posting lists built by `push` carry Vec's growth slack.
-- **Not measured:** the contiguous layout. Clustered by the attribute, a range is a block of positions found by two binary searches, and V-20/V-21 price its scan. Appending to a sorted index whose keys arrive in order (timestamps of new rows) is a push, priced like a posting-list append.
+- **Not measured:** the contiguous layout. Clustered by the attribute, a range is a block of positions found by two binary searches, and V-20/V-21 price its scan. Appending to a sorted index whose keys arrive in order (timestamps of new rows) is a push, like a posting-list append (NOT VERIFIED: not measured).
+- **Untested:** the posting-append and bit-set insert loops are inline in the binary; only `Sorted::insert` has a test.
+- **Find cells are L2-resident.** The column or index they read (ts 0.4 MB, sorted 0.8 MB at 100K; 4 / 8 MB at 1M) fits the 16 MiB L2; only prefilter cells read the base from DRAM.

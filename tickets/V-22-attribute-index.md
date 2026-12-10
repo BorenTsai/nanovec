@@ -41,24 +41,48 @@ Pre-filtering first has to find the matching rows. V-20 prices a full column sca
     - **Mutation check** (`test_mutation.txt`): dropping the sort in `select`, inserting before equal keys, and losing a bit in `select_bits` each fail a test.
   - **Asm** (`asm_check.txt`): `scripts/v20-asm.sh` on this tree. V-20's eight predicate instances are identical to the committed ones, modulo addresses and symbol hashes.
     - `access::dependent` moved from 93 to 90 instructions. HEAD's `filter.rs` rebuilt here gives 93, so this is the lib's codegen partitioning, not `access.rs`. It still has `blr=2` and no inlined kernel op.
-  - **Smokes** (untimed, another worktree building, load 10–18):
+    - The script reads the `filter` binary only. **`attrindex`'s own `select_*` instances were not disassembled (NOT VERIFIED).**
+      - What supports them is the per-row prices in the saved 10K smoke (`smoke_n10000.txt`, p_share 1.00), which agree with V-20's smoke (V-20 Work log).
+      - Per evaluated row: ts branchless 1.69 (1% and 0.1%) against V-20's ~1.7; ts branchy 1.39 (1%) and 1.18 (0.1%) against 1.2–1.4; category branchy / branchless 2.45 / 1.46 against 2.5 / 1.5.
+  - **Smokes** (untimed, another worktree building; the 100K stamp `smoke_n100000_stamp.txt` shows 1-min load 10.87 at the start and 10.09 at the end):
     - 10K (`smoke_n10000.txt`): 55 s wall, peak RSS 10 MB.
     - 100K (`smoke_n100000*.txt`, `…_perquery.txt`): 92 s wall, peak RSS 79 MB. Markers were 922–961 ns at the start and 1,939–2,146 ns at the end (reference 830), and the cells' lowest p_share was 0.08–0.14 at 0.1% and 0.01–0.58 at 0.01%.
+      - **Other contaminated cells** (p_share min–max over 5 reps, from `smoke_n100000_table.txt`):
+        - 1%: sorted find 0.29–0.78 and `sorted_run` 0.56–0.97.
+        - 10%: sorted prefilter 0.75–1.00 and `sorted_run` 0.88–1.00.
+        - Every build and insert cell: 0.34–0.91, at ~1.5 GHz (medians 1.45–1.58).
+        - Their cycles mix E- and P-core cycles, so they are not P-core prices.
+      - **Tables:** `python3 -I scripts/table.py --no-marker-gate results/V-22/smoke_n100000.txt > results/V-22/smoke_n100000_table.txt`, then `python3 -I scripts/v22-perquery.py results/V-22/smoke_n100000_table.txt > results/V-22/smoke_n100000_perquery.txt`. `--no-marker-gate` is there because the end marker fails the gate.
   - **What the 100K smoke suggests (cycles per query, NOT REPRESENTATIVE):**
-    - **Finding, column scan:** ~140–210K at every selectivity.
+    - **Finding, column scan:**
+      - Branchless: 146–207K at every selectivity.
+      - Branchy: 1,094K at 50%, 327K at 10%, 248K at 6.25% and 137–156K at ≤ 1%.
+      - In find cells the columns and indexes are L2-resident (ts 0.4 MB, sorted index 0.8 MB at 100K; 4 / 8 MB at 1M, against the 16 MiB L2). Only the prefilter cells read the base from DRAM.
     - **Finding, sorted index:** 1,457K at 50% (the sort), 259K at 10%, 28K at 1%, 2.9K at 0.1% and 0.5K at 0.01%. Bitmap 38K vs column 146K at 6.25%; posting 0.
     - **Pre-filter end to end, best column vs sorted:**
-      - 50%: 6.4M vs 7.1M; 10%: 2.9M vs 2.7M.
+      - 50%: 6.4M vs 7.1M; 10%: 2.90M (2.82–2.92M) vs 2.73M.
       - 1%: 364K vs 203K (1.8×); 0.1%: 211K vs 64K (3.3×); 0.01%: 169K vs 4.3K (39×).
-      - So the index starts to pay between 10% and 1% here.
-    - **`sorted_run`** (no sort, random id order) costs 15.3M at 50% against the sorted select's 7.1M, and is level with it at ≤ 1%.
+    - **`sorted_run`** (no sort, random id order):
+      - 50%: 15.3M, against the sorted select's 7.1M.
+      - 10%: 2.40M (2.25–2.62M), below both the best column (2.90M) and the sorted select (2.73M). So in this smoke the index already pays at 10%, and the sort does not.
+        - Its p_share was 0.88–1.00, and the sorted select's 0.75–1.00.
+      - ≤ 1%: level with the sorted select. At 0.01% both cost 4.3K per query, so the sort costs nothing measurable there.
+    - **For the Answer:** at ≥ 10%, setting a run's bits and then `select_bits` (n/64 words + m) is an alternative to the sort. Not built.
     - **Build** (cycles per row): posting 3.3, bitmaps 2.9, sorted 75.5.
-    - **Insert:** posting append 3.7, bit set 3.4, sorted insert 46K at 100K (a tail shift).
+    - **Insert:** posting append 3.7, bit set 3.4, sorted insert 46K at 100K (a tail shift, the worst case: random keys).
+      - The posting-append and bit-set loops are written inline in the binary and are **not tested**. Only `Sorted::insert` has a test.
     - **Memory** (bytes per row): posting 5.24 (Vec growth slack: 4.0 in use), bitmaps 2.0, sorted 8.0.
   - **Against the predictions (provisional):**
-    - Posting list ~1–2 cycles per match: the category list costs 0, but the ts index's selection vector costs ~26–50 per match because of the sort by id.
+    - **Posting list ~1–2 cycles per match:** the category list costs 0.
+      - The ts index's `find` costs 26–29 per match at 50–0.1% (copy and sort by id, plus two binary searches).
+      - At 0.01% it costs ~50 per match: ~0.5K per query for 10 matches. That is likely the two binary searches, not the sort (**NOT VERIFIED**), since the sorted and `sorted_run` pre-filters cost the same there.
     - Bitmap ~n/64 + 1 per match: ~6 per match at 6.25%.
-  - **To watch in the gated runs:** at 100K and 0.01%, branchless `find` alone (206.6K) costs more than `find` plus the scan (180.1K), from the same instance; both cells are contaminated (p_share ≤ 0.47). The saved 10K re-run does not show this at 0.1% (1.69 vs 1.77 cycles per evaluated row, p_share 1.00). An earlier 10K run did, but it was overwritten and is not evidence. Cause **NOT VERIFIED**.
+  - **To watch in the gated runs:**
+    - **0.01%, branchless column.** At 100K, `find` alone (206.6K) costs more than `find` plus the scan (180.1K), from the same instance.
+      - p_share was 0.06–0.26 for find and 0.47–0.71 for prefilter, so the two cells split differently between E- and P-cores. That is the likely cause (**NOT VERIFIED**).
+      - The saved 10K re-run does not show it at 0.1% (1.69 vs 1.77 cycles per evaluated row, p_share 1.00). An earlier 10K run did, but it was overwritten and is not evidence.
+    - **6.25%, posting.** At 100K, `prefilter via=posting` is the slowest at 2,476K per query, above column branchy at 2,155K. p_share was ≥ 0.975 in both, so cause **NOT VERIFIED**.
+      - At 10K posting is the cheapest: 52.8 cycles per row, against bitmap 57.8 and column 78–93.
   - **Gated commands** (not started). The 1M wall time is ~3–4 min per process (arithmetic: the 0.01% column cells read the column 10,000 times per pass). The 1M peak RSS estimate is ~0.6 GB (base 512 MB + indexes and buffers; NOT VERIFIED).
     ```
     scripts/gated.sh results/V-22 n100000- /usr/bin/time -l target/release/attrindex sift 100000
@@ -73,7 +97,7 @@ Pre-filtering first has to find the matching rows. V-20 prices a full column sca
     4. Bitmaps and posting lists are measured only at 6.25%, with no multi-value predicates.
     5. Accept the V-20 refactors (`window_range`, `cluster_by` via `Sorted::build`)?
 - **Architect decisions (2026-12-09).** The binary at 141e468 is the one timed; no source changes after it.
-  1. **`sorted_run` stays.** It is the control for whether the sort by id (26–50 cycles per match in the smoke) earns anything. V-20 measured scattered rows in ascending id order at ~320 cycles per row at 1M, against V-14's shuffled 323, so at low selectivity the sort may buy nothing. The Answer must say which.
+  1. **`sorted_run` stays.** It is the control for whether the sort by id earns anything. In the smoke, `find` cost 26–29 cycles per match at 50–0.1%. At 0.01%, ~50 per match is likely the binary searches (NOT VERIFIED; corrected after review). V-20 measured scattered rows in ascending id order at ~320 cycles per row at 1M, against V-14's shuffled 323, so at low selectivity the sort may buy nothing. The Answer must say which.
   2. **Cache regimes.** V-22's pre-filter cells use V-20's passes: every row matches once per pass, so the scanned rows are cold. V-21's pre cells repeat one filter for all queries, so at ≤ 1% their rows stay in cache (100K) and their prices are warm. The Answer compares against V-21 at 1M where possible, and prices pre-filter scans with V-20's cold per-row prices, not V-21's warm 100K cells.
   3. **The sorted insert is the worst case.** It is priced at random keys, each insert shifting the tail of both arrays. Timestamps usually arrive in order, which makes an insert an append; that case is **NOT VERIFIED** (not measured).
   4. **Bitmaps and posting lists at 6.25% only: accepted.** The 16-value category has one selectivity by construction.
