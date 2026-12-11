@@ -58,13 +58,16 @@ Three results are measured but unexplained. Can V-18's counter package (Instrume
     scripts/bench.sh results/V-26 rec-attrindex-n100000-r2 1 scripts/v26-record.sh results/V-26 attrindex-n100000-r2 target/release/attrindex sift 100000
     scripts/bench.sh results/V-26 rec-attrindex-n1000000-r1 1 scripts/v26-record.sh results/V-26 attrindex-n1000000-r1 target/release/attrindex sift 1000000
     scripts/bench.sh results/V-26 rec-attrindex-n1000000-r2 1 scripts/v26-record.sh results/V-26 attrindex-n1000000-r2 target/release/attrindex sift 1000000
-    # optional, mechanism 1 is not testable (descriptive only):
-    scripts/bench.sh results/V-26 rec-flat-n1000000-r1 1 scripts/v26-record.sh results/V-26 flat-n1000000-r1 target/release/throughput sift 1000000 1000 flat 1,4
     ```
-    - **Estimate, NOT VERIFIED** (V-10/V-22 exclusive wall times plus ~1 min of export and parsing per run, as in the trials): HNSW ~11 min each (555 s build), attrindex ~2 min at 100K and ~4 min at 1M, flat ~3 min. About 35 min plus `bench.sh` load waits; ~38 min with flat. Disk: ~100 MB of ignored samples per HNSW run.
+    - **Estimate, NOT VERIFIED** (V-10/V-22 exclusive wall times plus ~1 min of export and parsing per run, as in the trials): HNSW ~11 min each (555 s build), attrindex ~2 min at 100K and ~4 min at 1M. About 35 min plus `bench.sh` load waits. Disk: ~100 MB of ignored samples per HNSW run.
     - Analysis gates: markers within 10% of 830 ns; T = 4 instructions per query within ~2% of T = 1; coverage near 1.
   - **For the architect:**
     1. Mechanism 1: keep the optional flat recording (descriptive), or drop it. Testing sharing needs a no-counter control (threads scanning from staggered start rows, or one copy of the base per thread) in a follow-up ticket.
     2. Samples stay out of git (101 MB per 1M HNSW run); only summaries are committed.
     3. Accept the regenerated V-18 `_cells.txt` (label column only).
     4. Mechanism 3 is recorded at 100K and 1M (the V-22 gap is 11–12% at 100K, 5–7% at 1M).
+- **Architect decisions (2026-12-11):**
+  1. **Mechanism 1 is not testable with the available events; the flat recording is dropped** (removed from the command list above). A no-counter control, with threads scanning from staggered start rows, is a possible future ticket; not filed.
+  2. **Samples stay out of git;** only summaries are committed.
+  3. **V-18's regenerated `_cells.txt` are accepted** (same numbers, full labels).
+  - Next: the six recordings above run in the queue after V-28, once its build gate opens for `cargo build --release` on this branch.
