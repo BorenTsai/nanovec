@@ -87,7 +87,7 @@
   - **`control rebuild`** runs after insert5 and after delete50. It rebuilds IVF and IVF-PQ (centroids retrained) and HNSW on the live set, with HNSW inserted in a seeded shuffle (seed 19), since an insert-order rebuild equals the incremental graph by construction. Result ids are mapped back to rung ids.
     - One `control rebuild build_s` line gives each index's rebuild wall seconds, plus `cycles_*` and `p_share_*` like the insert lines (one-shot, `bench::once`). That is the price a periodic rebuild pays to remove the per-query tax, with no assumed clock.
   - **`retrain` lines (V-27, `holdout` only)** follow the insert5 rebuild: IVF-PQ over all n rows with none, one or both parts retrained, untimed (recall and counts only).
-    - `retrained=none`: the fresh centroids and codebooks, every row re-encoded (`Ivf::with_centroids` + `IvfPq::encode`). It equals the fresh index (tested), so its recall must match the fresh insert5 cell.
+    - `retrained=none`: the fresh index itself (built on A, B rows in its list tails), printed in the same format. The controls' path (`Ivf::with_centroids` + `IvfPq::encode`) with nothing retrained equals it (tested).
     - `codebooks`: the fresh centroids; PQ retrained on all rows' residuals to them (`IvfPq::train`, `build`'s sample size and seeds).
     - `centroids`: centroids retrained as `Ivf::build` does on all rows (so they equal the rebuild's), rows re-assigned and re-encoded with the fresh codebooks.
     - `both`: `IvfPq::build` on all rows, the same index as the insert5 rebuild control (all rows are live there).
