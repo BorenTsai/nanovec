@@ -138,3 +138,4 @@
 - 2026-12-10 M3 checkpoint: PLAN §13 records M3 status, verdicts on §12.3 (filters prediction missed; throughput held in part) and open items. Blog v17: new chapter 7 (filtering), findings 10-11, map rows, appendix B.6.
 - 2026-12-10 User chose M4 (SSD and remote tiers) plus all three M3 loose ends. Filed V-24 (SSD tier), V-25 (remote tier), V-26 (counters follow-up), V-27 (IVF-PQ drift retrain), V-28 (tenants at 1M), each with predictions.
 - 2026-12-11 01:1x Queue 13 started: V-28 tenants at 1M, 5 processes via bench.sh (7469126). V-27 done pending review (centroid-only retrain recovers 88% of IVF-PQ's held-out recall loss; codebooks 60%). V-24, V-26 finishing text; builds wait for the next gate.
+- 2026-12-11 V-28's 5 timed processes done (queue 13, 01:11-03:36). Gate (queue 14) idle 03:37-11:45 during a usage-limit stop; build window now: V-24 review fixes, V-25 first build, V-26 binaries, V-27 test. V-26 recordings follow.
