@@ -3,3 +3,4 @@
 *.tmp
 /.bench.lock
 /refcheck/target
+/results/V-26/**/*_samples.xml.gz

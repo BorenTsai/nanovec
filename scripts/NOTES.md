@@ -26,6 +26,20 @@
   - `L2_TLB_MISS_DATA` equals `MMU_TABLE_WALK_DATA` (one walk per L2 TLB miss).
   - The CPU's event database (`/usr/share/kpep/a15.plist`) has no L2-cache-miss or DRAM event.
 
+## v26-record.sh, v26-pmc10.instrpkg; v18-cells.py for any binary (V-26)
+- **Package.** V-18's, with ten events: cycles, instructions, retired L1D load misses, retired branch mispredicts, retired stores that caused a memory-order violation, all L1D load misses, load-unit uops, map stalls from dispatch back-pressure, dispatch bubbles and data page-table walks.
+  - **Counter limits** (`a15.plist`): 2 fixed and 8 configurable counters. Events with `counters_mask` 224 (most `_NONSPEC` events, `INST_BRANCH*`, `INST_SIMD_LD`) fit only counters 5–7, so a package holds at most three; mask 128 (`INST_ALL`, `RETIRE_UOP`) only counter 7.
+  - **No user call stacks:** nothing reads them, and the package builds and records without them.
+  - **1 ms samples, as in V-18.** At 10 ms most T = 4 intervals changed core and were dropped (`results/V-26/pretrial/rate10ms-*`).
+- **`v26-record.sh <dir> <tag> <binary> <args…>`** records any binary and writes V-18's five outputs; `_power.txt` also holds the load average at start and end.
+- **`v18-cells.py`, generalized.** V-18's numbers reproduce exactly; only the label column changed, from three tokens to the whole label.
+  - A cell is any line with `passes=` and `cycles_per_row=` or `cycles_per_query=`. Every line after the start marker starts the next window, so a `build` or `memory` line is not inside a cell.
+  - Per row, a pass is `n` rows (`inserts_per_clone` for the sorted insert); per query, it is `nq` from the header line.
+  - Samples pair per thread: a thread's consecutive samples on one core. With several threads on one core, two threads' intervals can overlap and count that core twice (not measured).
+  - **`threads=` lines (`throughput`) count worker threads only.** The main thread (the first sample's tid) runs the recall and stats passes inside the window and waits in `join` during reps.
+- **Samples are not committed** (`.gitignore`): a 1M HNSW run samples its whole build too (747K samples, 101 MB gzipped in `results/V-26/trial-hnsw-n1000000`). `xctrace --window` was tried once and dropped: its sample times did not match the stamped stdout (scratch test, trace not kept). The committed TOC carries the device name and UUID only until the repo's scrub filter rewrites them on commit.
+- **Contamination gate for threaded cells.** Per-core counters also count whatever else ran on the core between two samples. A cell's instructions per query do not depend on T, so a T = 4 value off its T = 1 value marks the T = 4 counts as contaminated (2.2× in the loaded 1M HNSW trial; −0.8% in the flat trial).
+
 ## v21-cheapest.py (V-21)
 - Reads a `table.py` output of `filtered` runs. For each (filter, selectivity), recall target 0.90/0.95/0.99 and strategy (`pre layout=…`, `in|post index=ivf|hnsw`), it prints the cheapest cell reaching the target in cycles per query (median `cycles_per_touched` × `touched_per_query`), ranked cheapest first, with its setting, recall, attempts, gave-up share and speedup over the same-process flat control.
 

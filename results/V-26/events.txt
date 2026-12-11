@@ -1,0 +1,69 @@
+# V-26: the M2's PMU event database (2026-12-10, macOS 15.7.9). Command: python3 -I - <<'EOF' … EOF, with:
+#   import plistlib
+#   c = plistlib.load(open('/usr/share/kpep/a15.plist', 'rb'))['system']['cpu']
+#   print('marketing_name=%s fixed_counters=%s config_counters=%s power_counters=%s' % (c['marketing_name'], c['fixed_counters'], c['config_counters'], c['power_counters']))
+#   for k in sorted(c['events']):
+#       e = c['events'][k]
+#       print(k, '|', e.get('counters_mask', '-'), '|', e.get('description', ''))
+# config_counters 1020 = bits 2-9 (8 configurable counters). counters_mask: 1 / 2 = fixed counter 0 / 1; 224 = counters 5-7; 128 = counter 7; '-' = none given.
+marketing_name=Apple A15 fixed_counters=3 config_counters=1020 power_counters=224
+ATOMIC_OR_EXCLUSIVE_FAIL | - | Atomic or exclusive instruction failed (due to contention)
+ATOMIC_OR_EXCLUSIVE_SUCC | - | Atomic or exclusive instruction successfully completed
+BRANCH_CALL_INDIR_MISPRED_NONSPEC | 224 | Retired indirect call instructions mispredicted
+BRANCH_COND_MISPRED_NONSPEC | 224 | Retired conditional branch instructions that mispredicted
+BRANCH_INDIR_MISPRED_NONSPEC | 224 | Retired indirect branch instructions including calls and returns that mispredicted
+BRANCH_MISPRED_NONSPEC | 224 | Retired branch instructions including calls and returns that mispredicted
+BRANCH_RET_INDIR_MISPRED_NONSPEC | 224 | Retired return instructions that mispredicted
+CORE_ACTIVE_CYCLE | - | Cycles while the core was active
+FETCH_RESTART | - | Fetch Unit internal restarts for any reason. Does not include branch mispredicts
+FIXED_CYCLES | 1 | 
+FIXED_INSTRUCTIONS | 2 | 
+FLUSH_RESTART_OTHER_NONSPEC | - | Pipeline flush and restarts that were not due to branch mispredictions or memory order violations
+INST_ALL | 128 | All retired instructions
+INST_BARRIER | 224 | Retired data barrier instructions
+INST_BRANCH | 224 | Retired branch instructions including calls and returns
+INST_BRANCH_CALL | 224 | Retired subroutine call instructions
+INST_BRANCH_COND | 224 | Retired conditional branch instructions (counts only B.cond)
+INST_BRANCH_INDIR | 224 | Retired indirect branch instructions including indirect calls
+INST_BRANCH_RET | 224 | Retired subroutine return instructions
+INST_BRANCH_TAKEN | 224 | Retired taken branch instructions
+INST_INT_ALU | 128 | Retired non-branch and non-load/store Integer Unit instructions
+INST_INT_LD | 224 | Retired load Integer Unit instructions
+INST_INT_ST | 128 | Retired store Integer Unit instructions
+INST_LDST | 128 | Retired load and store instructions
+INST_SIMD_ALU | 128 | Retired non-load/store Advanced SIMD and FP Unit instructions
+INST_SIMD_LD | 224 | Retired load Advanced SIMD and FP Unit instructions
+INST_SIMD_ST | 224 | Retired store Advanced SIMD and FP Unit instructions
+INTERRUPT_PENDING | - | Cycles while an interrupt was pending because it was masked
+L1D_CACHE_MISS_LD | - | Loads that missed the L1 Data Cache
+L1D_CACHE_MISS_LD_NONSPEC | 224 | Retired loads that missed in the L1 Data Cache
+L1D_CACHE_MISS_ST | - | Stores that missed the L1 Data Cache
+L1D_CACHE_MISS_ST_NONSPEC | 224 | Retired stores that missed in the L1 Data Cache
+L1D_CACHE_WRITEBACK | - | Dirty cache lines written back from the L1D Cache toward the Shared L2 Cache
+L1D_TLB_ACCESS | - | Load and store accesses to the L1 Data TLB
+L1D_TLB_FILL | - | Translations filled into the L1 Data TLB
+L1D_TLB_MISS | - | Load and store accesses that missed the L1 Data TLB
+L1D_TLB_MISS_NONSPEC | 224 | Retired loads and stores that missed in the L1 Data TLB
+L1I_CACHE_MISS_DEMAND | - | Demand fetch misses that require a new cache line fill of the L1 Instruction Cache
+L1I_TLB_FILL | - | Translations filled into the L1 Instruction TLB
+L1I_TLB_MISS_DEMAND | - | Demand instruction fetches that missed in the L1 Instruction TLB
+L2_TLB_MISS_DATA | - | Loads and stores that missed in the L2 TLB
+L2_TLB_MISS_INSTRUCTION | - | Instruction fetches that missed in the L2 TLB
+LDST_X64_UOP | - | Load and store uops that crossed a 64B boundary
+LDST_XPG_UOP | - | Load and store uops that crossed a 16KiB page boundary
+LD_NT_UOP | - | Load uops that executed with non-temporal hint
+LD_UNIT_UOP | - | Uops that flowed through the Load Unit
+MAP_DISPATCH_BUBBLE | - | Bubble detected in dispatch stage
+MAP_INT_UOP | - | Mapped Integer Unit uops
+MAP_LDST_UOP | - | Mapped Load and Store Unit uops, including GPR to vector register converts
+MAP_REWIND | - | Cycles while the Map Unit was blocked while rewinding due to flush and restart
+MAP_SIMD_UOP | - | Mapped Advanced SIMD and FP Unit uops
+MAP_STALL | - | Cycles while the Map Unit was stalled for any reason
+MAP_STALL_DISPATCH | - | Cycles while the Map Unit was stalled because of Dispatch back pressure
+MMU_TABLE_WALK_DATA | - | Table walk memory requests on behalf of data accesses
+MMU_TABLE_WALK_INSTRUCTION | - | Table walk memory requests on behalf of instruction fetches
+MMU_VIRTUAL_MEMORY_FAULT_NONSPEC | - | Memory accesses that reached retirement that triggered any of the MMU virtual memory faults
+RETIRE_UOP | 128 | All retired uops
+ST_MEMORY_ORDER_VIOLATION_NONSPEC | 224 | Retired stores that triggered memory order violations
+ST_NT_UOP | - | Store uops that executed with non-temporal hint
+ST_UNIT_UOP | - | Uops that flowed through the Store Unit

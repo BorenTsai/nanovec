@@ -1,0 +1,10 @@
+1796951649.134158 Starting recording with the Blank template and nanovec PMC10 Instrument. Launching process: throughput. 
+1796951649.734270 Ctrl-C to stop the recording
+1796951649.768988 qos_user_interactive_rc=0 set=sift n=100000 nq=1000 d=128
+1796951650.748452 marker start ns_per_dist=852.382,852.033,852.508,852.206,851.495
+1796951658.633590 flat vectorized neon batch=1024 threads=1 recall10=1.000000 passes=1 qps=837.750,867.037,885.191,912.079,914.063 gb_per_s=42.893,44.392,45.322,46.698,46.800 ghz_per_thread=3.195,3.201,3.283,3.310,3.313 p_share=0.993,0.999,0.999,1.000,1.000 cycles_per_query=3813240.274,3692407.760,3708584.441,3629304.662,3624835.042
+1796951661.796798 flat vectorized neon batch=1024 threads=4 recall10=1.000000 passes=1 qps=1919.820,1965.660,1877.248,1948.692,1946.705 gb_per_s=98.295,100.642,96.115,99.773,99.671 ghz_per_thread=3.011,3.018,2.988,3.026,3.035 p_share=0.834,0.835,0.834,0.839,0.842 cycles_per_query=6273609.522,6140739.456,6367147.278,6211651.055,6236631.551
+1796951672.776934 marker end ns_per_dist=851.799,852.714,845.010,831.856,831.684
+1796951672.784367 Target app exited, ending recording...
+1796951674.418512 Recording completed. Saving output file...
+1796951674.672682 Output file saved as: run.trace
