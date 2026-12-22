@@ -140,3 +140,4 @@
 - 2026-12-11 01:1x Queue 13 started: V-28 tenants at 1M, 5 processes via bench.sh (7469126). V-27 done pending review (centroid-only retrain recovers 88% of IVF-PQ's held-out recall loss; codebooks 60%). V-24, V-26 finishing text; builds wait for the next gate.
 - 2026-12-11 V-28's 5 timed processes done (queue 13, 01:11-03:36). Gate (queue 14) idle 03:37-11:45 during a usage-limit stop; build window now: V-24 review fixes, V-25 first build, V-26 binaries, V-27 test. V-26 recordings follow.
 - 2026-12-22 Resumed after a weekly usage limit (Dec 11-16) and an idle week. Queue 14 killed at its gate (the /tmp cleaner had deleted its script). Queue scripts now live in nanovec/queues/ (git-excluded) so the cleaner cannot remove them.
+- 2026-12-22 V-27 done and merged: re-clustering recovers 88% of IVF-PQ's held-out recall loss, codebooks alone 60% (one split, one seed). main: 51 tests; PQ 10K labels identical to V-08 (results/merge-2026-12-22/equivalence.txt).
