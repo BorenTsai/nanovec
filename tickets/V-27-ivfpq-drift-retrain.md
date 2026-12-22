@@ -31,7 +31,7 @@ In V-19, queries near data from unseen regions lost 0.087 recall on IVF-PQ (0.88
 
 ## Review
 - 2026-12-11 review: **FAIL on wording only**; the code was verified correct, including the unchanged default build path. Five text fixes, all applied (Work log, 2026-12-11).
-- Optional, accepted for the next build gate (not done): strengthen the test so the codebooks variant's per-list ids equal the fresh index's, and the centroids variant's equal `IvfPq::build(all)`'s.
+- Optional, accepted, done 2026-12-22 at a build window: the test now also checks that the codebooks variant's per-list ids equal the fresh index's, that the centroids variant's equal `IvfPq::build(all)`'s, and that the two differ. `results/V-27/tests.txt` resaved: no warnings, clippy clean, 51 pass.
 
 ## Answer
 Evidence: the four `retrain` lines of `results/V-27/fresh_100000_q1000_holdout.txt` (untimed; recall and counts are deterministic for the seeded build). SIFT 100K, held-out drift as V-19 (113 B queries, 887 rest; B rows are the 14,086 streamed rows), IVF-PQ at nprobe 256 and re-rank 40.

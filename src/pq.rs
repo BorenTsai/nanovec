@@ -363,8 +363,8 @@ mod tests {
 
     #[test]
     fn re_encoding_with_nothing_retrained_equals_the_fresh_index() {
-        // V-27's controls: all rows encoded with the fresh centroids and codebooks give its lists, codes, terms and
-        // results; with one part retrained, exhaustive settings still equal brute force.
+        // V-27's controls: nothing retrained gives the fresh lists, codes, terms and results; codebooks only keep the fresh
+        // lists, centroids only give a full build's; exhaustive settings equal brute force.
         let (base, n0) = holdout(&synthetic(400, 16, 6), 10, 2, 23, l2sq_neon);
         assert!(0 < n0 && n0 < 400, "n0={n0}");
         let mut fresh = IvfPq::build(&Vecs { dim: 16, data: base.data[..n0 * 16].to_vec() }, 5, 4, 200, 4, 2, l2sq_scalar);
@@ -385,6 +385,11 @@ mod tests {
         let books = IvfPq::train(&old(), 4, 400, 4, 2, l2sq_scalar);
         let codebooks = IvfPq::encode(old(), books, l2sq_scalar);
         let centroids = IvfPq::encode(Ivf::build(&base, 5, 320, 4, 2, l2sq_scalar), fresh.pq.clone(), l2sq_scalar);
+        let all = IvfPq::build(&base, 5, 4, 400, 4, 2, l2sq_scalar);
+        let ids = |x: &IvfPq, l| rows(x, l).into_iter().map(|r| r.0).collect::<Vec<_>>();
+        assert!((0..5).all(|l| ids(&codebooks, l) == ids(&fresh, l)), "codebooks only: lists differ from the fresh index's");
+        assert!((0..5).all(|l| ids(&centroids, l) == ids(&all, l)), "centroids only: lists differ from a full build's");
+        assert!((0..5).any(|l| ids(&all, l) != ids(&fresh, l)), "retrained centroids must move some rows");
         for qs in 0..5 {
             let q = synthetic(1, 16, 7 + qs).data;
             for (nprobe, rerank) in [(1, 0), (3, 0), (5, 0), (3, 20), (5, 400)] {
