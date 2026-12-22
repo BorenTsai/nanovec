@@ -1,0 +1,4 @@
+# Merge of V-27 onto main (architect, 2026-12-22). Untimed, labels compared (timing excluded; --no-marker-gate: the Mac was on battery, so the clock marker discards the run, which does not affect labels).
+build/clippy --all-targets: clean; cargo test --release: 51 pass
+- pq sift 10000 1000 vs results/V-08/table_10000.txt: 0 of 62 V-08 labels missing
+- fresh holdout 100K vs V-19 _r2: see results/V-27/equivalence_v19_r2.txt (64/64 labels, bytes field +4 B per stored row from V-17)
