@@ -1,0 +1,50 @@
+$ bash -c 's() { grep -E "^(fresh|control rebuild) (index|bytes|lists)" "$1" | sed -E "s/ passes=.*recall10=([0-9.]+).*/ recall10=\1/"; }; diff <(s results/V-19/fresh_100000_q1000_holdout_r2.txt) <(s results/V-27/fresh_100000_q1000_holdout.txt) && echo "IDENTICAL: $(s results/V-27/fresh_100000_q1000_holdout.txt | wc -l | tr -d " ") label lines (labels incl. per-group fields, recall10, bytes, lists), V-19 r2 (dd83202) vs V-27 (0778142)"'
+1c1
+< fresh bytes order=holdout phase=build live=85914 per=query flat=44332152 ivf=44495952 ivfpq=2013680 hnsw=15438768 hnsw_bytes_used=11911616
+---
+> fresh bytes order=holdout phase=build live=85914 per=query flat=44332152 ivf=44495952 ivfpq=2357336 hnsw=15438768 hnsw_bytes_used=11911616
+7c7
+< fresh bytes order=holdout phase=insert1 live=88731 per=query flat=45785724 ivf=45949524 ivfpq=2070020 hnsw=15438768 hnsw_bytes_used=12302744
+---
+> fresh bytes order=holdout phase=insert1 live=88731 per=query flat=45785724 ivf=45949524 ivfpq=2424944 hnsw=15438768 hnsw_bytes_used=12302744
+13c13
+< fresh bytes order=holdout phase=insert2 live=91548 per=query flat=47239296 ivf=47403096 ivfpq=2126360 hnsw=15438768 hnsw_bytes_used=12693382
+---
+> fresh bytes order=holdout phase=insert2 live=91548 per=query flat=47239296 ivf=47403096 ivfpq=2492552 hnsw=15438768 hnsw_bytes_used=12693382
+19c19
+< fresh bytes order=holdout phase=insert3 live=94365 per=query flat=48692868 ivf=48856668 ivfpq=2182700 hnsw=15438768 hnsw_bytes_used=13084020
+---
+> fresh bytes order=holdout phase=insert3 live=94365 per=query flat=48692868 ivf=48856668 ivfpq=2560160 hnsw=15438768 hnsw_bytes_used=13084020
+25c25
+< fresh bytes order=holdout phase=insert4 live=97182 per=query flat=50146440 ivf=50310240 ivfpq=2239040 hnsw=15438768 hnsw_bytes_used=13474238
+---
+> fresh bytes order=holdout phase=insert4 live=97182 per=query flat=50146440 ivf=50310240 ivfpq=2627768 hnsw=15438768 hnsw_bytes_used=13474238
+31c31
+< fresh bytes order=holdout phase=insert5 live=100000 per=query flat=51600528 ivf=51764328 ivfpq=2295400 hnsw=15438768 hnsw_bytes_used=13865360
+---
+> fresh bytes order=holdout phase=insert5 live=100000 per=query flat=51600528 ivf=51764328 ivfpq=2695400 hnsw=15438768 hnsw_bytes_used=13865360
+37c37
+< control rebuild bytes order=holdout phase=insert5 live=100000 per=query flat=- ivf=51764328 ivfpq=2295400 hnsw=15438768 hnsw_bytes_used=13865360
+---
+> control rebuild bytes order=holdout phase=insert5 live=100000 per=query flat=- ivf=51764328 ivfpq=2695400 hnsw=15438768 hnsw_bytes_used=13865360
+42c42
+< fresh bytes order=holdout phase=delete10 live=91409 per=query flat=51600528 ivf=51764328 ivfpq=2295400 hnsw=15438768 hnsw_bytes_used=13865360
+---
+> fresh bytes order=holdout phase=delete10 live=91409 per=query flat=51600528 ivf=51764328 ivfpq=2695400 hnsw=15438768 hnsw_bytes_used=13865360
+48c48
+< fresh bytes order=holdout phase=delete30 live=74226 per=query flat=51600528 ivf=51764328 ivfpq=2295400 hnsw=15438768 hnsw_bytes_used=13865360
+---
+> fresh bytes order=holdout phase=delete30 live=74226 per=query flat=51600528 ivf=51764328 ivfpq=2695400 hnsw=15438768 hnsw_bytes_used=13865360
+54c54
+< fresh bytes order=holdout phase=delete50 live=57043 per=query flat=51600528 ivf=51764328 ivfpq=2295400 hnsw=15438768 hnsw_bytes_used=13865360
+---
+> fresh bytes order=holdout phase=delete50 live=57043 per=query flat=51600528 ivf=51764328 ivfpq=2695400 hnsw=15438768 hnsw_bytes_used=13865360
+60c60
+< control rebuild bytes order=holdout phase=delete50 live=57043 per=query flat=- ivf=29598516 ivfpq=1436260 hnsw=8802036 hnsw_bytes_used=7904232
+---
+> control rebuild bytes order=holdout phase=delete50 live=57043 per=query flat=- ivf=29598516 ivfpq=1664432 hnsw=8802036 hnsw_bytes_used=7904232
+
+# The only differences are IvfPq::bytes() on the 10 bytes lines: V-27 counts 4 more bytes per row, V-17's per-row term (added to bytes() in 10d454a, which the V-19 branch build dd83202 predates; V-17 merged first).
+# Check: 2357336-2013680 = 343656 = 4 x 85914 (build); insert1-4 differ by 4 x 88731/91548/94365/97182; 2695400-2295400 = 400000 = 4 x 100000 (insert5..delete50, insert5 rebuild); 1664432-1436260 = 228172 = 4 x 57043 (delete50 rebuild).
+$ bash -c 's() { grep -E "^(fresh|control rebuild) (index|bytes|lists)" "$1" | sed -E "s/ passes=.*recall10=([0-9.]+).*/ recall10=\1/; s/ ivfpq=[0-9]+ / ivfpq=X /"; }; diff <(s results/V-19/fresh_100000_q1000_holdout_r2.txt) <(s results/V-27/fresh_100000_q1000_holdout.txt) && echo "IDENTICAL with bytes ivfpq= masked: $(s results/V-27/fresh_100000_q1000_holdout.txt | wc -l | tr -d " ") label lines"'
+IDENTICAL with bytes ivfpq= masked: 64 label lines

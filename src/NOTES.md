@@ -26,7 +26,7 @@
 
 ## pq.rs (V-08)
 - **PQ.** `Pq::train` runs `ivf::kmeans` once per subspace (m subspaces of d/m dims, min(256, rows) centroids, 8-bit codes). `table(q)` fills an m×256 ADC table of squared sub-distances, and `adc(table, code)` is m lookups summed.
-- **IVF-PQ.** `IvfPq::build` reuses `Ivf::build`, so V-07's centroids, lists, id map and `probes()` all carry over. It encodes each row's residual (v − its list centroid) and then **frees the reordered float copy** (`ivf.data`), so the index holds codes, ids, centroids and codebooks only. At nlist = 1 the centroid is set to zero, which makes it plain PQ over all n codes: that is the m = d control. PQ trains on min(64·256, n) residuals sampled from the list order.
+- **IVF-PQ.** `IvfPq::build` reuses `Ivf::build`, so V-07's centroids, lists, id map and `probes()` all carry over. It encodes each row's residual (v − its list centroid) and then **frees the reordered float copy** (`ivf.data`), so the index holds codes, ids, centroids and codebooks only. At nlist = 1 the centroid is set to zero, which makes it plain PQ over all n codes: that is the m = d control. PQ trains on min(64·256, n) residuals sampled from the list order. `build` is `Ivf::build`, then `IvfPq::train` and `IvfPq::encode`; V-27 calls the last two with centroids or codebooks kept from another index.
 - **Search.** For each probed list, compute the residual query q − c_l and that list's ADC table (m·256 entries per probe), then scan the list's codes into a heap of the best `rerank` (or k) by ADC, keyed (ADC, original id). With `rerank` > 0 the candidates are re-scored exactly from the **base by original id** (independent random reads; all R ids are known up front), and the top k by (distance, id) is returned.
 - **Cost denominator.** touched = codes scanned + nlist centroids + m·256·nprobe table entries; each part has its own label column. Re-rank reads are separate: compare the same config at rerank = R vs 0.
 - **Peak memory during build.** Base (kept for re-rank) + `Ivf::build`'s reordered copy + codes, until the copy is freed.
@@ -86,6 +86,12 @@
     - HNSW: `hops_per_query` and `dists_per_query`.
   - **`control rebuild`** runs after insert5 and after delete50. It rebuilds IVF and IVF-PQ (centroids retrained) and HNSW on the live set, with HNSW inserted in a seeded shuffle (seed 19), since an insert-order rebuild equals the incremental graph by construction. Result ids are mapped back to rung ids.
     - One `control rebuild build_s` line gives each index's rebuild wall seconds, plus `cycles_*` and `p_share_*` like the insert lines (one-shot, `bench::once`). That is the price a periodic rebuild pays to remove the per-query tax, with no assumed clock.
+  - **`retrain` lines (V-27, `holdout` only)** follow the insert5 rebuild: IVF-PQ over all n rows with none, one or both parts retrained, untimed (recall and counts only).
+    - `retrained=none`: the fresh index itself (built on A, B rows in its list tails), printed in the same format. The controls' path (`Ivf::with_centroids` + `IvfPq::encode`) with nothing retrained equals it (tested).
+    - `codebooks`: the fresh centroids; PQ retrained on all rows' residuals to them (`IvfPq::train`, `build`'s sample size and seeds).
+    - `centroids`: centroids retrained as `Ivf::build` does on all rows (so they equal the rebuild's), rows re-assigned and re-encoded with the fresh codebooks.
+    - `both`: `IvfPq::build` on all rows, the same index as the insert5 rebuild control (all rows are live there).
+    - Each line adds the mean residual norm ‖v − c‖ and mean PQ error ‖v − c − r̂‖ (r̂ the decoded code) for A rows (id < n0) and B rows, and the list skew.
 - **`src/bin/buffered.rs`**, run as `buffered sift <n> <nq>`, HNSW only (M 16, efC 200):
   - ef is picked as fresh picks it: `bench::pick` over `EF_SWEEP` on the build half (architect, phase 2). One rule for both binaries keeps the B = 10% reference equal to fresh's insert1 HNSW cell at every rung.
   - The buffered side's graph never changes, so its `mean_stats` (hops and distances) are measured once, before the B loop.

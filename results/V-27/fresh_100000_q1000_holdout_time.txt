@@ -1,0 +1,22 @@
+      586.77 real       567.49 user         3.39 sys
+           312623104  maximum resident set size
+                   0  average shared memory size
+                   0  average unshared data size
+                   0  average unshared stack size
+               85819  page reclaims
+                   2  page faults
+                   0  swaps
+                   0  block input operations
+                   0  block output operations
+                   0  messages sent
+                   0  messages received
+                   0  signals received
+                  11  voluntary context switches
+              496648  involuntary context switches
+      11047124412343  instructions retired
+       1772407624029  cycles elapsed
+           381913408  peak memory footprint
+exit=0
+16:52:30
+{ 3.76 4.53 5.50 }
+Now drawing from 'Battery Power'

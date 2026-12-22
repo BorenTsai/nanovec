@@ -8,6 +8,7 @@ use std::collections::BinaryHeap;
 
 pub const KSUB: usize = 256;
 
+#[derive(Clone)]
 pub struct Pq {
     pub m: usize,
     pub dsub: usize,
@@ -93,28 +94,46 @@ fn finish(base: &Vecs<f32>, q: &[f32], kernel: Kernel, k: usize, rerank: usize, 
     exact.into_sorted_vec().into_iter().map(|c| c.1).collect()
 }
 
+/// The list of each built row of `ivf`, in list order.
+fn list_of(ivf: &Ivf) -> Vec<usize> {
+    (0..ivf.centroids.n()).flat_map(|l| std::iter::repeat_n(l, ivf.offsets[l + 1] - ivf.offsets[l])).collect()
+}
+
+/// Row p of `ivf`'s float copy minus the centroid of its list `l`.
+fn residual(ivf: &Ivf, l: usize, p: usize) -> Vec<f32> {
+    let d = ivf.centroids.dim;
+    ivf.data[p * d..(p + 1) * d].iter().zip(ivf.centroids.row(l)).map(|(x, c)| x - c).collect()
+}
+
 impl IvfPq {
     /// Builds the IVF lists, trains PQ on `pq_sample` residuals, encodes every row (code and V-17 term), then frees
     /// the float copy.
     pub fn build(base: &Vecs<f32>, nlist: usize, m: usize, pq_sample: usize, iters: usize, seed: u64, kernel: Kernel) -> IvfPq {
-        let d = base.dim;
         let mut ivf = Ivf::build(base, nlist, (64 * nlist).min(base.n()), iters, seed, kernel);
         if nlist == 1 {
             ivf.centroids.data.fill(0.0); // m = d control: plain PQ
         }
-        let list_of: Vec<usize> = (0..nlist).flat_map(|l| std::iter::repeat_n(l, ivf.list_len(l))).collect();
-        let residual = |p: usize| -> Vec<f32> {
-            ivf.data[p * d..(p + 1) * d].iter().zip(ivf.centroids.row(list_of[p])).map(|(x, c)| x - c).collect()
-        };
-        let rows = sample_ids(base.n(), pq_sample, seed ^ 2);
-        let train = Vecs { dim: d, data: rows.iter().flat_map(|&p| residual(p)).collect() };
-        let pq = Pq::train(&train, m, iters, seed ^ 3, kernel);
-        let mut codes = Vec::with_capacity(base.n() * m);
-        for p in 0..base.n() {
-            codes.extend(pq.encode(&residual(p), kernel));
+        let pq = IvfPq::train(&ivf, m, pq_sample, iters, seed, kernel);
+        IvfPq::encode(ivf, pq, kernel)
+    }
+
+    /// `build`'s PQ: trained on the residuals of `pq_sample` seeded rows of `ivf`'s float copy (list order).
+    pub fn train(ivf: &Ivf, m: usize, pq_sample: usize, iters: usize, seed: u64, kernel: Kernel) -> Pq {
+        let of = list_of(ivf);
+        let rows = sample_ids(of.len(), pq_sample, seed ^ 2);
+        let train = Vecs { dim: ivf.centroids.dim, data: rows.iter().flat_map(|&p| residual(ivf, of[p], p)).collect() };
+        Pq::train(&train, m, iters, seed ^ 3, kernel)
+    }
+
+    /// Encodes every row of `ivf`'s float copy with `pq` (code and V-17 term), then frees the copy.
+    pub fn encode(mut ivf: Ivf, pq: Pq, kernel: Kernel) -> IvfPq {
+        let (of, nlist) = (list_of(&ivf), ivf.centroids.n());
+        let mut codes = Vec::with_capacity(of.len() * pq.m);
+        for (p, &l) in of.iter().enumerate() {
+            codes.extend(pq.encode(&residual(&ivf, l, p), kernel));
         }
         ivf.data = Vec::new();
-        let terms = codes.chunks_exact(m).zip(&list_of).map(|(code, &l)| pq.term(ivf.centroids.row(l), code)).collect();
+        let terms = codes.chunks_exact(pq.m).zip(&of).map(|(code, &l)| pq.term(ivf.centroids.row(l), code)).collect();
         IvfPq { tail_codes: vec![Vec::new(); nlist], tail_terms: vec![Vec::new(); nlist], ivf, pq, codes, terms }
     }
 
@@ -338,6 +357,47 @@ mod tests {
                     assert_eq!(idx.search_with(base, &q, l2sq_neon, k, 5, 400, alive), want, "n0={n0} k={k}");
                     assert!(idx.search_with(base, &q, l2sq_neon, k, 5, 0, alive).iter().all(|&id| alive(id)));
                 }
+            }
+        }
+    }
+
+    #[test]
+    fn re_encoding_with_nothing_retrained_equals_the_fresh_index() {
+        // V-27's controls: nothing retrained gives the fresh lists, codes, terms and results; codebooks only keep the fresh
+        // lists, centroids only give a full build's; exhaustive settings equal brute force.
+        let (base, n0) = holdout(&synthetic(400, 16, 6), 10, 2, 23, l2sq_neon);
+        assert!(0 < n0 && n0 < 400, "n0={n0}");
+        let mut fresh = IvfPq::build(&Vecs { dim: 16, data: base.data[..n0 * 16].to_vec() }, 5, 4, 200, 4, 2, l2sq_scalar);
+        for v in n0..400 {
+            fresh.insert(v as u32, base.row(v), l2sq_scalar);
+        }
+        let old = || Ivf::with_centroids(&base, fresh.ivf.centroids.clone(), l2sq_scalar);
+        let same = IvfPq::encode(old(), fresh.pq.clone(), l2sq_scalar);
+        let rows = |x: &IvfPq, l: usize| {
+            let (m, lo, hi) = (x.pq.m, x.ivf.offsets[l], x.ivf.offsets[l + 1]);
+            let built = x.ivf.ids[lo..hi].iter().zip(x.codes[lo * m..hi * m].chunks_exact(m)).zip(&x.terms[lo..hi]);
+            let tail = x.ivf.tails[l].ids.iter().zip(x.tail_codes[l].chunks_exact(m)).zip(&x.tail_terms[l]);
+            let mut r: Vec<(u32, Vec<u8>, u32)> = built.chain(tail).map(|((&id, c), t)| (id, c.to_vec(), t.to_bits())).collect();
+            r.sort();
+            r
+        };
+        assert!((0..5).all(|l| rows(&same, l) == rows(&fresh, l)), "lists, codes or terms differ");
+        let books = IvfPq::train(&old(), 4, 400, 4, 2, l2sq_scalar);
+        let codebooks = IvfPq::encode(old(), books, l2sq_scalar);
+        let centroids = IvfPq::encode(Ivf::build(&base, 5, 320, 4, 2, l2sq_scalar), fresh.pq.clone(), l2sq_scalar);
+        let all = IvfPq::build(&base, 5, 4, 400, 4, 2, l2sq_scalar);
+        let ids = |x: &IvfPq, l| rows(x, l).into_iter().map(|r| r.0).collect::<Vec<_>>();
+        assert!((0..5).all(|l| ids(&codebooks, l) == ids(&fresh, l)), "codebooks only: lists differ from the fresh index's");
+        assert!((0..5).all(|l| ids(&centroids, l) == ids(&all, l)), "centroids only: lists differ from a full build's");
+        assert!((0..5).any(|l| ids(&all, l) != ids(&fresh, l)), "retrained centroids must move some rows");
+        for qs in 0..5 {
+            let q = synthetic(1, 16, 7 + qs).data;
+            for (nprobe, rerank) in [(1, 0), (3, 0), (5, 0), (3, 20), (5, 400)] {
+                let want = fresh.search(&base, &q, l2sq_neon, 10, nprobe, rerank);
+                assert_eq!(same.search(&base, &q, l2sq_neon, 10, nprobe, rerank), want, "q={qs} nprobe={nprobe} rerank={rerank}");
+            }
+            for x in [&codebooks, &centroids] {
+                assert_eq!(x.search(&base, &q, l2sq_neon, 10, 5, 400), topk(&base, &q, 10), "q={qs}");
             }
         }
     }
