@@ -1,5 +1,5 @@
 # V-26: hardware counters for three open mechanisms (M3 follow-up)
-Status: todo | Milestone: M3 | Depends on: V-18, V-10, V-22
+Status: review | Milestone: M3 | Depends on: V-18, V-10, V-22
 
 ## Question
 Three results are measured but unexplained. Can V-18's counter package (Instruments, no sudo) explain them?
@@ -17,8 +17,8 @@ Three results are measured but unexplained. Can V-18's counter package (Instrume
 3. Find-alone shows more instructions or branch mispredictions per row than the find inside pre-filter (code alignment or loop layout), not more misses.
 
 ## Acceptance criteria
-- [ ] Trace summaries in `results/V-26/`, with the exact recording commands
-- [ ] Answer: for each mechanism, explained / ruled out / not testable with the available events
+- [x] Trace summaries in `results/V-26/`, with the exact recording commands
+- [x] Answer: for each mechanism, explained / ruled out / not testable with the available events (draft, in review)
 
 ## Work log
 - 2026-12-10 (implementer; design, scripts and untimed trial recordings on battery with other agents' work running, so every trial number is **NOT REPRESENTATIVE**; no Rust source changed):
@@ -71,3 +71,52 @@ Three results are measured but unexplained. Can V-18's counter package (Instrume
   2. **Samples stay out of git;** only summaries are committed.
   3. **V-18's regenerated `_cells.txt` are accepted** (same numbers, full labels).
   - Next: the six recordings above run in the queue after V-28, once its build gate opens for `cargo build --release` on this branch.
+- 2026-12-22 (implementer; text and Python over the summaries only, a timed queue running):
+  - **Recordings** (queue 15, binaries be7c5a2, 14:12–14:42): the six Work-log commands. `v26-record.sh` wrote every `_cells.txt` during the queue; the summaries, stamped stdout, TOC (device name and UUID scrubbed on commit) and power files are committed, the samples are not.
+  - **Tables:** `results/V-26/hnsw_t1_vs_t4.txt` (`scripts/v26-hnsw.py`) and `results/V-26/find_alone_vs_prefilter.txt` (`scripts/v26-find.py`), each headed by its command. Answer drafted; status review.
+
+## Answer / Evidence
+**Runs.** Queue 15 (2026-12-22, binaries be7c5a2), the six commands in the Work log: HNSW at 1M ×2, attrindex at 100K ×2 and 1M ×2.
+- All six ran on AC with Low Power Mode off, 1-minute load 1.9–3.9 (`power_rec-*.txt`, `*_power.txt`). Clock markers were 807–850 ns, all within 10% of 830. The HNSW builds took 552–560 s.
+- **Gate** (equal work at T = 1 and T = 4): instructions per query at T = 4 are within −1.6% to +1.3% of T = 1 in all 8 HNSW pairs (`hnsw_t1_vs_t4.txt`). Coverage is 0.91–1.10. T = 4 p_share is ≥ 0.999 except five reps at 0.870–0.986 (r1 ef 40 without prefetch; ef 80 without prefetch in both runs).
+- **Sampling cost.** The binary's own cycles per query under recording are within −2.0% to +3.5% of the V-10 exclusive medians quoted in V-10's Answer (six HNSW cells). Find alone at 1M and 0.01% costs 16,525 / 15,298 cycles per matching row, against V-22's 15,630.
+- Counts per distance or per matching row are (events / cycles) in each cell's window × the binary's cycles (`scripts/NOTES.md`).
+
+**1. Flat above 64 GB/s at T = 4: not testable with the available events.** The M2 has no L2, SLC or DRAM event (`events.txt`), and L1D refills are per core, so they cannot show lines shared in a shared cache. Prediction 1 is untested, and the flat cell was not recorded (architect decision). A control without counters, with threads scanning from staggered start rows, could test sharing; it is a possible future ticket, not filed.
+
+**2. HNSW with prefetch stops scaling at T = 4: TLB ruled out; dropped prefetches not supported; queue saturation not testable.**
+Per distance, T = 1 → T = 4, at ef 40 (`hnsw_t1_vs_t4.txt`; ranges over the two runs):
+
+| | without prefetch | with prefetch |
+|---|---|---|
+| cycles | 322–323 → 373–374 (+16%) | 149–154 → 246–248 (+61–66%) |
+| page walks | 0.874–0.875 → 0.875–0.881 | 0.872–0.878 → 0.882–0.883 |
+| L1D misses, retired | 29.4 → 28.7–29.1 | 19.7–19.8 → 19.3 |
+| L1D misses, all (counted at execution) | 39.7 → 37.8–38.2 | 58.9–59.2 → 71.3–71.5 (+21%) |
+| load-unit uops | 126.0 → 127.9–129.1 | 164.5–165.3 → 179.9–180.3 (+9%) |
+| dispatch-stall cycles | 232.5–233.6 → 265.5–266.1 | 32.5–33.6 → 45.3–45.5 |
+| instructions | 248 → 248–249 | 298–300 → 300–301 |
+
+- ef 80 agrees. With prefetch: cycles +58% / +60%, page walks +0.8% / −1.1%, retired misses −3.5% / −5.5%, all misses +23% / +22%, load-unit uops +11% / +9%. Without: cycles +16% / +17%.
+- The cycle rises reproduce V-10's +65% / +63% with prefetch and +15% without.
+- **Prediction 2, more page walks at T = 4: missed.** Walks per distance stay within ±3.3% in every pair, with and without prefetch, so the TLB is not the shared resource that saturates.
+- **Longer load latency: not testable.** No event measures latency.
+- **"Not the prefetches": consistent, in part.** If prefetches were dropped at T = 4, the demand loads of those rows would miss L1D; retired misses per distance fall by 1–6% instead. Whether a demand load that meets a line still in flight counts as a miss is **NOT VERIFIED**, so late prefetches are not excluded.
+- **What changes only with prefetch:** at equal instructions, L1D misses counted at execution rise 21–23% and load-unit uops 9–11% per distance. So at T = 4 some loads pass through the load unit, and miss, more than once.
+  - Candidate: loads or prefetches replayed while the miss-handling resources are full, which would be the memory-queue saturation the prediction names. **NOT VERIFIED:** no event says which uops replay or which queue is full.
+- **Cycles not attributed.** Dispatch-stall cycles account for only 12–15 of the 94–101 extra cycles per distance with prefetch (32–37 of 51–58 without). The recorded events do not say where the rest goes.
+
+**3. Find alone dearer than the find inside pre-filter: localized to back-end dispatch stalls; prediction 3 missed; root cause not testable.**
+Branchless ts column, per matching row. The find inside pre-filter is the pre-filter minus the sorted cells' scan, as in V-22 (`find_alone_vs_prefilter.txt`).
+- **Reproduced.** At 1 / 0.1 / 0.01% find alone costs +10.8% to +18.7% more at 100K and +5.5% to +13.5% at 1M (V-22: 11–12% and 5.0–6.9%). At 1M and 0.01% the two runs differ (+13.5% and +5.7%), so the gap's size is not stable between processes.
+  - The branchy column shows no gap (−1.9% to +3.3%).
+  - At 10% the subtraction of two ~270-cycle cells swamps a ~15-cycle find, so 10% is not used.
+- **Same machine code.** One ts instance of `select_branchless` with two call sites (`asm_select_branchless.txt`), so code alignment and loop layout are excluded.
+- **Instructions are equal** within ±1.0%. **Mispredicts are ≤ 0.11** per matching row in both cells (0.01% has 10,000 table rows per match). **Memory-order violations are ≤ 0.05.** **Front-end bubbles are ≤ 5** per matching row in both cells, against cycle gaps of 16–2,194.
+- **Find alone misses less, not more.** At 1M and 0.01% it takes 48–51 retired L1D misses per matching row against 221–223 inside pre-filter: the scan does cool the column (V-22), yet the colder find is the faster one.
+- **The extra cycles are dispatch-stall cycles.** In all 12 branchless cells at ≤ 1%, the stall difference is 0.86–1.13× the cycle difference; for example, 1M r1 at 0.01% has +1,963 cycles and +1,895 stall cycles.
+- **Prediction 3** (more instructions or mispredicts, from code alignment or loop layout, not more misses): instructions, mispredicts and layout are ruled out; "not more misses" held.
+- **Root cause not testable.** The same 10-instruction loop fills the back end more often when it runs back to back than when a scan runs between calls. No event splits dispatch stalls by resource (scheduler, reorder buffer, load or store queue).
+  - Candidate, **NOT VERIFIED:** the per-row store's address depends on the previous row's compare (`cinc` then `str`), so unresolved stores may pile up.
+
+**In one line:** of the three mechanisms, the counters rule out TLB pressure for HNSW with prefetch at T = 4, and trace V-22's find-alone surcharge to back-end dispatch stalls in identical code. The flat >64 GB/s case cannot be tested without L2 or DRAM events, and neither prefetch saturation nor the stall's root cause can be pinned to a specific queue with these events.

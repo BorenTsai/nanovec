@@ -1,0 +1,1 @@
+[bench-lock] acquired after 0s

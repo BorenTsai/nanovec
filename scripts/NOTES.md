@@ -45,3 +45,7 @@
 
 ## v22-perquery.py (V-22)
 - Reads a `table.py` output of `attrindex` runs. For each (column, selectivity), it prints every `find` and `prefilter` cell in cycles per query (median, min and max `cycles_per_row` × `matches_per_query`), find cells first, each group cheapest first. `index_build` and `insert` lines pass through per row.
+
+## v26-hnsw.py, v26-find.py (V-26)
+- **`v26-hnsw.py`** reads `throughput hnsw` summaries from `v18-cells.py` and prints each event per distance at T = 1 and T = 4, for every ef and prefetch setting. Each pair's header line carries the contamination gate: the change in instructions per query from T = 1 to T = 4.
+- **`v26-find.py`** reads `attrindex` summaries. Per matching row, it sets the ts column find alone against the find inside pre-filter, which is the pre-filter minus the sorted cells' scan (V-22's subtraction), for every event. At 10% that subtraction of two ~270-cycle cells swamps a ~15-cycle find.

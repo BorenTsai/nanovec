@@ -1,0 +1,50 @@
+events=FIXED_CYCLES,FIXED_INSTRUCTIONS,L1D_CACHE_MISS_LD_NONSPEC,BRANCH_MISPRED_NONSPEC,ST_MEMORY_ORDER_VIOLATION_NONSPEC,L1D_CACHE_MISS_LD,LD_UNIT_UOP,MAP_STALL_DISPATCH,MAP_DISPATCH_BUBBLE,MMU_TABLE_WALK_DATA samples=154970 trim_s=0.03
+cell | binary_cycles_per_row | coverage | FIXED_INSTRUCTIONS_per_row | L1D_CACHE_MISS_LD_NONSPEC_per_row | BRANCH_MISPRED_NONSPEC_per_row | ST_MEMORY_ORDER_VIOLATION_NONSPEC_per_row | L1D_CACHE_MISS_LD_per_row | LD_UNIT_UOP_per_row | MAP_STALL_DISPATCH_per_row | MAP_DISPATCH_BUBBLE_per_row | MMU_TABLE_WALK_DATA_per_row | intervals kept/cross-core
+find via=column kind=branchy col=category selectivity=6.25% n=1000000 matches_per_query=62500 | 39.8 | 0.995 | 101.106 | 0.021 | 1.011 | 0.000 | 0.339 | 20.307 | 0.001 | 8.159 | 0.000 | 1233/6
+prefilter via=column kind=branchy col=category selectivity=6.25% n=1000000 matches_per_query=62500 d=128 | 340.8 | 1.000 | 304.323 | 31.957 | 1.021 | 0.000 | 38.985 | 108.777 | 262.997 | 8.237 | 0.431 | 541/0
+find via=column kind=branchless col=category selectivity=6.25% n=1000000 matches_per_query=62500 | 23.4 | 0.991 | 144.171 | 0.015 | 0.000 | 0.000 | 0.325 | 16.336 | 5.336 | 0.001 | 0.000 | 700/6
+prefilter via=column kind=branchless col=category selectivity=6.25% n=1000000 matches_per_query=62500 d=128 | 324.6 | 0.994 | 346.807 | 32.240 | 0.003 | 0.000 | 39.227 | 104.899 | 268.867 | 0.012 | 0.432 | 1178/7
+find via=bitmap col=category selectivity=6.25% n=1000000 matches_per_query=62500 | 6.4 | 1.000 | 12.237 | 0.000 | 0.244 | 0.000 | 0.073 | 0.483 | 0.002 | 0.289 | 0.000 | 780/0
+prefilter via=bitmap col=category selectivity=6.25% n=1000000 matches_per_query=62500 d=128 | 306.7 | 1.003 | 214.372 | 31.846 | 0.246 | 0.000 | 38.719 | 88.827 | 263.531 | 0.299 | 0.431 | 1115/0
+prefilter via=posting col=category selectivity=6.25% n=1000000 matches_per_query=62500 d=128 | 303.4 | 0.996 | 203.511 | 32.029 | 0.003 | 0.000 | 38.878 | 88.889 | 265.270 | 0.013 | 0.433 | 1098/0
+find via=column kind=branchy col=ts selectivity=50% n=1000000 matches_per_query=500000 | 22.3 | 0.998 | 19.044 | 0.002 | 1.000 | 0.000 | 0.135 | 4.777 | 0.000 | 5.561 | 0.000 | 667/0
+prefilter via=column kind=branchy col=ts selectivity=50% n=1000000 matches_per_query=500000 d=128 | 143.2 | 1.000 | 221.455 | 25.574 | 0.997 | 0.000 | 30.505 | 85.719 | 64.890 | 5.305 | 0.019 | 1076/0
+find via=column kind=branchless col=ts selectivity=50% n=1000000 matches_per_query=500000 | 3.0 | 1.001 | 19.982 | 0.045 | 0.000 | 0.000 | 0.167 | 2.153 | 0.529 | 0.001 | 0.000 | 740/1
+prefilter via=column kind=branchless col=ts selectivity=50% n=1000000 matches_per_query=500000 d=128 | 123.8 | 0.997 | 222.471 | 25.599 | 0.001 | 0.000 | 30.509 | 83.028 | 65.747 | 0.010 | 0.019 | 924/3
+find via=sorted col=ts selectivity=50% n=1000000 matches_per_query=500000 | 34.6 | 0.998 | 141.972 | 0.201 | 0.394 | 0.027 | 0.552 | 40.921 | 8.513 | 0.797 | 0.000 | 1066/0
+prefilter via=sorted col=ts selectivity=50% n=1000000 matches_per_query=500000 d=128 | 155.5 | 1.000 | 342.917 | 25.748 | 0.392 | 0.027 | 30.908 | 121.338 | 73.798 | 0.801 | 0.019 | 1174/1
+prefilter via=sorted_run col=ts selectivity=50% n=1000000 matches_per_query=500000 d=128 | 314.4 | 1.000 | 202.468 | 32.936 | 0.001 | 0.000 | 38.615 | 90.941 | 280.717 | 0.012 | 0.913 | 1141/0
+find via=column kind=branchy col=ts selectivity=10% n=1000000 matches_per_query=100000 | 33.0 | 0.999 | 75.064 | 0.036 | 1.020 | 0.000 | 0.553 | 15.455 | 0.002 | 5.703 | 0.000 | 1017/0
+prefilter via=column kind=branchy col=ts selectivity=10% n=1000000 matches_per_query=100000 d=128 | 321.7 | 1.001 | 277.243 | 31.887 | 1.015 | 0.000 | 39.114 | 102.268 | 249.140 | 5.676 | 0.291 | 1171/0
+find via=column kind=branchless col=ts selectivity=10% n=1000000 matches_per_query=100000 | 16.5 | 1.000 | 99.887 | 0.088 | 0.000 | 0.000 | 0.595 | 10.554 | 3.930 | 0.000 | 0.000 | 1022/0
+prefilter via=column kind=branchless col=ts selectivity=10% n=1000000 matches_per_query=100000 d=128 | 303.4 | 0.997 | 301.823 | 32.026 | 0.002 | 0.000 | 39.167 | 97.348 | 251.099 | 0.012 | 0.291 | 1096/6
+find via=sorted col=ts selectivity=10% n=1000000 matches_per_query=100000 | 31.6 | 1.004 | 124.859 | 0.227 | 0.394 | 0.026 | 0.424 | 35.340 | 7.578 | 0.786 | 0.000 | 975/0
+prefilter via=sorted col=ts selectivity=10% n=1000000 matches_per_query=100000 d=128 | 321.5 | 1.001 | 327.065 | 31.941 | 0.396 | 0.026 | 38.834 | 121.837 | 256.458 | 0.808 | 0.291 | 1170/0
+prefilter via=sorted_run col=ts selectivity=10% n=1000000 matches_per_query=100000 d=128 | 314.3 | 1.000 | 202.419 | 32.906 | 0.002 | 0.000 | 38.616 | 90.985 | 280.617 | 0.008 | 0.913 | 1141/0
+find via=column kind=branchy col=ts selectivity=1% n=1000000 matches_per_query=10000 | 136.7 | 0.992 | 705.530 | 0.527 | 1.002 | 0.000 | 4.777 | 110.937 | 0.249 | 15.500 | 0.000 | 1019/8
+prefilter via=column kind=branchy col=ts selectivity=1% n=1000000 matches_per_query=10000 d=128 | 450.9 | 1.001 | 908.574 | 35.124 | 1.015 | 0.002 | 45.223 | 203.158 | 279.319 | 15.612 | 0.885 | 736/0
+find via=column kind=branchless col=ts selectivity=1% n=1000000 matches_per_query=10000 | 165.5 | 0.999 | 998.120 | 0.538 | 0.000 | 0.000 | 5.354 | 104.964 | 39.593 | 0.010 | 0.000 | 1252/2
+prefilter via=column kind=branchless col=ts selectivity=1% n=1000000 matches_per_query=10000 d=128 | 459.3 | 1.000 | 1203.073 | 35.148 | 0.014 | 0.002 | 45.865 | 197.673 | 299.275 | 0.027 | 0.885 | 750/0
+find via=sorted col=ts selectivity=1% n=1000000 matches_per_query=10000 | 29.2 | 0.986 | 102.951 | 0.079 | 0.400 | 0.022 | 0.113 | 28.041 | 8.072 | 0.787 | 0.001 | 879/0
+prefilter via=sorted col=ts selectivity=1% n=1000000 matches_per_query=10000 d=128 | 340.7 | 1.000 | 305.138 | 32.963 | 0.410 | 0.024 | 39.554 | 119.520 | 285.153 | 0.811 | 0.887 | 541/0
+prefilter via=sorted_run col=ts selectivity=1% n=1000000 matches_per_query=10000 d=128 | 316.0 | 1.000 | 203.445 | 32.863 | 0.015 | 0.001 | 38.882 | 92.014 | 280.803 | 0.025 | 0.915 | 1147/0
+find via=column kind=branchy col=ts selectivity=0.1% n=1000000 matches_per_query=1000 | 1227.6 | 1.000 | 7008.309 | 4.751 | 1.001 | 0.000 | 41.592 | 1046.964 | 219.705 | 27.915 | 0.000 | 2104/0
+prefilter via=column kind=branchy col=ts selectivity=0.1% n=1000000 matches_per_query=1000 d=128 | 1550.6 | 1.000 | 7216.501 | 58.736 | 1.104 | 0.012 | 100.371 | 1156.505 | 501.897 | 27.171 | 0.925 | 2674/1
+find via=column kind=branchless col=ts selectivity=0.1% n=1000000 matches_per_query=1000 | 1650.4 | 0.996 | 10003.027 | 4.992 | 0.004 | 0.000 | 52.986 | 1051.526 | 390.373 | 0.079 | 0.001 | 2843/10
+prefilter via=column kind=branchless col=ts selectivity=0.1% n=1000000 matches_per_query=1000 d=128 | 1786.6 | 0.996 | 10209.653 | 55.643 | 0.106 | 0.012 | 105.550 | 1155.105 | 484.382 | 0.296 | 0.925 | 3080/15
+find via=sorted col=ts selectivity=0.1% n=1000000 matches_per_query=1000 | 23.2 | 0.993 | 78.105 | 0.244 | 0.399 | 0.017 | 0.286 | 20.147 | 5.281 | 0.784 | 0.006 | 693/0
+prefilter via=sorted col=ts selectivity=0.1% n=1000000 matches_per_query=1000 d=128 | 344.9 | 1.000 | 287.216 | 32.850 | 0.503 | 0.026 | 40.900 | 118.070 | 285.713 | 0.938 | 1.098 | 548/0
+prefilter via=sorted_run col=ts selectivity=0.1% n=1000000 matches_per_query=1000 d=128 | 322.3 | 1.004 | 209.377 | 32.433 | 0.107 | 0.007 | 40.420 | 97.879 | 277.146 | 0.140 | 0.917 | 1176/0
+find via=column kind=branchy col=ts selectivity=0.01% n=1000000 matches_per_query=100 | 12886.3 | 1.000 | 69947.166 | 52.388 | 1.010 | 0.000 | 479.538 | 10458.118 | 3912.761 | 33.075 | 0.000 | 22685/21
+prefilter via=column kind=branchy col=ts selectivity=0.01% n=1000000 matches_per_query=100 d=128 | 13052.5 | 0.987 | 70395.564 | 280.477 | 1.667 | 0.103 | 638.428 | 10670.393 | 3967.969 | 34.270 | 0.947 | 22679/218
+find via=column kind=branchless col=ts selectivity=0.01% n=1000000 matches_per_query=100 | 16524.6 | 0.998 | 100113.757 | 50.950 | 0.017 | 0.000 | 533.129 | 10525.138 | 3915.351 | 0.632 | 0.002 | 29030/39
+prefilter via=column kind=branchless col=ts selectivity=0.01% n=1000000 matches_per_query=100 d=128 | 14926.9 | 1.002 | 100069.114 | 252.048 | 0.621 | 0.100 | 689.872 | 10683.775 | 2300.489 | 2.627 | 0.931 | 26312/9
+find via=sorted col=ts selectivity=0.01% n=1000000 matches_per_query=100 | 20.2 | 1.004 | 54.837 | 0.417 | 0.354 | 0.011 | 0.460 | 12.372 | 6.007 | 0.685 | 0.002 | 1267/1
+prefilter via=sorted col=ts selectivity=0.01% n=1000000 matches_per_query=100 d=128 | 385.2 | 1.000 | 301.289 | 31.420 | 0.973 | 0.066 | 50.566 | 146.361 | 285.864 | 1.632 | 0.949 | 620/0
+prefilter via=sorted_run col=ts selectivity=0.01% n=1000000 matches_per_query=100 d=128 | 364.3 | 1.001 | 248.710 | 31.233 | 0.593 | 0.045 | 49.862 | 132.612 | 268.184 | 0.877 | 0.946 | 583/0
+index_build index=posting col=category n=1000000 | 2.6 | 1.046 | 15.342 | 0.070 | 0.001 | 0.003 | 0.137 | 4.476 | 0.489 | 0.008 | 0.000 | 667/1
+index_build index=bitmaps col=category n=1000000 | 10.1 | 0.987 | 16.585 | 0.578 | 0.000 | 0.131 | 1.827 | 11.474 | 1.641 | 0.152 | 0.000 | 1263/9
+index_build index=sorted col=ts n=1000000 | 79.1 | 0.999 | 306.426 | 8.693 | 0.843 | 0.014 | 11.923 | 88.249 | 20.842 | 1.471 | 0.033 | 1221/1
+insert index=posting col=category n=1000000 | 2.9 | 1.000 | 19.001 | 0.018 | 0.000 | 0.003 | 0.033 | 7.409 | 0.448 | 0.008 | 0.000 | 712/0
+insert index=bitmaps col=category n=1000000 | 8.6 | 0.999 | 20.015 | 0.662 | 0.000 | 0.003 | 0.917 | 7.905 | 5.506 | 0.006 | 0.000 | 1062/0
+insert index=sorted col=ts n=1000000 inserts_per_clone=1000 | 246532.8 | 0.999 | 748144.765 | 6865.791 | 2.022 | 0.002 | 13507.844 | 258533.270 | 119317.887 | 16.943 | 2.519 | 881/0
