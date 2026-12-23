@@ -1,0 +1,9 @@
+Thu Dec 10 16:31:57 EST 2026
+Now drawing from 'Battery Power'
+ -InternalBattery-0 (id=REDACTED)	72%; discharging; 2:25 remaining present: true
+ lowpowermode         0
+16:31  up 79 days,  2:37, 8 users, load averages: 5.06 5.13 4.99
+Thu Dec 10 16:45:01 EST 2026
+Now drawing from 'Battery Power'
+ -InternalBattery-0 (id=REDACTED)	66%; discharging; 2:34 remaining present: true
+16:45  up 79 days,  2:50, 8 users, load averages: 5.56 6.27 6.43

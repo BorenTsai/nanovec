@@ -1,0 +1,50 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<package>
+    <id>org.nanovec.pmc10</id>
+    <title>nanovec PMC10</title>
+    <owner>
+        <name>nanovec</name>
+    </owner>
+    <import-schema>kdebug-counters-with-time-sample</import-schema>
+    <instrument>
+        <id>org.nanovec.pmc10.instrument</id>
+        <title>nanovec PMC10</title>
+        <category>CPU</category>
+        <purpose>Time-sampled PMC events named in the package.</purpose>
+        <icon>Generic</icon>
+        <create-table>
+            <id>pmc-samples</id>
+            <schema-ref>kdebug-counters-with-time-sample</schema-ref>
+            <attribute>
+                <name>pmc-events</name>
+                <array>
+                    <string>FIXED_CYCLES</string>
+                    <string>FIXED_INSTRUCTIONS</string>
+                    <string>L1D_CACHE_MISS_LD_NONSPEC</string>
+                    <string>BRANCH_MISPRED_NONSPEC</string>
+                    <string>ST_MEMORY_ORDER_VIOLATION_NONSPEC</string>
+                    <string>L1D_CACHE_MISS_LD</string>
+                    <string>LD_UNIT_UOP</string>
+                    <string>MAP_STALL_DISPATCH</string>
+                    <string>MAP_DISPATCH_BUBBLE</string>
+                    <string>MMU_TABLE_WALK_DATA</string>
+                </array>
+            </attribute>
+            <attribute>
+                <name>sample-rate-micro-seconds</name>
+                <integer>1000</integer>
+            </attribute>
+            <attribute>
+                <name>target</name>
+                <string>SINGLE</string>
+            </attribute>
+        </create-table>
+        <list>
+            <title>PMC samples</title>
+            <table-ref>pmc-samples</table-ref>
+            <column>time</column>
+            <column>thread</column>
+            <column>counters-array</column>
+        </list>
+    </instrument>
+</package>

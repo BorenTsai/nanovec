@@ -1,0 +1,31 @@
+# V-26: the ts instance of select_branchless in attrindex (built from 78584a7 src, cargo build --release).
+$ nm target/release/attrindex | grep select_branchless
+000000010000cee4 t __ZN7nanovec6filter17select_branchless17h3681eddd32ddaccdE
+000000010000cf80 t __ZN7nanovec6filter17select_branchless17hf92ed6fc4445fe75E
+$ otool -tV target/release/attrindex | awk '/^__Z/ {f=$0} /bl	__ZN7nanovec6filter17select_branchless17hf92ed6fc4445fe75E/ {print f, $0}'   # call sites and their functions
+__ZN7nanovec5bench8row_cell28_$u7b$$u7b$closure$u7d$$u7d$17h13b1d71562cf050cE: 0000000100008674	bl	__ZN7nanovec6filter17select_branchless17hf92ed6fc4445fe75E
+__ZN7nanovec5bench8row_cell28_$u7b$$u7b$closure$u7d$$u7d$17h31556f0be0f66a00E: 0000000100008828	bl	__ZN7nanovec6filter17select_branchless17hf92ed6fc4445fe75E
+$ otool -tV -p __ZN7nanovec6filter17select_branchless17hf92ed6fc4445fe75E target/release/attrindex | sed -n '3,25p'
+__ZN7nanovec6filter17select_branchless17hf92ed6fc4445fe75E:
+000000010000cf80	sub	sp, sp, #0x40
+000000010000cf84	stp	x29, x30, [sp, #0x30]
+000000010000cf88	add	x29, sp, #0x30
+000000010000cf8c	cmp	x5, x1
+000000010000cf90	b.lo	0x10000cfe4
+000000010000cf94	cbz	x1, 0x10000cfd0
+000000010000cf98	mov	x9, #0x0
+000000010000cf9c	mov	x8, #0x0
+000000010000cfa0	lsl	x10, x1, #2
+000000010000cfa4	cmp	x8, x5
+000000010000cfa8	b.hs	0x10000d010
+000000010000cfac	ldr	w11, [x0, x9, lsl #2]
+000000010000cfb0	str	w9, [x4, x8, lsl #2]
+000000010000cfb4	sub	w11, w11, w2
+000000010000cfb8	cmp	w11, w3
+000000010000cfbc	cinc	x8, x8, lo
+000000010000cfc0	add	x9, x9, #0x1
+000000010000cfc4	subs	x10, x10, #0x4
+000000010000cfc8	b.ne	0x10000cfa4
+000000010000cfcc	b	0x10000cfd4
+000000010000cfd0	mov	x8, #0x0
+000000010000cfd4	mov	x0, x8
