@@ -37,7 +37,7 @@
   - Per row, a pass is `n` rows (`inserts_per_clone` for the sorted insert); per query, it is `nq` from the header line.
   - Samples pair per thread: a thread's consecutive samples on one core. With several threads on one core, two threads' intervals can overlap and count that core twice (not measured).
   - **`threads=` lines (`throughput`) count worker threads only.** The main thread (the first sample's tid) runs the recall and stats passes inside the window and waits in `join` during reps.
-- **Samples are not committed** (`.gitignore`): a 1M HNSW run samples its whole build too (747K samples, 101 MB gzipped in `results/V-26/trial-hnsw-n1000000`). `xctrace --window` was tried once and dropped: its sample times did not match the stamped stdout (scratch test, trace not kept). The committed TOC carries the device name and UUID only until the repo's scrub filter rewrites them on commit.
+- **Samples are not committed** (`.gitignore`): a 1M HNSW run samples its whole build too (747K samples, 101 MB gzipped in `results/V-26/trial-hnsw-n1000000`). `xctrace --window` was tried once and dropped: its sample times did not match the stamped stdout (scratch test, trace not kept). The TOC on disk carries the device name and UUID; the scrub filter rewrites them on commit.
 - **Contamination gate for threaded cells.** Per-core counters also count whatever else ran on the core between two samples. A cell's instructions per query do not depend on T, so a T = 4 value off its T = 1 value marks the T = 4 counts as contaminated (2.2× in the loaded 1M HNSW trial; −0.8% in the flat trial).
 
 ## v21-cheapest.py (V-21)
@@ -48,4 +48,4 @@
 
 ## v26-hnsw.py, v26-find.py (V-26)
 - **`v26-hnsw.py`** reads `throughput hnsw` summaries from `v18-cells.py` and prints each event per distance at T = 1 and T = 4, for every ef and prefetch setting. Each pair's header line carries the contamination gate: the change in instructions per query from T = 1 to T = 4.
-- **`v26-find.py`** reads `attrindex` summaries. Per matching row, it sets the ts column find alone against the find inside pre-filter, which is the pre-filter minus the sorted cells' scan (V-22's subtraction), for every event. At 10% that subtraction of two ~270-cycle cells swamps a ~15-cycle find.
+- **`v26-find.py`** reads `attrindex` summaries. Per matching row, it sets the ts column find alone against the find inside pre-filter, which is the pre-filter minus the sorted cells' scan (V-22's subtraction), for every event. At 10% that subtraction of two ~270-cycle (100K) or 300–320-cycle (1M) cells swamps a ~15-cycle find.
